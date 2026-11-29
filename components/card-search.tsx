@@ -13,6 +13,7 @@ import {
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
 import { formatMoney } from "@/lib/format"
 import type { CardResult } from "@/lib/pricing"
+import type { SealedResult } from "@/lib/sealed"
 
 async function search(query: string, { signal }: { signal: AbortSignal }): Promise<CardResult[]> {
   const response = await fetch(`/api/cards/search?q=${encodeURIComponent(query)}`, { signal })
@@ -90,6 +91,83 @@ export function CardSearch({ onSelect }: { onSelect: (card: CardResult) => void 
       <FieldDescription>
         Fills in the details and tracks the TCGplayer market price.
       </FieldDescription>
+    </Field>
+  )
+}
+
+async function searchProducts(query: string, { signal }: { signal: AbortSignal }): Promise<SealedResult[]> {
+  const response = await fetch(`/api/sealed/search?q=${encodeURIComponent(query)}`, { signal })
+  const body = await response.json()
+  if (!response.ok) throw new Error(body.error ?? "Search failed")
+  return body
+}
+
+const productLabel = (product: SealedResult) => `${product.name} ${product.setName}`
+
+export function SealedSearch({ onSelect }: { onSelect: (product: SealedResult) => void }) {
+  const products = useAsyncOptions<SealedResult>(searchProducts, { debounce: 200, minLength: 2 })
+  const byId = new Map(products.items.map((product) => [product.id, product]))
+
+  return (
+    <Field>
+      <FieldLabel>Find product</FieldLabel>
+      <Combobox
+        items={products.items.map((product) => ({ value: product.id, label: productLabel(product) }))}
+        filter={false}
+        status={products.status}
+        onQueryChange={(query, details) => {
+          if (details.reason !== "item-press") products.setQuery(query)
+        }}
+        onValueChange={(id) => {
+          const product = id ? byId.get(id) : undefined
+          if (product) onSelect(product)
+        }}
+      >
+        <ComboboxInput placeholder="Search sealed, like “151 etb” or “evolving skies booster box”" />
+        <ComboboxContent className="max-h-80">
+          <ComboboxStatus>
+            {(state) =>
+              state.status === "error"
+                ? "Couldn't search sealed products. Try again in a moment."
+                : state.loading
+                  ? "Searching…"
+                  : `${state.count} ${state.count === 1 ? "product" : "products"}`
+            }
+          </ComboboxStatus>
+          <ComboboxEmpty>
+            {(state) =>
+              state.empty && !state.loading && state.query.trim().length >= 2 && products.status !== "error"
+                ? `No sealed products match “${state.query}”.`
+                : null
+            }
+          </ComboboxEmpty>
+          <ComboboxList>
+            {(state) =>
+              (state.items as { value: string }[]).flatMap(({ value }) => {
+                const product = byId.get(value)
+                if (!product) return []
+                return (
+                  <ComboboxItem key={product.id} value={product.id} label={productLabel(product)}>
+                    <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-white">
+                      <img src={product.image} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-medium">{product.name}</span>
+                      <span className="truncate text-xs text-muted-fg">
+                        {[product.setName, product.sealedType].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm tabular-nums">
+                      {product.market === null ? "—" : formatMoney(product.market)}
+                    </span>
+                  </ComboboxItem>
+                )
+              })
+            }
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      <FieldDescription>Fills in the details and tracks the TCGplayer market price.</FieldDescription>
     </Field>
   )
 }

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:import": "tsx scripts/db-import.mts",
-    "import:collectr": "tsx scripts/import-collectr.mts"
+    "import:collectr": "tsx scripts/import-collectr.mts",
+    "catalog:sealed": "tsx scripts/build-sealed-catalog.mts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

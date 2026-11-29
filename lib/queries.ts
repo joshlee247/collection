@@ -26,7 +26,7 @@ export type PricingState = {
 function pricingState(collection: Awaited<ReturnType<typeof readCollection>>, items: Item[]): PricingState {
   return {
     refreshedAt: collection.pricesRefreshedAt,
-    linked: collection.items.filter((item) => item.cardId && item.kind !== "sealed").length,
+    linked: collection.items.filter((item) => item.cardId).length,
     weekChange: periodChange(items, 7, today()),
   }
 }

@@ -7,6 +7,7 @@ import { importCollectrSealed, type CollectrProduct } from "../lib/collectr"
 import { emptyCollection, normalizeCollection } from "../lib/collection"
 import { neonDb } from "../lib/neon"
 import { createPostgresStore } from "../lib/postgres"
+import { collectrLink } from "../lib/tcgcsv"
 import type { Collection } from "../lib/types"
 
 const args = process.argv.slice(2)
@@ -19,7 +20,8 @@ if (!file) {
 }
 const products: CollectrProduct[] = JSON.parse(await readFile(file, "utf8"))
 const now = new Date().toISOString()
-const run = (collection: Collection) => importCollectrSealed(collection, products, { portfolioName, now })
+const run = (collection: Collection) =>
+  importCollectrSealed(collection, products, { portfolioName, now, linkTo: collectrLink })
 
 const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL
 let result: ReturnType<typeof run>

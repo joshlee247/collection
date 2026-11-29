@@ -23,6 +23,7 @@ import { useState, useTransition } from "react"
 import { saveItem } from "@/app/actions"
 import { formatMoney } from "@/lib/format"
 import { variantLabel, type CardResult } from "@/lib/pricing"
+import { isSealedId, type SealedResult } from "@/lib/sealed"
 import type { PortfolioOption } from "@/lib/queries"
 import {
   CONDITIONS,
@@ -33,7 +34,7 @@ import {
   type Item,
   type ItemKind,
 } from "@/lib/types"
-import { CardSearch } from "./card-search"
+import { CardSearch, SealedSearch } from "./card-search"
 import { useDialogs, type ItemPayload } from "./dialogs-context"
 import { MoneyField, QuantityField, SelectField, TextField } from "./fields"
 
@@ -78,7 +79,9 @@ function linkedFrom(item?: Item): Linked | null {
   return {
     id: item.cardId,
     name: item.name,
-    detail: [item.set, item.number && `#${item.number}`].filter(Boolean).join(" · "),
+    detail: [item.set, item.kind === "sealed" ? item.sealedType : item.number && `#${item.number}`]
+      .filter(Boolean)
+      .join(" · "),
     image: item.imageUrl,
     variants: (item.market?.variants ?? []).map((variant) => ({
       variant,
@@ -87,7 +90,9 @@ function linkedFrom(item?: Item): Linked | null {
   }
 }
 
-type Prefill = Partial<Pick<Item, "name" | "set" | "number" | "imageUrl" | "marketValue" | "priceVariant">>
+type Prefill = Partial<
+  Pick<Item, "name" | "set" | "number" | "imageUrl" | "marketValue" | "priceVariant" | "sealedType">
+>
 
 export function ItemForm({
   item,
@@ -101,7 +106,9 @@ export function ItemForm({
   onSaved: () => void
 }) {
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? "card")
-  const [linked, setLinked] = useState<Linked | null>(() => linkedFrom(item))
+  const [link, setLinked] = useState<Linked | null>(() => linkedFrom(item))
+  // A card link doesn't apply to sealed product and the other way round.
+  const linked = link && isSealedId(link.id) === (kind === "sealed") ? link : null
   const [live, setLive] = useState(item ? item.livePrice : true)
   const [prefill, setPrefill] = useState<Prefill>({})
   const [fillKey, setFillKey] = useState(0)
@@ -109,9 +116,27 @@ export function ItemForm({
   const [pending, startTransition] = useTransition()
   const editing = Boolean(item)
   const value = <K extends keyof Prefill>(key: K) => (key in prefill ? prefill[key] : item?.[key])
-  const followsLive = kind === "card" && Boolean(linked) && live
+  const followsLive = kind !== "graded" && Boolean(linked) && live
 
-  function link(card: CardResult) {
+  function linkProduct(product: SealedResult) {
+    setLinked({
+      id: product.id,
+      name: product.name,
+      detail: [product.setName, product.sealedType].filter(Boolean).join(" · "),
+      image: product.image,
+      variants: [{ variant: "normal", market: product.market }],
+    })
+    setPrefill({
+      name: product.name,
+      set: product.setName,
+      imageUrl: product.imageLarge,
+      sealedType: product.sealedType,
+      ...(product.market != null ? { marketValue: product.market } : {}),
+    })
+    setFillKey((key) => key + 1)
+  }
+
+  function linkCard(card: CardResult) {
     const best = card.variants.find((entry) => entry.market !== null) ?? card.variants[0]
     setLinked({
       id: card.id,
@@ -169,7 +194,7 @@ export function ItemForm({
 
       <form onSubmit={submit} className="flex flex-col gap-4">
         {item && <input type="hidden" name="id" value={item.id} />}
-        {linked && kind !== "sealed" && <input type="hidden" name="cardId" value={linked.id} />}
+        {linked && <input type="hidden" name="cardId" value={linked.id} />}
 
         <Field>
           <FieldLabel>Type</FieldLabel>
@@ -187,10 +212,19 @@ export function ItemForm({
           </SegmentedControl>
         </Field>
 
-        {kind !== "sealed" &&
-          (linked ? (
+        {linked ? (
             <div className="bento flex items-center gap-3 p-3">
-              {linked.image && <img src={linked.image} alt="" className="h-14 w-auto rounded-[3px]" />}
+              {linked.image && (
+                <img
+                  src={linked.image}
+                  alt=""
+                  className={
+                    kind === "sealed"
+                      ? "size-14 rounded-[4px] bg-white object-contain"
+                      : "h-14 w-auto rounded-[3px]"
+                  }
+                />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{linked.name}</div>
                 <div className="truncate text-xs text-muted-fg">{linked.detail}</div>
@@ -198,12 +232,14 @@ export function ItemForm({
               </div>
               <Button data-variant="ghost" onClick={() => setLinked(null)}>
                 <UnlinkIcon aria-hidden="true" />
-                Unlink card
+                {kind === "sealed" ? "Unlink product" : "Unlink card"}
               </Button>
             </div>
+          ) : kind === "sealed" ? (
+            <SealedSearch onSelect={linkProduct} />
           ) : (
-            <CardSearch onSelect={link} />
-          ))}
+            <CardSearch onSelect={linkCard} />
+          )}
 
         <div key={fillKey} className="flex flex-col gap-4">
           <TextField
@@ -267,11 +303,11 @@ export function ItemForm({
               label="Product type"
               name="sealedType"
               options={SEALED_TYPES}
-              defaultValue={item?.sealedType || "Booster Box"}
+              defaultValue={value("sealedType") || "Booster Box"}
             />
           )}
 
-          {kind === "card" && linked && (
+          {kind !== "graded" && linked && (
             <Field className="flex-row items-center gap-2">
               <Switch name="livePrice" checked={live} onCheckedChange={setLive}>
                 <SwitchThumb />

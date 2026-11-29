@@ -104,9 +104,10 @@ export function toResult(card: ApiCard): CardResult {
   }
 }
 
-// TCGplayer prices raw cards, so only raw cards follow the quote; slabs keep it as a reference.
+// TCGplayer prices raw cards and sealed product, so those follow the quote; slabs keep their
+// raw card's quote as a reference.
 export function followsMarket(item: Pick<Item, "kind" | "cardId" | "livePrice">) {
-  return item.kind === "card" && Boolean(item.cardId) && item.livePrice
+  return item.kind !== "graded" && Boolean(item.cardId) && item.livePrice
 }
 
 export function applyQuote(item: Item, quote: MarketQuote, today: string) {

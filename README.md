@@ -35,9 +35,13 @@ Open http://localhost:3000.
   they're over 6 hours old, or with "Refresh prices". Each refresh keeps one
   price per day, so the card viewer can chart history and the panel can show
   the change over the past 7 days.
-- **What isn't live**: the API has no prices for graded slabs or sealed
-  product, so you set those values yourself. A linked slab still shows its
-  raw card's price as a reference. TCGplayer's market price is for near mint
+- **Sealed product**: choose Sealed in "Add item" and search "Find product"
+  (like `151 etb` or `evolving skies booster box`). It searches TCGplayer's
+  whole sealed Pokémon catalog, fills in the name, set, product type and photo,
+  and the market value follows TCGplayer's market price.
+- **What isn't live**: there are no prices for graded slabs, so you set those
+  values yourself. A linked slab still shows its raw card's price as a
+  reference. TCGplayer's market price is for near mint
   copies, whatever condition you record.
 - **Items**: "Add item" on a portfolio page. Pick Raw card, Graded or Sealed;
   the form shows the fields for that type (condition, grading company and
@@ -70,6 +74,18 @@ POKEMONTCG_API_KEY=your-key npm run dev
 
 The API sometimes answers with server errors; requests are retried, and if
 prices can't be fetched, the last known values are kept.
+
+Sealed product comes from [TCGCSV](https://tcgcsv.com), which publishes
+TCGplayer's catalog and prices once a day. Following its usage guidelines, the
+app doesn't call it for each search: it searches `lib/data/sealed-catalog.json`,
+a snapshot of every sealed product and its market price. Linked items' prices
+are fetched only when TCGCSV has published a newer build, one request per set.
+Rebuild the snapshot now and then to pick up new products (it takes about a
+minute, and does nothing if it's already current):
+
+```bash
+npm run catalog:sealed
+```
 
 ## Deploying to Vercel
 
@@ -106,7 +122,8 @@ DATABASE_URL="postgres://…" npm run import:collectr -- imports/collectr-sealed
 ```
 
 Running it again updates quantities and prices instead of adding duplicates,
-and leaves items where you've moved them. Purchase prices aren't in Collectr's
+and leaves items where you've moved them. Collectr's product ids are
+TCGplayer's, so imported products are linked and follow live prices. Purchase prices aren't in Collectr's
 showcase, so they're left blank.
 
 ## Data
@@ -126,3 +143,4 @@ with `APP_PASSCODE` keeps a device signed in for 180 days.
 | `npm test`          | Unit and interface tests (Vitest)    |
 | `npm run typecheck` | TypeScript                           |
 | `npm run seed`      | Write demo data (`--force` replaces) |
+| `npm run catalog:sealed` | Rebuild the sealed product catalog |

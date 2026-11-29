@@ -46,8 +46,9 @@ function MarketPanel({ item }: { item: Item }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs text-muted-fg">
           {live && <span aria-hidden="true" className="size-1.5 rounded-full bg-gain" />}
-          {live ? "Live" : item.kind === "graded" ? "Raw card reference" : "Reference"} · TCGplayer{" "}
-          {variantLabel(quote.variant).toLowerCase()} · as of {feedDate(quote.updatedAt)}
+          {live ? "Live" : item.kind === "graded" ? "Raw card reference" : "Reference"} · TCGplayer
+          {item.kind === "sealed" ? "" : ` ${variantLabel(quote.variant).toLowerCase()}`} · as of{" "}
+          {feedDate(quote.updatedAt)}
         </span>
         <a
           href={quote.url}

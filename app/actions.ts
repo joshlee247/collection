@@ -16,6 +16,8 @@ import {
   updatePortfolio,
 } from "@/lib/collection"
 import { importCollectrSealed, type CollectrProduct } from "@/lib/collectr"
+import { parseSealedId, pickPrice, sealedQuote } from "@/lib/sealed"
+import { collectrLink, lastUpdated, pricesForGroups } from "@/lib/tcgcsv"
 import { getCard, getCards, PricingError } from "@/lib/pokemontcg"
 import { applyQuote, quoteFrom, today } from "@/lib/pricing"
 import { mutate, readCollection } from "@/lib/store"
@@ -48,13 +50,25 @@ export async function saveItem(
   const raw = Object.fromEntries(formData)
   const id = typeof raw.id === "string" && raw.id ? raw.id : null
   const linked = typeof raw.cardId === "string" ? raw.cardId : ""
+  const sealedLink = raw.kind === "sealed" ? parseSealedId(linked) : null
   let quoteCard: Awaited<ReturnType<typeof getCard>> | null = null
+  let sealedQuoteFor: { cardId: string; quote: MarketQuote } | null = null
   let priceWarning = ""
-  if (linked && raw.kind !== "sealed") {
+  const failedPrice = "Saved, but the live price couldn't be fetched. It'll update on the next refresh."
+  if (sealedLink) {
+    try {
+      const { date, found } = await pricesForGroups([sealedLink.groupId])
+      const price = pickPrice(found.get(sealedLink.groupId) ?? [], sealedLink.productId)
+      if (price) sealedQuoteFor = { cardId: linked, quote: sealedQuote(price, date, now()) }
+      else priceWarning = failedPrice
+    } catch {
+      priceWarning = failedPrice
+    }
+  } else if (linked && raw.kind !== "sealed") {
     try {
       quoteCard = await getCard(linked)
     } catch {
-      priceWarning = "Saved, but the live price couldn't be fetched. It'll update on the next refresh."
+      priceWarning = failedPrice
     }
   }
   return run(() =>
@@ -67,9 +81,29 @@ export async function saveItem(
         const quote = quoteFrom(quoteCard, item.priceVariant, now())
         if (quote) applyQuote(item, quote, today())
       }
+      if (sealedQuoteFor && item.cardId === sealedQuoteFor.cardId) {
+        applyQuote(item, sealedQuoteFor.quote, today())
+      }
       return { id: item.id, name: item.name, warning: priceWarning }
     })
   )
+}
+
+// Sealed prices change once a day, when tcgcsv publishes a build; a set is only fetched again
+// when an item's saved quote is older than that build.
+async function sealedQuotes(items: Item[]) {
+  const linked = items.filter((item) => item.kind === "sealed" && parseSealedId(item.cardId))
+  if (linked.length === 0) return { quotes: new Map<string, (stamp: string) => MarketQuote>(), failed: 0, tried: 0 }
+  const date = await lastUpdated()
+  const due = linked.filter((item) => item.market?.updatedAt !== date)
+  const { found, failed } = await pricesForGroups(due.map((item) => parseSealedId(item.cardId)!.groupId))
+  const quotes = new Map<string, (stamp: string) => MarketQuote>()
+  for (const item of due) {
+    const { groupId, productId } = parseSealedId(item.cardId)!
+    const price = pickPrice(found.get(groupId) ?? [], productId)
+    if (price) quotes.set(item.cardId, (stamp) => sealedQuote(price, date, stamp))
+  }
+  return { quotes, failed: failed.length, tried: new Set(due.map((item) => parseSealedId(item.cardId)!.groupId)).size }
 }
 
 export async function refreshPrices(): Promise<
@@ -77,25 +111,32 @@ export async function refreshPrices(): Promise<
 > {
   const collection = await readCollection()
   const ids = collection.items.filter((item) => item.cardId && item.kind !== "sealed").map((item) => item.cardId)
-  if (ids.length === 0) return { ok: true, data: { updated: 0, failed: 0, refreshedAt: now() } }
-  const { found, failed } = await getCards(ids)
-  if (found.size === 0) {
-    return { ok: false, error: "Couldn't reach the pricing API. Your last prices are kept." }
+  const [cards, sealed] = await Promise.all([
+    ids.length ? getCards(ids) : { found: new Map(), failed: [] as string[] },
+    sealedQuotes(collection.items).catch(() => null),
+  ])
+  const hasSealed = collection.items.some((item) => item.kind === "sealed" && parseSealedId(item.cardId))
+  const sealedFailed = sealed ? sealed.failed : hasSealed ? 1 : 0
+  if (ids.length > 0 && cards.found.size === 0 && (!sealed || sealed.tried === sealed.failed)) {
+    return { ok: false, error: "Couldn't reach the pricing sources. Your last prices are kept." }
   }
   return run(() =>
     mutate((latest) => {
       const stamp = now()
       let updated = 0
       for (const item of latest.items) {
-        const card = found.get(item.cardId)
-        if (!card || item.kind === "sealed") continue
-        const quote = quoteFrom(card, item.priceVariant, stamp)
+        let quote: MarketQuote | null = null
+        if (item.kind === "sealed") quote = sealed?.quotes.get(item.cardId)?.(stamp) ?? null
+        else {
+          const card = cards.found.get(item.cardId)
+          quote = card ? quoteFrom(card, item.priceVariant, stamp) : null
+        }
         if (!quote) continue
         applyQuote(item, quote, today())
         updated += 1
       }
       latest.pricesRefreshedAt = stamp
-      return { updated, failed: failed.length, refreshedAt: stamp }
+      return { updated, failed: cards.failed.length + sealedFailed, refreshedAt: stamp }
     })
   )
 }
@@ -176,9 +217,15 @@ export async function importFromCollectr(): Promise<
   ActionResult<{ portfolioId: string; added: number; updated: number }>
 > {
   const { default: products } = await import("@/imports/collectr-sealed.json")
-  return run(() =>
+  const result = await run(() =>
     mutate((collection) =>
-      importCollectrSealed(collection, products as CollectrProduct[], { portfolioName: "Sealed", now: now() })
+      importCollectrSealed(collection, products as CollectrProduct[], {
+        portfolioName: "Sealed",
+        now: now(),
+        linkTo: collectrLink,
+      })
     )
   )
+  if (result.ok) await refreshPrices()
+  return result
 }

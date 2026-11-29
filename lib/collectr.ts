@@ -42,7 +42,11 @@ const money = (value: string) => {
 export function importCollectrSealed(
   collection: Collection,
   products: CollectrProduct[],
-  { portfolioName, now }: { portfolioName: string; now: string }
+  {
+    portfolioName,
+    now,
+    linkTo = () => "",
+  }: { portfolioName: string; now: string; linkTo?: (productId: number) => string }
 ) {
   const portfolio =
     collection.portfolios.find(
@@ -63,9 +67,12 @@ export function importCollectrSealed(
       marketValue: money(product.market_price),
       imageUrl: product.image_url,
     }
+    // Collectr's product ids are TCGplayer's, so imported product can follow live prices.
+    const cardId = linkTo(Number(product.product_id))
+    const link = cardId ? { cardId, priceVariant: "normal", livePrice: true } : {}
     const existing = collection.items.find((item) => item.id === id)
     if (existing) {
-      Object.assign(existing, fields, { updatedAt: now })
+      Object.assign(existing, fields, existing.cardId ? {} : link, { updatedAt: now })
       updated += 1
       continue
     }
@@ -87,6 +94,7 @@ export function importCollectrSealed(
       priceVariant: "",
       livePrice: false,
       ...fields,
+      ...link,
     }
     addItem(collection, item, id, now)
     added += 1

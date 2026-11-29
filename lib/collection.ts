@@ -1,3 +1,4 @@
+import { isSealedId } from "./sealed"
 import {
   CONDITIONS,
   GRADERS,
@@ -180,15 +181,20 @@ export function parseItemInput(
       ? text(raw.imageUrl, 1000)
       : "",
     notes: text(raw.notes, 2000),
-    cardId: kind === "sealed" ? "" : cardId(raw.cardId),
-    priceVariant: kind === "sealed" ? "" : text(raw.priceVariant, 40).replace(/[^\w]/g, ""),
-    livePrice: kind === "card" && Boolean(cardId(raw.cardId)) && truthy(raw.livePrice),
+    cardId: linkedId(kind, raw.cardId),
+    priceVariant:
+      kind === "sealed"
+        ? linkedId(kind, raw.cardId) && "normal"
+        : text(raw.priceVariant, 40).replace(/[^\w]/g, ""),
+    livePrice: kind !== "graded" && Boolean(linkedId(kind, raw.cardId)) && truthy(raw.livePrice),
   }
 }
 
-function cardId(value: unknown) {
+// Cards link to a Pokémon TCG API id ("sv3pt5-205"), sealed product to a TCGplayer product.
+function linkedId(kind: ItemKind, value: unknown) {
   const id = text(value, 60)
-  return /^[a-z0-9.]+-[a-z0-9.]+$/i.test(id) ? id : ""
+  if (kind === "sealed") return isSealedId(id) ? id : ""
+  return /^[a-z0-9.]+-[a-z0-9.]+$/i.test(id) && !isSealedId(id) ? id : ""
 }
 
 function truthy(value: unknown) {
