@@ -36,6 +36,7 @@ export function CardSearch({ onSelect }: { onSelect: (card: CardResult) => void 
       <Combobox
         items={cards.items.map((card) => ({ value: card.id, label: `${card.name} ${card.setName} ${card.number}` }))}
         filter={false}
+        presentation="auto"
         status={cards.status}
         onQueryChange={(query, details) => {
           if (details.reason !== "item-press") cards.setQuery(query)
@@ -46,10 +47,12 @@ export function CardSearch({ onSelect }: { onSelect: (card: CardResult) => void 
         }}
       >
         <ComboboxInput placeholder="Search by name and number, like “mew ex 205”" />
-        <ComboboxContent className="max-h-80">
+        <ComboboxContent className="search-results">
           <ComboboxStatus>
             {(state) =>
-              state.status === "error"
+              cards.query.trim().length < 2
+                ? "Type at least two letters to search."
+                : state.status === "error"
                 ? "Couldn't reach the card database. Try again in a moment."
                 : state.loading
                   ? "Searching…"
@@ -73,7 +76,7 @@ export function CardSearch({ onSelect }: { onSelect: (card: CardResult) => void 
                   <ComboboxItem key={card.id} value={card.id} label={`${card.name} ${card.setName} ${card.number}`}>
                     <img src={card.image} alt="" loading="lazy" className="h-12 w-auto shrink-0 rounded-[3px]" />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{card.name}</span>
+                      <span className="line-clamp-2 font-medium">{card.name}</span>
                       <span className="truncate text-xs text-muted-fg">
                         {card.setName} · #{card.number}
                         {card.setTotal ? `/${card.setTotal}` : ""}
@@ -114,6 +117,7 @@ export function SealedSearch({ onSelect }: { onSelect: (product: SealedResult) =
       <Combobox
         items={products.items.map((product) => ({ value: product.id, label: productLabel(product) }))}
         filter={false}
+        presentation="auto"
         status={products.status}
         onQueryChange={(query, details) => {
           if (details.reason !== "item-press") products.setQuery(query)
@@ -124,10 +128,12 @@ export function SealedSearch({ onSelect }: { onSelect: (product: SealedResult) =
         }}
       >
         <ComboboxInput placeholder="Search sealed, like “151 etb” or “evolving skies booster box”" />
-        <ComboboxContent className="max-h-80">
+        <ComboboxContent className="search-results">
           <ComboboxStatus>
             {(state) =>
-              state.status === "error"
+              products.query.trim().length < 2
+                ? "Type at least two letters to search."
+                : state.status === "error"
                 ? "Couldn't search sealed products. Try again in a moment."
                 : state.loading
                   ? "Searching…"
@@ -152,7 +158,7 @@ export function SealedSearch({ onSelect }: { onSelect: (product: SealedResult) =
                       <img src={product.image} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{product.name}</span>
+                      <span className="line-clamp-2 font-medium">{product.name}</span>
                       <span className="truncate text-xs text-muted-fg">
                         {[product.setName, product.sealedType].filter(Boolean).join(" · ")}
                       </span>

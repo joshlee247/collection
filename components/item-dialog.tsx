@@ -252,13 +252,13 @@ export function ItemForm({
                 />
               )}
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{linked.name}</div>
+                <div className="line-clamp-2 font-medium">{linked.name}</div>
                 <div className="truncate text-xs text-muted-fg">{linked.detail}</div>
                 <div className="text-xs text-gain">Linked to TCGplayer prices</div>
               </div>
               <Button data-variant="ghost" onClick={() => setLinked(null)}>
                 <UnlinkIcon aria-hidden="true" />
-                {kind === "sealed" ? "Unlink product" : "Unlink card"}
+                <span className="max-sm:sr-only">{kind === "sealed" ? "Unlink product" : "Unlink card"}</span>
               </Button>
             </div>
           ) : kind === "sealed" ? (

@@ -517,3 +517,59 @@ a[data-slot="button"] {
     will-change: auto;
   }
 }
+
+/* Card and product search results. As a popover they match the input's width and fit the
+   space below it; on small touch screens they open as a sheet that fills most of the screen,
+   with the search box in its header, so the keyboard never covers the results. */
+.search-results {
+  &[data-presentation="popover"] {
+    width: var(--anchor-width);
+    max-width: calc(100vw - 2rem);
+    max-height: min(22rem, var(--available-height));
+  }
+
+  &[data-presentation="sheet"] {
+    height: 92dvh;
+    max-height: none;
+    padding: 0.5rem 1rem 1rem;
+    border-top: 1px solid var(--ui-border);
+    box-shadow: 0 -16px 48px black;
+
+    /* A grab handle: the sheet can be swiped down to close. */
+    &::before {
+      content: "";
+      display: block;
+      width: 2.5rem;
+      height: 4px;
+      margin: 0 auto 0.75rem;
+      border-radius: 999px;
+      background: oklch(1 0 0 / 20%);
+    }
+
+    [data-slot="combobox-header"] {
+      padding-bottom: 0.5rem;
+    }
+
+    [data-slot="combobox-input"] {
+      height: 2.75rem;
+    }
+
+    [data-slot="combobox-status"] {
+      padding: 0.25rem 0.25rem 0.5rem;
+    }
+  }
+
+  [data-slot="combobox-item"] {
+    min-height: 3.5rem;
+  }
+}
+
+/* iOS zooms the page into any field whose text is under 16px when it's focused. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [data-slot="select-trigger"] {
+    font-size: max(16px, 1em);
+  }
+}
