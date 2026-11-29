@@ -1,3 +1,4 @@
+import { normalizeSettings } from "./msrp"
 import { isSealedId } from "./sealed"
 import {
   CONDITIONS,
@@ -17,7 +18,7 @@ import {
 export class CollectionError extends Error {}
 
 export function emptyCollection(): Collection {
-  return { portfolios: [], items: [], pricesRefreshedAt: null }
+  return { portfolios: [], items: [], pricesRefreshedAt: null, settings: normalizeSettings(null) }
 }
 
 // Collections saved before live prices existed lack the pricing fields.
@@ -33,6 +34,7 @@ export function normalizeCollection(raw: Partial<Collection>): Collection {
       priceHistory: Array.isArray(item.priceHistory) ? item.priceHistory : [],
     })),
     pricesRefreshedAt: raw.pricesRefreshedAt ?? null,
+    settings: normalizeSettings(raw.settings),
   }
 }
 

@@ -39,6 +39,11 @@ Open http://localhost:3000.
   (like `151 etb` or `evolving skies booster box`). It searches TCGplayer's
   whole sealed Pokémon catalog, fills in the name, set, product type and photo,
   and the market value follows TCGplayer's market price.
+- **MSRP + tax**: for sealed product, buttons under the prices fill "Paid
+  (each)" with the MSRP plus your sales tax, the MSRP alone, or tax on what you
+  typed. MSRP goes by product type (Pokémon Center ETBs have their own). Set your
+  tax rate and adjust MSRPs under "Set your sales tax · edit MSRPs"; they're
+  saved with your collection. The starting MSRPs are typical US prices.
 - **What isn't live**: there are no prices for graded slabs, so you set those
   values yourself. A linked slab still shows its raw card's price as a
   reference. TCGplayer's market price is for near mint

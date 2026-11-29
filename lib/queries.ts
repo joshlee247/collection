@@ -13,7 +13,7 @@ import {
 import type { Insights, LocationBreakdown } from "./collection"
 import { periodChange, today } from "./pricing"
 import { readCollection } from "./store"
-import type { Item, Portfolio, PortfolioSummary, Totals, TreeNode } from "./types"
+import type { Item, Portfolio, PortfolioSummary, PurchaseSettings, Totals, TreeNode } from "./types"
 
 export type PortfolioOption = { value: string; label: string; depth: number }
 
@@ -37,6 +37,7 @@ export type NavData = {
   tree: TreeNode[]
   options: PortfolioOption[]
   nested: Record<string, string[]>
+  settings: PurchaseSettings
 }
 
 export async function getNavData(): Promise<NavData> {
@@ -44,6 +45,7 @@ export async function getNavData(): Promise<NavData> {
   return {
     tree: buildTree(collection),
     options: options(collection),
+    settings: collection.settings,
     nested: Object.fromEntries(
       collection.portfolios.map((p) => [p.id, descendantIds(collection, p.id)])
     ),

@@ -21,7 +21,8 @@ import { collectrLink, lastUpdated, pricesForGroups } from "@/lib/tcgcsv"
 import { getCard, getCards, PricingError } from "@/lib/pokemontcg"
 import { applyQuote, quoteFrom, today } from "@/lib/pricing"
 import { mutate, readCollection } from "@/lib/store"
-import type { Item, MarketQuote, PricePoint } from "@/lib/types"
+import { normalizeSettings } from "@/lib/msrp"
+import type { Item, MarketQuote, PricePoint, PurchaseSettings } from "@/lib/types"
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -228,4 +229,16 @@ export async function importFromCollectr(): Promise<
   )
   if (result.ok) await refreshPrices()
   return result
+}
+
+export async function savePurchaseSettings(input: {
+  taxRate: number | null
+  msrp: Record<string, number | null>
+}): Promise<ActionResult<PurchaseSettings>> {
+  return run(() =>
+    mutate((collection) => {
+      collection.settings = normalizeSettings({ taxRate: input.taxRate ?? 0, msrp: input.msrp })
+      return collection.settings
+    })
+  )
 }

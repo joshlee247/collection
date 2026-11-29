@@ -1,3 +1,4 @@
+import { normalizeSettings } from "./msrp"
 import type { Collection, Item, Portfolio } from "./types"
 
 export type Queryable = {
@@ -101,12 +102,14 @@ export async function loadCollection(db: Queryable): Promise<Collection> {
   const [portfolios, items, meta] = await Promise.all([
     db.query("SELECT * FROM portfolios ORDER BY created_at, id"),
     db.query("SELECT * FROM items ORDER BY created_at, id"),
-    db.query("SELECT value FROM app_meta WHERE key = 'prices_refreshed_at'"),
+    db.query("SELECT key, value FROM app_meta WHERE key IN ('prices_refreshed_at', 'settings')"),
   ])
+  const value = (key: string) => meta.rows.find((row) => row.key === key)?.value
   return {
     portfolios: portfolios.rows.map(toPortfolio),
     items: items.rows.map(toItem),
-    pricesRefreshedAt: meta.rows[0]?.value ? String(meta.rows[0].value) : null,
+    pricesRefreshedAt: value("prices_refreshed_at") ? String(value("prices_refreshed_at")) : null,
+    settings: normalizeSettings(value("settings") ? JSON.parse(String(value("settings"))) : null),
   }
 }
 
@@ -156,6 +159,13 @@ export async function writeChanges(db: Queryable, before: Collection, after: Col
   if (portfolios.deletes.length) await db.query("DELETE FROM portfolios WHERE id = ANY($1)", [portfolios.deletes])
   for (const portfolio of portfolios.upserts) await upsertPortfolio(db, portfolio)
   for (const item of items.upserts) await upsertItem(db, item)
+  if (JSON.stringify(before.settings) !== JSON.stringify(after.settings)) {
+    await db.query(
+      `INSERT INTO app_meta (key, value) VALUES ('settings', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [JSON.stringify(after.settings)]
+    )
+  }
   if (before.pricesRefreshedAt !== after.pricesRefreshedAt) {
     await db.query(
       `INSERT INTO app_meta (key, value) VALUES ('prices_refreshed_at', $1)

@@ -8,6 +8,7 @@ import {
   NumberInputDecrement,
   NumberInputGroup,
   NumberInputIncrement,
+  type NumberInputController,
 } from "@ui-sdk/react/number-input"
 import {
   Select,
@@ -28,6 +29,7 @@ export function SelectField({
   defaultValue,
   description,
   required,
+  onValueChange,
 }: {
   label: string
   name: string
@@ -35,6 +37,7 @@ export function SelectField({
   defaultValue?: string
   description?: string
   required?: boolean
+  onValueChange?: (value: string) => void
 }) {
   const items = options.map((option) =>
     typeof option === "string" ? { value: option, label: option } : option
@@ -48,6 +51,7 @@ export function SelectField({
         defaultValue={defaultValue}
         required={required}
         placeholder="Choose…"
+        onValueChange={onValueChange ? (value) => onValueChange(String(value ?? "")) : undefined}
       >
         <SelectTrigger className="w-full justify-between">
           <SelectValue className="truncate" />
@@ -112,12 +116,16 @@ export function MoneyField({
   defaultValue,
   description,
   readOnly,
+  controller,
+  children,
 }: {
   label: string
   name: string
   defaultValue: number | null
   description?: string
   readOnly?: boolean
+  controller?: NumberInputController
+  children?: React.ReactNode
 }) {
   return (
     <Field>
@@ -126,6 +134,7 @@ export function MoneyField({
         name={name}
         defaultValue={defaultValue}
         readOnly={readOnly}
+        controller={controller}
         min={0}
         step={0.01}
         format={{ style: "currency", currency: "USD" }}
@@ -135,6 +144,7 @@ export function MoneyField({
         </NumberInputGroup>
       </NumberInput>
       {description && <FieldDescription>{description}</FieldDescription>}
+      {children}
     </Field>
   )
 }

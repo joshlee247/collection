@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/react/dialog"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
+import { createNumberInputController } from "@ui-sdk/react/number-input"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import {
   SegmentedControl,
@@ -23,6 +24,7 @@ import { useState, useTransition } from "react"
 import { saveItem } from "@/app/actions"
 import { formatMoney } from "@/lib/format"
 import { variantLabel, type CardResult } from "@/lib/pricing"
+import { DEFAULT_SETTINGS } from "@/lib/msrp"
 import { isSealedId, type SealedResult } from "@/lib/sealed"
 import type { PortfolioOption } from "@/lib/queries"
 import {
@@ -33,12 +35,20 @@ import {
   SEALED_TYPES,
   type Item,
   type ItemKind,
+  type PurchaseSettings,
 } from "@/lib/types"
 import { CardSearch, SealedSearch } from "./card-search"
+import { MsrpShortcuts } from "./msrp-shortcuts"
 import { useDialogs, type ItemPayload } from "./dialogs-context"
 import { MoneyField, QuantityField, SelectField, TextField } from "./fields"
 
-export function ItemDialog({ options }: { options: PortfolioOption[] }) {
+export function ItemDialog({
+  options,
+  settings = DEFAULT_SETTINGS,
+}: {
+  options: PortfolioOption[]
+  settings?: PurchaseSettings
+}) {
   const { item: controller } = useDialogs()
   const [session, setSession] = useState(0)
 
@@ -56,6 +66,7 @@ export function ItemDialog({ options }: { options: PortfolioOption[] }) {
           <ItemForm
             key={session}
             item={state.payload?.item}
+            settings={settings}
             portfolioId={state.payload?.portfolioId ?? options[0]?.value}
             options={options}
             onSaved={() => controller.close()}
@@ -98,11 +109,13 @@ export function ItemForm({
   item,
   portfolioId,
   options,
+  settings: initialSettings = DEFAULT_SETTINGS,
   onSaved,
 }: {
   item?: Item
   portfolioId?: string
   options: PortfolioOption[]
+  settings?: PurchaseSettings
   onSaved: () => void
 }) {
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? "card")
@@ -113,6 +126,10 @@ export function ItemForm({
   const [prefill, setPrefill] = useState<Prefill>({})
   const [fillKey, setFillKey] = useState(0)
   const [error, setError] = useState("")
+  const [settings, setSettings] = useState(initialSettings)
+  const [paid] = useState(createNumberInputController)
+  const [name, setName] = useState(item?.name ?? "")
+  const [sealedType, setSealedType] = useState(item?.sealedType || "Booster Box")
   const [pending, startTransition] = useTransition()
   const editing = Boolean(item)
   const value = <K extends keyof Prefill>(key: K) => (key in prefill ? prefill[key] : item?.[key])
@@ -133,6 +150,8 @@ export function ItemForm({
       sealedType: product.sealedType,
       ...(product.market != null ? { marketValue: product.market } : {}),
     })
+    setName(product.name)
+    setSealedType(product.sealedType)
     setFillKey((key) => key + 1)
   }
 
@@ -192,7 +211,14 @@ export function ItemForm({
         </DialogClose>
       </div>
 
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form
+        onSubmit={submit}
+        onInput={(event) => {
+          const target = event.target as HTMLInputElement
+          if (target.name === "name") setName(target.value)
+        }}
+        className="flex flex-col gap-4"
+      >
         {item && <input type="hidden" name="id" value={item.id} />}
         {linked && <input type="hidden" name="cardId" value={linked.id} />}
 
@@ -304,6 +330,7 @@ export function ItemForm({
               name="sealedType"
               options={SEALED_TYPES}
               defaultValue={value("sealedType") || "Booster Box"}
+              onValueChange={setSealedType}
             />
           )}
 
@@ -318,7 +345,12 @@ export function ItemForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <QuantityField defaultValue={item?.quantity ?? 1} />
-            <MoneyField label="Paid (each)" name="purchasePrice" defaultValue={item?.purchasePrice ?? null} />
+            <MoneyField
+              label="Paid (each)"
+              name="purchasePrice"
+              defaultValue={item?.purchasePrice ?? null}
+              controller={paid}
+            />
             <MoneyField
               label="Market value (each)"
               name="marketValue"
@@ -333,6 +365,16 @@ export function ItemForm({
               }
             />
           </div>
+
+          {kind === "sealed" && (
+            <MsrpShortcuts
+              name={name}
+              sealedType={sealedType}
+              paid={paid}
+              settings={settings}
+              onSettingsChange={setSettings}
+            />
+          )}
 
           <SelectField
             label="Stored in"

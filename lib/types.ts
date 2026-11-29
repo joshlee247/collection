@@ -83,10 +83,14 @@ export type PricePoint = { date: string; market: number }
 
 export type ItemInput = Omit<Item, "id" | "createdAt" | "updatedAt" | "market" | "priceHistory">
 
+// What you pay: your sales tax rate (a percent, like 8.25) and MSRP by product type.
+export type PurchaseSettings = { taxRate: number; msrp: Record<string, number> }
+
 export type Collection = {
   portfolios: Portfolio[]
   items: Item[]
   pricesRefreshedAt: string | null
+  settings: PurchaseSettings
 }
 
 export type Totals = {

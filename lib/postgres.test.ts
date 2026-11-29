@@ -92,6 +92,15 @@ describe("postgres store", () => {
     expect(c.pricesRefreshedAt).toBe(now)
   })
 
+  test("tax and MSRP settings survive a round trip", async () => {
+    await store.mutate((c) => {
+      c.settings = { taxRate: 8.25, msrp: { ...c.settings.msrp, "Elite Trainer Box": 54.99 } }
+    })
+    const c = await store.read()
+    expect(c.settings.taxRate).toBe(8.25)
+    expect(c.settings.msrp["Elite Trainer Box"]).toBe(54.99)
+  })
+
   test("deleting a portfolio deletes its bins and their items", async () => {
     await store.mutate((c) => removePortfolio(c, "sealed"))
     const c = await store.read()

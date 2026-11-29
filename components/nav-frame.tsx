@@ -95,7 +95,7 @@ export function TopNav({ data, canSignOut = false }: { data: NavData; canSignOut
           </div>
         </div>
       </nav>
-      <ItemDialog options={data.options} />
+      <ItemDialog options={data.options} settings={data.settings} />
       <PortfolioDialog options={data.options} nested={data.nested} />
     </>
   )
