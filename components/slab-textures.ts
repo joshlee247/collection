@@ -281,25 +281,83 @@ export function psaLabelReplica(item: VisualItem) {
   return el
 }
 
-export function psaLabelReplicaBack(item: VisualItem, logo: HTMLImageElement | null) {
+// The back of the PSA label, from a photo of one (x 169–743, y 122–297 on a 960×1262 photo of the
+// back of a slab): a black band with the PSA mark pressed into it, a white QR code on the right and,
+// under it all, a white strip with a barcode and the cert number. The silver shield tab at the top
+// is its own (foil) mesh. Drawn in those photo pixels, stretched to the label's size.
+export const PSA_BACK_PX = { x0: 169, y0: 122, x1: 743, y1: 297 }
+export function psaLabelReplicaBack(item: VisualItem, mark: HTMLImageElement | null) {
   const k = 1.2
   const w = PSA_LABEL_PX.x1 - PSA_LABEL_PX.x0
   const h = PSA_LABEL_PX.y1 - PSA_LABEL_PX.y0
+  const { x0, y0, x1, y1 } = PSA_BACK_PX
   const [el, ctx] = canvas(w * k, h * k)
-  ctx.scale(k, k)
-  ctx.fillStyle = "#d8402a"
-  ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = "#f3f3f0"
-  ctx.fillRect(42, 54, w - 84, h - 106)
-  if (logo) ctx.drawImage(logo, 110, 120, (200 * logo.width) / logo.height, 200)
-  ctx.fillStyle = "#121212"
-  barcode(ctx, `${seedOf(item)}back`, 560, 150, 620, 120, 3.6)
-  ctx.font = `400 58px "Open Sans", ${SANS}`
-  ctx.textBaseline = "alphabetic"
-  ctx.fillText(item.certNumber ? `CERT #${item.certNumber}` : "PSA", 560, 350)
-  grain(ctx, el.width, el.height, 5)
+  ctx.scale((k * w) / (x1 - x0), (k * h) / (y1 - y0))
+  ctx.translate(-x0, -y0)
+  ctx.fillStyle = "#030208"
+  ctx.fillRect(x0, y0, x1 - x0, 260 - y0)
+  ctx.fillStyle = "#f6f8f7"
+  ctx.fillRect(x0, 260, x1 - x0, y1 - 260)
+
+  if (mark) {
+    // The mark, tinted: drawn through a scratch canvas so its alpha shapes the colour.
+    const tinted = (colour: string) => {
+      const [m, mctx] = canvas(mark.width, mark.height)
+      mctx.drawImage(mark, 0, 0)
+      mctx.globalCompositeOperation = "source-in"
+      mctx.fillStyle = colour
+      mctx.fillRect(0, 0, m.width, m.height)
+      return m
+    }
+    // Pressed into the band: dark on dark, with a fine lit edge where it catches the light.
+    const edge = tinted("rgba(185,186,205,0.6)")
+    const body = tinted("#060510")
+    ctx.drawImage(edge, 204, 169, 155, 53)
+    ctx.drawImage(body, 203, 168, 155, 53)
+    // Small marks in rows above and below it, in a deep blue.
+    const small = tinted("rgba(40,36,110,0.4)")
+    for (const y of [147, 229]) for (const x of [225, 262, 300]) ctx.drawImage(small, x, y, 25, 8)
+  }
+
+  // The QR code: black on a white rounded square.
+  const code = QRCode.create(item.certNumber ? `https://www.psacard.com/cert/${item.certNumber}` : `${item.name} ${item.set}`, {
+    errorCorrectionLevel: "M",
+  })
+  ctx.fillStyle = "#fbfbfb"
+  ctx.beginPath()
+  ctx.roundRect(582, 140, 108, 108, 7)
+  ctx.fill()
+  const n = code.modules.size
+  const cell = 94 / n
+  ctx.fillStyle = "#0b0b0d"
+  for (let row = 0; row < n; row++)
+    for (let col = 0; col < n; col++)
+      if (code.modules.get(col, row)) ctx.fillRect(589 + col * cell, 147 + row * cell, cell + 0.03, cell + 0.03)
+
+  // The strip: a barcode with tiny digits under it, and the cert number on the right.
+  ctx.fillStyle = "#141414"
+  barcode(ctx, `${seedOf(item)}back`, 202, 264, 148, 24.5, 1.05)
+  ctx.fillStyle = "#555"
+  ctx.font = `400 4.4px "Open Sans", ${SANS}`
+  ctx.textAlign = "left"
+  ctx.fillText((item.certNumber || seedOf(item)).replace(/\s+/g, "").slice(0, 24).split("").join(" "), 203, 294.5, 146)
+  ctx.fillStyle = "#2b2b2b"
+  ctx.font = `400 23.6px "Open Sans", ${SANS}`
+  ctx.textAlign = "right"
+  ctx.fillText(item.certNumber || "", 708, 285, 300)
+  grain(ctx, el.width, el.height, 4)
   return el
 }
+
+// The silver tab at the top of the label's back, as a shape in those photo pixels: straight sides
+// down from under the case's frame, then a point.
+export const PSA_SHIELD_PX = [
+  [400.5, 126],
+  [513.5, 126],
+  [513.5, 202],
+  [457, 221.5],
+  [400.5, 202],
+] as const
 
 // The TAG insert: the black moulding inside the clear rim, with the label printed on it.
 // 428×762 photo pixels (x 38–466, y 40–802 on the photo), drawn at 4×.
@@ -311,6 +369,11 @@ export function tagInsertReplica(item: VisualItem, side: "front" | "back") {
   const [el, ctx] = canvas((x1 - x0) * k, (y1 - y0) * k)
   ctx.scale(k, k)
   ctx.translate(-x0, -y0)
+  // From behind, the printing reads mirrored (it's seen through the clear film it's printed on).
+  if (side === "back") {
+    ctx.translate(x0 + x1, 0)
+    ctx.scale(-1, 1)
+  }
   ctx.fillStyle = "#070707"
   ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
   const white = "#ececec"
@@ -330,13 +393,20 @@ export function tagInsertReplica(item: VisualItem, side: "front" | "back") {
   ctx.lineTo(447, 62.5)
   ctx.lineTo(299.5, 62.5)
   ctx.stroke()
-  // The plate: white, a fine black rule inside, TAG in a heavy slab serif.
+  // The plate: white, a fine black rule inside, TAG in a heavy slab serif. From behind it's the
+  // back of the print: black inside a white border, with the letters white.
   ctx.fillStyle = white
   ctx.fillRect(212, 49, 80, 28)
-  ctx.strokeStyle = "#0a0a0a"
-  ctx.lineWidth = 0.9
-  ctx.strokeRect(214.2, 51.2, 75.6, 23.6)
-  ctx.fillStyle = "#0a0a0a"
+  if (side === "front") {
+    ctx.strokeStyle = "#0a0a0a"
+    ctx.lineWidth = 0.9
+    ctx.strokeRect(214.2, 51.2, 75.6, 23.6)
+    ctx.fillStyle = "#0a0a0a"
+  } else {
+    ctx.fillStyle = "#070707"
+    ctx.fillRect(213.8, 50.8, 76.4, 24.4)
+    ctx.fillStyle = white
+  }
   ctx.font = `800 22px "Roboto Slab", Georgia, serif`
   ctx.textAlign = "center"
   ctx.textBaseline = "alphabetic"
@@ -347,14 +417,13 @@ export function tagInsertReplica(item: VisualItem, side: "front" | "back") {
   ctx.restore()
 
   ctx.fillStyle = white
+  ctx.textAlign = "left"
+  ctx.font = `700 12.6px Jost, ${SANS}`
+  const lines = [item.name, "Pokémon TCG", [item.set, item.number && `#${item.number}`].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .map((line) => line.toUpperCase())
+  lines.forEach((line, i) => ctx.fillText(line, 81, 110 + i * 17, 212))
   if (side === "front") {
-    ctx.textAlign = "left"
-    ctx.font = `700 12.6px Jost, ${SANS}`
-    const lines = [item.name, "Pokémon TCG", [item.set, item.number && `#${item.number}`].filter(Boolean).join(" ")]
-      .filter(Boolean)
-      .map((line) => line.toUpperCase())
-    lines.forEach((line, i) => ctx.fillText(line, 81, 110 + i * 17, 212))
-
     // The QR code, printed white on black, with three digits of the cert in its middle.
     const code = QRCode.create(item.certNumber ? `TAG ${item.certNumber}` : `${item.name} ${item.set}`, {
       errorCorrectionLevel: "H",
@@ -374,26 +443,46 @@ export function tagInsertReplica(item: VisualItem, side: "front" | "back") {
       ctx.textAlign = "center"
       ctx.fillText(digits, 327, 136)
     }
-    if (item.certNumber) {
-      ctx.save()
-      ctx.translate(369.5, 131)
-      ctx.rotate(-Math.PI / 2)
-      ctx.font = `600 7.6px Jost, ${SANS}`
-      ctx.textAlign = "center"
-      ctx.fillText(item.certNumber, 0, 0, 54)
-      ctx.restore()
-    }
-    ctx.textAlign = "center"
-    ctx.font = `700 57px Jost, ${SANS}`
-    ctx.fillText(item.grade || "—", 401.5, 145, 56)
-    ctx.font = `700 9.8px Jost, ${SANS}`
-    ctx.fillText(gradeName(item.grader, item.grade).toUpperCase(), 401.5, 157, 56)
   } else {
-    barcode(ctx, `${seedOf(item)}back`, 81, 104, 190, 34, 0.75)
-    ctx.textAlign = "left"
-    ctx.font = `600 11px Jost, ${SANS}`
-    ctx.fillText(item.certNumber ? `CERT ${item.certNumber}` : "TAG", 81, 160)
+    // Behind the QR code: the back of its sticker, a grey speckled square in a light border with
+    // a small cross in the middle.
+    ctx.fillStyle = "#d4d4d4"
+    ctx.fillRect(300, 104, 54, 54)
+    ctx.fillStyle = "#8d8d8d"
+    ctx.fillRect(302.4, 106.4, 49.2, 49.2)
+    let h = 7
+    for (let i = 0; i < 1400; i++) {
+      h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+      const x = 302.4 + ((h >>> 8) % 4920) / 100
+      h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+      const y = 106.4 + ((h >>> 8) % 4920) / 100
+      ctx.fillStyle = h & 1 ? "rgba(200,200,200,0.55)" : "rgba(70,70,70,0.5)"
+      ctx.fillRect(x, y, 0.6, 0.6)
+    }
+    ctx.strokeStyle = "rgba(235,235,235,0.75)"
+    ctx.lineWidth = 0.6
+    ctx.beginPath()
+    ctx.moveTo(324, 131)
+    ctx.lineTo(330, 131)
+    ctx.moveTo(327, 128)
+    ctx.lineTo(327, 134)
+    ctx.stroke()
   }
+  ctx.fillStyle = white
+  if (item.certNumber) {
+    ctx.save()
+    ctx.translate(369.5, 131)
+    ctx.rotate(-Math.PI / 2)
+    ctx.font = `600 7.6px Jost, ${SANS}`
+    ctx.textAlign = "center"
+    ctx.fillText(item.certNumber, 0, 0, 54)
+    ctx.restore()
+  }
+  ctx.textAlign = "center"
+  ctx.font = `700 57px Jost, ${SANS}`
+  ctx.fillText(item.grade || "—", 401.5, 145, 56)
+  ctx.font = `700 9.8px Jost, ${SANS}`
+  ctx.fillText(gradeName(item.grader, item.grade).toUpperCase(), 401.5, 157, 56)
 
   // Moulded details: slots above and below the card, rails beside it, the card window's rim and
   // the TAG mark pressed into the bottom. Each is a dark groove with a lit upper edge.

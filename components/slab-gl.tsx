@@ -18,6 +18,10 @@
 // - The label (PSA's red-framed insert with its holographic logo sticker) and the card sit in the
 //   middle of the case, a few millimetres behind the front surface, so they shift against the
 //   frame as you turn it. The card's foil runs through the rainbow and glints toward the light.
+// - The backs are photographed too: PSA's label back (a black band with the PSA mark pressed into
+//   it, a silver foil shield tab, a QR code and a white strip with a barcode and the cert number),
+//   TAG's label seen mirrored through its clear film (the QR sticker's grey back in place of the
+//   code), and the real Pokémon card back.
 //
 // Units are centimetres.
 
@@ -34,7 +38,9 @@ import {
   clearLabel,
   loadImage,
   loadSlabFonts,
+  PSA_BACK_PX,
   PSA_LABEL_PX,
+  PSA_SHIELD_PX,
   psaLabelReplica,
   psaLabelReplicaBack,
   stipple,
@@ -256,8 +262,11 @@ function Card({ item, kind, photo, x = 0, y = 0 }: { item: VisualItem; kind: Sla
       ),
     [item, kind, photo]
   )
-  const back = useMemo(() => texture(cardBack()), [])
-  useEffect(() => () => back.dispose(), [back])
+  // The real card back (cut out of a photo of a slab's back); a drawn one until it loads.
+  const photoBack = useTexture(image("/images/slab-models/card-back.webp"), [])
+  const drawnBack = useMemo(() => texture(cardBack()), [])
+  useEffect(() => () => drawnBack.dispose(), [drawnBack])
+  const back = photoBack ?? drawnBack
   const geo = useMemo(() => {
     const core = new THREE.ExtrudeGeometry(roundedRect(CARD.w - 0.006, CARD.h - 0.006, CARD.r), {
       depth: CARD.t - 0.006,
@@ -280,7 +289,16 @@ function Card({ item, kind, photo, x = 0, y = 0 }: { item: VisualItem; kind: Sla
         </>
       )}
       <mesh geometry={geo.face} position-z={-z} rotation-y={Math.PI}>
-        <meshPhysicalMaterial map={back} roughness={0.45} clearcoat={0.6} clearcoatRoughness={0.15} />
+        <meshPhysicalMaterial
+          map={back}
+          roughness={0.45}
+          clearcoat={0.6}
+          clearcoatRoughness={0.12}
+          envMapIntensity={0.4}
+          emissiveMap={back}
+          emissive="#ffffff"
+          emissiveIntensity={0.3}
+        />
       </mesh>
       <mesh geometry={geo.core}>
         <meshStandardMaterial color="#ebe8e1" roughness={0.85} />
@@ -361,6 +379,21 @@ function PhotoSurface({
 
 const iridescent = { iridescence: 1, iridescenceIOR: 1.75, iridescenceThicknessMinimum: 160, iridescenceThicknessMaximum: 860 }
 
+// A point on the photo of the label's back, in the label's own centimetres (centred on it).
+function psaBackPoint(x: number, y: number): [number, number] {
+  const { x0, y0, x1, y1 } = PSA_BACK_PX
+  return [((x - x0) / (x1 - x0) - 0.5) * PSA.label.w, (0.5 - (y - y0) / (y1 - y0)) * PSA.label.h]
+}
+
+// The shield tab's outline, its texture (cut out of the photo at x 398–516, y 126–224) spread over it.
+function shieldGeometry() {
+  const shape = new THREE.Shape()
+  PSA_SHIELD_PX.forEach(([x, y], i) => (i ? shape.lineTo(...psaBackPoint(x, y)) : shape.moveTo(...psaBackPoint(x, y))))
+  const [ax, ay] = psaBackPoint(398, 126)
+  const [bx, by] = psaBackPoint(516, 224)
+  return flatShape(shape, { cx: (ax + bx) / 2, cy: (ay + by) / 2, w: bx - ax, h: ay - by })
+}
+
 function PsaSlab({ item, photo, lite }: { item: VisualItem; photo: boolean; lite: boolean }) {
   const skin = useTexture(image("/images/slab-models/psa-skin.webp"), [])
   const height = useTexture(image("/images/slab-models/psa-height.webp", false), [])
@@ -371,16 +404,17 @@ function PsaSlab({ item, photo, lite }: { item: VisualItem; photo: boolean; lite
   }, [item])
   const labelBack = useTexture(async () => {
     await loadSlabFonts()
-    const logoImage = await loadImage("/images/slab-templates/psa-logo.webp").catch(() => null)
-    return texture(psaLabelReplicaBack(item, logoImage))
+    const mark = await loadImage("/images/slab-models/psa-mark.webp").catch(() => null)
+    return texture(psaLabelReplicaBack(item, mark))
   }, [item])
+  const shield = useTexture(image("/images/slab-models/psa-shield.webp"), [])
   const geo = useMemo(
     () => ({
       shell: caseGeometry(PSA.w, PSA.h, PSA.d, PSA.corner, PSA.edge),
       skin: new THREE.PlaneGeometry(PSA.w - 0.02, PSA.h - 0.02),
       label: new THREE.PlaneGeometry(PSA.label.w, PSA.label.h),
       logo: new THREE.PlaneGeometry(PSA.logo.w, PSA.logo.h),
-      seal: new THREE.CircleGeometry(0.36, 48),
+      shield: shieldGeometry(),
     }),
     []
   )
@@ -402,24 +436,45 @@ function PsaSlab({ item, photo, lite }: { item: VisualItem; photo: boolean; lite
           <meshStandardMaterial map={label} roughness={0.6} emissiveMap={label} emissive="#ffffff" emissiveIntensity={0.28} />
         </mesh>
       )}
-      {labelBack && (
-        <mesh geometry={geo.label} position={[PSA.label.cx, PSA.label.cy, -0.05]} rotation-y={Math.PI}>
-          <meshStandardMaterial map={labelBack} roughness={0.6} emissiveMap={labelBack} emissive="#ffffff" emissiveIntensity={0.28} />
-        </mesh>
-      )}
+      {/* The label's back, turned to face the back of the case. */}
+      <group position={[PSA.label.cx, PSA.label.cy, -0.05]} rotation-y={Math.PI}>
+        {labelBack && (
+          <mesh geometry={geo.label}>
+            <meshPhysicalMaterial
+              map={labelBack}
+              roughness={0.38}
+              clearcoat={0.6}
+              clearcoatRoughness={0.2}
+              emissiveMap={labelBack}
+              emissive="#ffffff"
+              emissiveIntensity={0.28}
+            />
+          </mesh>
+        )}
+        {shield && (
+          // The silver shield tab: a holographic foil sticker.
+          <mesh geometry={geo.shield} position-z={0.006}>
+            <meshPhysicalMaterial
+              map={shield}
+              transparent
+              alphaTest={0.4}
+              metalness={0.5}
+              roughness={0.28}
+              emissiveMap={shield}
+              emissive="#ffffff"
+              emissiveIntensity={0.18}
+              envMapIntensity={1.5}
+              {...iridescent}
+            />
+          </mesh>
+        )}
+      </group>
       {logo && (
         // The logo is a holographic foil sticker on the label.
         <mesh geometry={geo.logo} position={[PSA.logo.cx, PSA.logo.cy, 0.056]}>
           <meshPhysicalMaterial map={logo} metalness={0.55} roughness={0.26} envMapIntensity={1.6} {...iridescent} />
         </mesh>
       )}
-      <mesh
-        geometry={geo.seal}
-        position={[-(PSA.label.cx + PSA.label.w / 2 - 0.75), PSA.label.cy, -0.056]}
-        rotation-y={Math.PI}
-      >
-        <meshPhysicalMaterial color="#cfd4dc" metalness={0.45} roughness={0.3} emissive="#3a3f48" envMapIntensity={2} {...iridescent} />
-      </mesh>
       <Card item={item} kind="psa" photo={photo} x={PSA.card.cx} y={PSA.card.cy} />
     </group>
   )
@@ -482,7 +537,7 @@ function TagSlab({ item, photo, lite }: { item: VisualItem; photo: boolean; lite
         </mesh>
       )}
       {back && (
-        // Printed artwork reads correctly from behind, so it's turned round, not mirrored.
+        // Turned to face the back; the artwork itself is drawn mirrored, as the print reads from behind.
         <mesh geometry={geo.face} position-z={-faceZ} rotation-y={Math.PI}>
           <meshPhysicalMaterial map={back} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.3} emissiveMap={back} emissive="#ffffff" emissiveIntensity={0.3} />
         </mesh>
@@ -606,6 +661,9 @@ export default function SlabCanvas({
     >
       <directionalLight position={[4, 9, 10]} intensity={0.55} />
       <directionalLight position={[-8, 2, 5]} intensity={0.2} color="#dfe8ff" />
+      {/* The same pair behind it, so the back is lit like the front when it's turned over. */}
+      <directionalLight position={[-4, 9, -10]} intensity={0.55} />
+      <directionalLight position={[8, 2, -5]} intensity={0.2} color="#dfe8ff" />
       <Suspense fallback={null}>
         <Studio />
         <Slab item={item} kind={kind} photo={photo} motion={motion} lite={coarse} />

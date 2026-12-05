@@ -206,13 +206,14 @@ function SlabBack({ item, style }: { item: VisualItem; style: SlabStyle }) {
   )
 }
 
+// The real Pokémon card back, photographed through a slab.
 function CardBack() {
   return (
-    <span className="relative grid h-full w-full place-items-center overflow-hidden rounded-[4.5%] border-[3cqw] border-[oklch(0.42_0.1_255)] bg-[radial-gradient(circle_at_50%_45%,oklch(0.5_0.14_255),oklch(0.3_0.1_260)_55%,oklch(0.2_0.07_262))]">
-      <span className="absolute inset-0 bg-[repeating-conic-gradient(from_0deg_at_50%_45%,oklch(1_0_0/5%)_0deg_6deg,transparent_6deg_12deg)]" />
-      <span className="relative aspect-square w-[46%] rounded-full border-[1.5cqw] border-[oklch(0.85_0.06_255/0.7)] bg-[radial-gradient(circle_at_35%_30%,oklch(0.75_0.1_250),oklch(0.42_0.13_258)_60%)] shadow-[0_0_8cqw_oklch(0.6_0.15_255/45%)]">
-        <span className="absolute inset-[22%] rounded-full border-[1.5cqw] border-[oklch(0.9_0.04_255/0.6)]" />
-      </span>
-    </span>
+    <img
+      src="/images/slab-models/card-back.webp"
+      alt=""
+      draggable={false}
+      className="block h-full w-full rounded-[4.5%] object-cover"
+    />
   )
 }

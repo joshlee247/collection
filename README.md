@@ -51,6 +51,12 @@ Open http://localhost:3000.
   - **Card**: sits in the middle of the case with holographic foil that shifts
     and glints toward the light. A PSA or TAG slab photo has its card cut out
     and put in the replica.
+  - **Backs**: modelled from photos of real slab backs. PSA's label back has
+    the black band with the PSA mark pressed into it, the silver foil shield
+    tab, a QR code for the cert and a white strip with a barcode and the cert
+    number. TAG's label reads mirrored through the clear film it's printed on,
+    with the grey back of the QR sticker where the code is. The card back is
+    the real Pokémon card back.
   - **Controls**: drag, flick or use the arrow keys to turn it; Enter flips
     it, Home sets it straight. Browsers without WebGL get a flat CSS slab.
 - **Live prices**: in "Add item", search "Find card" (like `mew ex 205`) to
