@@ -33,13 +33,26 @@ Open http://localhost:3000.
   photos on joshtlee.com/cards by `scripts/make-slab-templates.py`) with its
   label printed on: set, name, number, grade and cert, plus a barcode (PSA) or
   QR code (TAG). Other graders get a drawn slab; a slab photo is shown as is.
-- **3D slabs**: the card viewer models the slab in WebGL (three.js, loaded only
-  when a slab is opened): a clear acrylic case that refracts and reflects a
-  studio's softboxes, the printed label insert and the card sealed inside, with
-  holographic foil that shifts and glints as you turn it toward the light. Drag,
-  flick or use the arrow keys to turn it; Enter flips it, Home sets it straight.
-  A PSA or TAG slab photo has its card cut out and put in the model. Browsers
-  without WebGL get the flat CSS slab.
+- **3D slabs**: the card viewer shows a replica of the real holder in WebGL
+  (three.js, loaded only when a slab is opened). PSA is 81.5 × 137.6 × 6.3 mm
+  and TAG is 79.4 × 133.4 × 7.25 mm. Every part sits where it does on a
+  straight-on photo of a real slab, measured in that photo's pixels. The case
+  is solid acrylic that refracts and reflects a studio's lights.
+  - **PSA**: the moulding (stippled frame, stepped grooves, card sleeve) comes
+    from the PSA photo's alpha channel, which records how much light the
+    plastic scatters. A glossy layer with a height map makes it glint as it
+    turns.
+  - **TAG**: the clear rim comes from the TAG photo. The black insert is drawn
+    as vector artwork: label, plate, white-on-black QR code, grade, slots and
+    the embossed mark.
+  - **Labels**: printed in Open Sans (PSA) and Jost / Roboto Slab (TAG); the
+    fonts are in `public/fonts` with their licences. The surface maps are
+    built by `scripts/make-slab-models.py`.
+  - **Card**: sits in the middle of the case with holographic foil that shifts
+    and glints toward the light. A PSA or TAG slab photo has its card cut out
+    and put in the replica.
+  - **Controls**: drag, flick or use the arrow keys to turn it; Enter flips
+    it, Home sets it straight. Browsers without WebGL get a flat CSS slab.
 - **Live prices**: in "Add item", search "Find card" (like `mew ex 205`) to
   link a raw card to the [Pokémon TCG API](https://pokemontcg.io). It fills in
   the details and image, and its market value follows the TCGplayer market

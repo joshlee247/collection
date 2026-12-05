@@ -1,8 +1,8 @@
 "use client"
 
-// Canvas drawings for the 3D slab: the printed label inserts (front and back), a card back, the
-// stippled texture of a PSA case's inner frame, and the card itself (an image, a card cropped out
-// of a photo of a slab, or a placeholder). Everything is drawn at print-like resolution.
+// Canvas drawings for the 3D slabs: the printed label inserts and TAG's insert (front and back),
+// a card back, a stipple for plain frosted cases, and the card itself (an image, a card cut out of
+// a photo of a slab, or a placeholder). Everything is drawn at print-like resolution.
 
 import QRCode from "qrcode"
 import { gradeName, hashBits, type VisualItem } from "./slab-parts"
@@ -19,11 +19,6 @@ function canvas(width: number, height: number): [Canvas, Ctx] {
   el.width = Math.round(width)
   el.height = Math.round(height)
   return [el, el.getContext("2d")!]
-}
-
-function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
 }
 
 const seedOf = (item: VisualItem) => item.certNumber || `${item.name}${item.set}${item.number}`
@@ -52,164 +47,6 @@ function grain(ctx: Ctx, width: number, height: number, amount: number) {
     data[i + 2] += n
   }
   ctx.putImageData(image, 0, 0)
-}
-
-// PSA: a red frame around a white panel, set and name on the left, number, grade name and grade
-// on the right, a barcode underneath. The PSA logo sticker is its own (holographic) piece.
-export function psaLabel(item: VisualItem, size: { w: number; h: number }) {
-  const W = 2048
-  const H = (W * size.h) / size.w
-  const [el, ctx] = canvas(W, H)
-  ctx.fillStyle = "#d33a25"
-  ctx.fillRect(0, 0, W, H)
-  const bx = W * 0.0245
-  const top = H * 0.11
-  const bottom = H * 0.106
-  ctx.fillStyle = "#f4f4f1"
-  ctx.fillRect(bx, top, W - bx * 2, H - top - bottom)
-
-  ctx.fillStyle = "#151515"
-  ctx.textBaseline = "alphabetic"
-  const font = H * 0.168
-  ctx.font = `400 ${font}px ${SANS}`
-  const right = W - W * 0.04
-  const left = W * 0.06
-  const lines = [`Pokemon ${item.set}`.trim(), item.name].map((line) => line.toUpperCase())
-  const rightLines = [cardNumber(item), gradeName(item.grader, item.grade).toUpperCase(), item.grade]
-  ctx.textAlign = "right"
-  const rightWidth = Math.max(...rightLines.map((line) => ctx.measureText(line).width))
-  rightLines.forEach((line, i) => line && ctx.fillText(line, right, H * (0.33 + i * 0.17)))
-  ctx.textAlign = "left"
-  lines.forEach((line, i) => ctx.fillText(line, left, H * (0.33 + i * 0.17), right - rightWidth - left - W * 0.03))
-
-  barcode(ctx, seedOf(item), left, H * 0.69, W * 0.27, H * 0.14, W * 0.0021)
-  if (item.certNumber) {
-    ctx.textAlign = "right"
-    ctx.font = `400 ${H * 0.07}px ${SANS}`
-    ctx.fillText(item.certNumber, right, H * 0.85)
-  }
-  grain(ctx, el.width, el.height, 6)
-  return el
-}
-
-// The back of a PSA label: the same frame, the logo, a barcode and the cert.
-export function psaLabelBack(item: VisualItem, size: { w: number; h: number }, logo: HTMLImageElement | null) {
-  const W = 2048
-  const H = (W * size.h) / size.w
-  const [el, ctx] = canvas(W, H)
-  ctx.fillStyle = "#d33a25"
-  ctx.fillRect(0, 0, W, H)
-  const bx = W * 0.0245
-  ctx.fillStyle = "#f4f4f1"
-  ctx.fillRect(bx, H * 0.11, W - bx * 2, H * 0.784)
-  if (logo) {
-    const lh = H * 0.5
-    ctx.drawImage(logo, W * 0.06, (H - lh) / 2, (lh * logo.width) / logo.height, lh)
-  }
-  ctx.fillStyle = "#151515"
-  barcode(ctx, `${seedOf(item)}back`, W * 0.36, H * 0.3, W * 0.36, H * 0.26, W * 0.0024)
-  ctx.font = `400 ${H * 0.12}px ${SANS}`
-  ctx.fillText(item.certNumber ? `CERT # ${item.certNumber}` : "PSA", W * 0.36, H * 0.74)
-  grain(ctx, el.width, el.height, 6)
-  return el
-}
-
-function qr(ctx: Ctx, text: string, x: number, y: number, size: number) {
-  const code = QRCode.create(text, { errorCorrectionLevel: "M" })
-  const n = code.modules.size
-  const quiet = 1.5
-  const cell = size / (n + quiet * 2)
-  ctx.fillStyle = "#fff"
-  ctx.fillRect(x, y, size, size)
-  ctx.fillStyle = "#000"
-  for (let row = 0; row < n; row++)
-    for (let col = 0; col < n; col++)
-      if (code.modules.get(col, row)) ctx.fillRect(x + (col + quiet) * cell, y + (row + quiet) * cell, cell + 0.5, cell + 0.5)
-}
-
-function tagPlate(ctx: Ctx, cx: number, cy: number, w: number, h: number) {
-  ctx.fillStyle = "#f2f2f2"
-  roundRect(ctx, cx - w / 2, cy - h / 2, w, h, h * 0.18)
-  ctx.fill()
-  ctx.fillStyle = "#111"
-  ctx.font = `900 ${h * 0.78}px Georgia, "Times New Roman", serif`
-  ctx.textAlign = "center"
-  ctx.textBaseline = "middle"
-  ctx.fillText("TAG", cx, cy + h * 0.04)
-}
-
-// TAG: bold white type on black inside a thin white outline, the TAG plate on top, a QR code,
-// the cert on its side and a large grade.
-export function tagLabel(item: VisualItem, size: { w: number; h: number }) {
-  const W = 2048
-  const H = (W * size.h) / size.w
-  const [el, ctx] = canvas(W, H)
-  ctx.fillStyle = "#0b0b0b"
-  ctx.fillRect(0, 0, W, H)
-  const inset = H * 0.07
-  ctx.strokeStyle = "#e9e9e9"
-  ctx.lineWidth = H * 0.016
-  roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, H * 0.025)
-  ctx.stroke()
-  tagPlate(ctx, W / 2, inset, W * 0.26, H * 0.15)
-
-  ctx.fillStyle = "#fff"
-  ctx.textAlign = "left"
-  ctx.textBaseline = "alphabetic"
-  ctx.font = `700 ${H * 0.085}px ${SANS}`
-  const lines = [
-    item.name,
-    "Pokémon TCG",
-    [item.set, item.number && `#${item.number}`].filter(Boolean).join(" "),
-  ]
-    .filter(Boolean)
-    .map((line) => line.toUpperCase())
-  const textWidth = W * 0.5
-  lines.forEach((line, i) => ctx.fillText(line, W * 0.075, H * (0.4 + i * 0.13), textWidth))
-
-  const qrSize = H * 0.5
-  const qrX = W * 0.6
-  const qrY = H * 0.29
-  qr(ctx, item.certNumber ? `TAG ${item.certNumber}` : `${item.name} ${item.set}`, qrX, qrY, qrSize)
-  if (item.certNumber) {
-    ctx.save()
-    ctx.translate(qrX + qrSize + H * 0.07, qrY + qrSize / 2)
-    ctx.rotate(-Math.PI / 2)
-    ctx.fillStyle = "#ddd"
-    ctx.textAlign = "center"
-    ctx.font = `600 ${H * 0.055}px ${SANS}`
-    ctx.fillText(item.certNumber, 0, 0)
-    ctx.restore()
-  }
-  ctx.fillStyle = "#fff"
-  ctx.textAlign = "center"
-  const gx = W * 0.865
-  ctx.font = `700 ${H * 0.4}px ${SANS}`
-  ctx.fillText(item.grade || "—", gx, H * 0.66, W * 0.13)
-  ctx.font = `700 ${H * 0.065}px ${SANS}`
-  ctx.fillText(gradeName(item.grader, item.grade).toUpperCase(), gx, H * 0.8, W * 0.13)
-  return el
-}
-
-export function tagLabelBack(item: VisualItem, size: { w: number; h: number }) {
-  const W = 2048
-  const H = (W * size.h) / size.w
-  const [el, ctx] = canvas(W, H)
-  ctx.fillStyle = "#0b0b0b"
-  ctx.fillRect(0, 0, W, H)
-  const inset = H * 0.07
-  ctx.strokeStyle = "#e9e9e9"
-  ctx.lineWidth = H * 0.016
-  roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, H * 0.025)
-  ctx.stroke()
-  tagPlate(ctx, W / 2, inset, W * 0.26, H * 0.15)
-  ctx.fillStyle = "#fff"
-  barcode(ctx, `${seedOf(item)}back`, W * 0.08, H * 0.36, W * 0.4, H * 0.22, W * 0.0024)
-  ctx.textAlign = "left"
-  ctx.textBaseline = "alphabetic"
-  ctx.font = `600 ${H * 0.08}px ${SANS}`
-  ctx.fillText(item.certNumber ? `CERT ${item.certNumber}` : "TAG", W * 0.08, H * 0.76)
-  return el
 }
 
 // Any other grader: a light label with the grader's name in a box.
@@ -376,5 +213,224 @@ export async function cardFace(item: VisualItem, box: [number, number, number, n
   const H = (W * 88) / 63
   const [el, ctx] = canvas(W, H)
   ctx.drawImage(image, sx, sy, sw, sh, 0, 0, W, H)
+  return el
+}
+
+// ---------------------------------------------------------------------------------------------
+// Replica artwork. Positions are measured in pixels on photos of real slabs (PSA: the 2073×3499
+// Celebrations Charizard photo; TAG: the 504×832 Ascended Heroes Pikachu photo) and drawn at a
+// multiple of that scale, in the typefaces the graders print with (Open Sans for PSA, a geometric
+// bold for TAG, a slab serif for the TAG plate).
+
+const FONTS: [family: string, weight: string, url: string][] = [
+  ["Open Sans", "400", "/fonts/open-sans-latin-400-normal.woff2"],
+  ["Open Sans", "600", "/fonts/open-sans-latin-600-normal.woff2"],
+  ["Jost", "600", "/fonts/jost-latin-600-normal.woff2"],
+  ["Jost", "700", "/fonts/jost-latin-700-normal.woff2"],
+  ["Roboto Slab", "800", "/fonts/roboto-slab-latin-800-normal.woff2"],
+]
+let fontsReady: Promise<void> | null = null
+export function loadSlabFonts() {
+  fontsReady ??= Promise.all(
+    FONTS.map(async ([family, weight, url]) => {
+      const face = new FontFace(family, `url(${url})`, { weight })
+      await face.load()
+      document.fonts.add(face)
+    })
+  ).then(
+    () => undefined,
+    () => undefined
+  )
+  return fontsReady
+}
+
+// PSA prints names in capitals but keeps a trailing "ex" lower case ("MEW ex").
+function psaName(name: string) {
+  const match = /^(.*?)(\s+ex)$/i.exec(name.trim())
+  return match ? `${match[1].toUpperCase()} ex` : name.toUpperCase()
+}
+
+// The PSA label insert, frame and all: 1713×492 photo pixels, drawn at 1.2×.
+export const PSA_LABEL_PX = { x0: 180, y0: 138, x1: 1893, y1: 630 }
+export function psaLabelReplica(item: VisualItem) {
+  const k = 1.2
+  const w = PSA_LABEL_PX.x1 - PSA_LABEL_PX.x0
+  const h = PSA_LABEL_PX.y1 - PSA_LABEL_PX.y0
+  const [el, ctx] = canvas(w * k, h * k)
+  ctx.scale(k, k)
+  ctx.fillStyle = "#d8402a"
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = "#f3f3f0"
+  ctx.fillRect(42, 54, w - 84, h - 106)
+  ctx.fillStyle = "#121212"
+  ctx.textBaseline = "alphabetic"
+  ctx.font = `600 79px "Open Sans", ${SANS}`
+  const right = 1648
+  const left = 96
+  const rightLines = [cardNumber(item), gradeName(item.grader, item.grade).toUpperCase(), item.grade]
+  ctx.textAlign = "right"
+  const rightWidth = Math.max(0, ...rightLines.map((line) => ctx.measureText(line).width))
+  const baselines = [160, 244, 324]
+  rightLines.forEach((line, i) => line && ctx.fillText(line, right, baselines[i]))
+  ctx.textAlign = "left"
+  const lines = [`POKEMON ${item.set.toUpperCase()}`.trim(), psaName(item.name)]
+  const room = right - rightWidth - left - 40
+  lines.forEach((line, i) => ctx.fillText(line, left, baselines[i], room))
+  barcode(ctx, seedOf(item), left + 4, 352, 430, 63, 4.6)
+  grain(ctx, el.width, el.height, 5)
+  return el
+}
+
+export function psaLabelReplicaBack(item: VisualItem, logo: HTMLImageElement | null) {
+  const k = 1.2
+  const w = PSA_LABEL_PX.x1 - PSA_LABEL_PX.x0
+  const h = PSA_LABEL_PX.y1 - PSA_LABEL_PX.y0
+  const [el, ctx] = canvas(w * k, h * k)
+  ctx.scale(k, k)
+  ctx.fillStyle = "#d8402a"
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = "#f3f3f0"
+  ctx.fillRect(42, 54, w - 84, h - 106)
+  if (logo) ctx.drawImage(logo, 110, 120, (200 * logo.width) / logo.height, 200)
+  ctx.fillStyle = "#121212"
+  barcode(ctx, `${seedOf(item)}back`, 560, 150, 620, 120, 3.6)
+  ctx.font = `400 58px "Open Sans", ${SANS}`
+  ctx.textBaseline = "alphabetic"
+  ctx.fillText(item.certNumber ? `CERT #${item.certNumber}` : "PSA", 560, 350)
+  grain(ctx, el.width, el.height, 5)
+  return el
+}
+
+// The TAG insert: the black moulding inside the clear rim, with the label printed on it.
+// 428×762 photo pixels (x 38–466, y 40–802 on the photo), drawn at 4×.
+export const TAG_INSERT_PX = { x0: 38, y0: 40, x1: 466, y1: 802 }
+export const TAG_CARD_PX = { x0: 58, y0: 223, x1: 446, y1: 763, r: 13 }
+export function tagInsertReplica(item: VisualItem, side: "front" | "back") {
+  const k = 4
+  const { x0, y0, x1, y1 } = TAG_INSERT_PX
+  const [el, ctx] = canvas((x1 - x0) * k, (y1 - y0) * k)
+  ctx.scale(k, k)
+  ctx.translate(-x0, -y0)
+  ctx.fillStyle = "#070707"
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+  const white = "#ececec"
+  const rr = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+  }
+
+  // The label outline, broken at the top for the plate.
+  ctx.strokeStyle = white
+  ctx.lineWidth = 2.6
+  ctx.beginPath()
+  ctx.moveTo(203.5, 62.5)
+  ctx.lineTo(56.5, 62.5)
+  ctx.lineTo(56.5, 195)
+  ctx.lineTo(447, 195)
+  ctx.lineTo(447, 62.5)
+  ctx.lineTo(299.5, 62.5)
+  ctx.stroke()
+  // The plate: white, a fine black rule inside, TAG in a heavy slab serif.
+  ctx.fillStyle = white
+  ctx.fillRect(212, 49, 80, 28)
+  ctx.strokeStyle = "#0a0a0a"
+  ctx.lineWidth = 0.9
+  ctx.strokeRect(214.2, 51.2, 75.6, 23.6)
+  ctx.fillStyle = "#0a0a0a"
+  ctx.font = `800 22px "Roboto Slab", Georgia, serif`
+  ctx.textAlign = "center"
+  ctx.textBaseline = "alphabetic"
+  ctx.save()
+  ctx.translate(252, 71.5)
+  ctx.scale(1.28, 1)
+  ctx.fillText("TAG", 0, 0)
+  ctx.restore()
+
+  ctx.fillStyle = white
+  if (side === "front") {
+    ctx.textAlign = "left"
+    ctx.font = `700 12.6px Jost, ${SANS}`
+    const lines = [item.name, "Pokémon TCG", [item.set, item.number && `#${item.number}`].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .map((line) => line.toUpperCase())
+    lines.forEach((line, i) => ctx.fillText(line, 81, 110 + i * 17, 212))
+
+    // The QR code, printed white on black, with three digits of the cert in its middle.
+    const code = QRCode.create(item.certNumber ? `TAG ${item.certNumber}` : `${item.name} ${item.set}`, {
+      errorCorrectionLevel: "H",
+    })
+    const n = code.modules.size
+    const size = 52
+    const cell = size / n
+    for (let row = 0; row < n; row++)
+      for (let col = 0; col < n; col++)
+        if (code.modules.get(col, row)) ctx.fillRect(301 + col * cell, 105 + row * cell, cell + 0.05, cell + 0.05)
+    const digits = (item.certNumber || "").replace(/\D/g, "").slice(-3)
+    if (digits) {
+      ctx.fillStyle = "#070707"
+      ctx.fillRect(313, 124, 28, 14)
+      ctx.fillStyle = white
+      ctx.font = `700 13px Jost, ${SANS}`
+      ctx.textAlign = "center"
+      ctx.fillText(digits, 327, 136)
+    }
+    if (item.certNumber) {
+      ctx.save()
+      ctx.translate(369.5, 131)
+      ctx.rotate(-Math.PI / 2)
+      ctx.font = `600 7.6px Jost, ${SANS}`
+      ctx.textAlign = "center"
+      ctx.fillText(item.certNumber, 0, 0, 54)
+      ctx.restore()
+    }
+    ctx.textAlign = "center"
+    ctx.font = `700 57px Jost, ${SANS}`
+    ctx.fillText(item.grade || "—", 401.5, 145, 56)
+    ctx.font = `700 9.8px Jost, ${SANS}`
+    ctx.fillText(gradeName(item.grader, item.grade).toUpperCase(), 401.5, 157, 56)
+  } else {
+    barcode(ctx, `${seedOf(item)}back`, 81, 104, 190, 34, 0.75)
+    ctx.textAlign = "left"
+    ctx.font = `600 11px Jost, ${SANS}`
+    ctx.fillText(item.certNumber ? `CERT ${item.certNumber}` : "TAG", 81, 160)
+  }
+
+  // Moulded details: slots above and below the card, rails beside it, the card window's rim and
+  // the TAG mark pressed into the bottom. Each is a dark groove with a lit upper edge.
+  const groove = (x: number, y: number, w: number, h: number) => {
+    rr(x, y, w, h, Math.min(w, h) / 2)
+    ctx.fillStyle = "#020202"
+    ctx.fill()
+    ctx.strokeStyle = "rgba(255,255,255,0.22)"
+    ctx.lineWidth = 0.7
+    ctx.stroke()
+  }
+  groove(86, 211, 332, 6.5)
+  groove(82, 765, 340, 5)
+  groove(44.5, 250, 4.5, 480)
+  groove(455, 250, 4.5, 480)
+  const { x0: cx0, y0: cy0, x1: cx1, y1: cy1, r } = TAG_CARD_PX
+  rr(cx0 - 2.5, cy0 - 2.5, cx1 - cx0 + 5, cy1 - cy0 + 5, r + 2.5)
+  ctx.strokeStyle = "rgba(255,255,255,0.32)"
+  ctx.lineWidth = 1
+  ctx.stroke()
+  rr(211, 774, 82, 28, 4)
+  ctx.strokeStyle = "rgba(220,220,220,0.32)"
+  ctx.lineWidth = 0.9
+  ctx.stroke()
+  ctx.save()
+  ctx.translate(252, 797)
+  ctx.scale(1.3, 1)
+  ctx.font = `800 21px "Roboto Slab", Georgia, serif`
+  ctx.textAlign = "center"
+  ctx.lineWidth = 0.8
+  ctx.strokeStyle = "rgba(225,225,225,0.42)"
+  ctx.strokeText("TAG", 0, 0)
+  ctx.fillStyle = "rgba(255,255,255,0.05)"
+  ctx.fillText("TAG", 0, 0)
+  ctx.restore()
+
+  // Matte black plastic: a faint grain.
+  grain(ctx, el.width, el.height, 4)
   return el
 }

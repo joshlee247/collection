@@ -1,14 +1,31 @@
 "use client"
 
-// A slab modelled in 3D: a clear acrylic case (refraction, thick polished edges, reflections of a
-// studio's softboxes), the printed label insert and the card sealed inside it. The card's foil
-// shifts through the rainbow and glints as it turns toward the light. Measurements are in
-// centimetres, taken from photos of real PSA and TAG slabs.
+// Replicas of real PSA and TAG slabs, modelled from photos of the real things.
+//
+// Sizes are the holders' outside dimensions (PSA 81.5 × 137.6 × 6.3 mm; TAG 79.4 × 133.4 ×
+// 7.25 mm, TAG's own figure for width and height), and every part is placed where it sits on a
+// straight-on photo of a real slab, measured in that photo's pixels:
+//
+// - The case is solid clear acrylic with flat sides and rounded edges: it refracts what's inside,
+//   and its faces and edges reflect a photo studio's softboxes.
+// - PSA: the case's front and back surfaces carry the plastic as photographed (the stippled
+//   frame, stepped grooves, the clear sleeve that holds the card), taken from the photo's alpha
+//   channel, which records how much light the plastic scatters at each point. A height map from
+//   the stipple makes the texture glint as the light moves over it.
+// - TAG: the clear rim (its polished ridges from the photo) around the black insert, which is
+//   drawn as vector artwork: the label, its plate, the QR code, the grade, the moulded slots and
+//   the TAG mark.
+// - The label (PSA's red-framed insert with its holographic logo sticker) and the card sit in the
+//   middle of the case, a few millimetres behind the front surface, so they shift against the
+//   frame as you turn it. The card's foil runs through the rainbow and glints toward the light.
+//
+// Units are centimetres.
 
-import { Environment, Lightformer, MeshTransmissionMaterial, RoundedBox } from "@react-three/drei"
+import { Environment, Lightformer, MeshTransmissionMaterial } from "@react-three/drei"
 import { Canvas, useFrame } from "@react-three/fiber"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js"
 import type { Motion } from "./slab-motion"
 import type { VisualItem } from "./slab-parts"
 import {
@@ -16,48 +33,61 @@ import {
   cardFace,
   clearLabel,
   loadImage,
-  psaLabel,
-  psaLabelBack,
+  loadSlabFonts,
+  PSA_LABEL_PX,
+  psaLabelReplica,
+  psaLabelReplicaBack,
   stipple,
-  tagLabel,
-  tagLabelBack,
+  TAG_CARD_PX,
+  TAG_INSERT_PX,
+  tagInsertReplica,
   type SlabKind,
 } from "./slab-textures"
 
-type Size = { w: number; h: number }
-type Spec = {
-  case: Size & { d: number; r: number }
-  label: Size & { y: number }
-  card: Size & { y: number }
-  labelWell: Size
-  cardWell: Size
+type Rect = { cx: number; cy: number; w: number; h: number }
+
+// A photo's pixel grid mapped onto the case: centimetres per pixel, and the photo pixel at the
+// case's centre.
+function pixelSpace(cmPerPx: number, centerX: number, centerY: number) {
+  return (x0: number, y0: number, x1: number, y1: number): Rect => ({
+    cx: ((x0 + x1) / 2 - centerX) * cmPerPx,
+    cy: -((y0 + y1) / 2 - centerY) * cmPerPx,
+    w: (x1 - x0) * cmPerPx,
+    h: (y1 - y0) * cmPerPx,
+  })
 }
 
-const CARD = { w: 6.35, h: 8.86 }
-
-export const SPECS: Record<SlabKind, Spec> = {
-  psa: {
-    case: { w: 8.4, h: 14.18, d: 0.66, r: 0.3 },
-    label: { w: 6.94, h: 1.99, y: 5.53 },
-    labelWell: { w: 7.3, h: 2.36 },
-    card: { ...CARD, y: -1.33 },
-    cardWell: { w: 7.0, h: 9.55 },
-  },
-  tag: {
-    case: { w: 8.3, h: 13.7, d: 0.72, r: 0.42 },
-    label: { w: 6.4, h: 2.2, y: 4.72 },
-    labelWell: { w: 6.4, h: 2.2 },
-    card: { ...CARD, y: -1.22 },
-    cardWell: { w: 6.6, h: 9.1 },
-  },
-  clear: {
-    case: { w: 8.4, h: 13.9, d: 0.7, r: 0.32 },
-    label: { w: 7.0, h: 2.1, y: 5.3 },
-    labelWell: { w: 7.3, h: 2.4 },
-    card: { ...CARD, y: -1.3 },
-    cardWell: { w: 6.95, h: 9.45 },
-  },
+// PSA: the photo is 2073×3499 px and is the whole case, so the case's centre is the photo's.
+const PSA_PX = 8.15 / 2073
+const psaPx = pixelSpace(PSA_PX, 2073 / 2, 3499 / 2)
+const PSA = {
+  w: 8.15,
+  h: 3499 * PSA_PX,
+  d: 0.63,
+  corner: 70 * PSA_PX,
+  edge: 0.085,
+  label: psaPx(PSA_LABEL_PX.x0, PSA_LABEL_PX.y0, PSA_LABEL_PX.x1, PSA_LABEL_PX.y1),
+  logo: psaPx(918, 482, 1166, 628),
+  card: psaPx(241, 967, 1834, 3190),
 }
+
+// TAG: the case spans x 8–496, y 10–830 on the 504×832 photo.
+const TAG_PX = 7.94 / 488
+const tagPx = pixelSpace(TAG_PX, (8 + 496) / 2, (10 + 830) / 2)
+const TAG = {
+  w: 7.94,
+  h: 820 * TAG_PX,
+  d: 0.725,
+  corner: 24 * TAG_PX,
+  edge: 0.1,
+  insert: tagPx(TAG_INSERT_PX.x0, TAG_INSERT_PX.y0, TAG_INSERT_PX.x1, TAG_INSERT_PX.y1),
+  card: tagPx(TAG_CARD_PX.x0, TAG_CARD_PX.y0, TAG_CARD_PX.x1, TAG_CARD_PX.y1),
+}
+
+// Any other grader: a clear case of PSA's size with a plain frosted frame.
+const CLEAR = { w: 8.15, h: 13.76, d: 0.66, corner: 0.28, edge: 0.09 }
+
+const CARD = { w: 6.3, h: 8.8, r: 0.31, t: 0.032 }
 
 // Where the card sits in a photo of a whole slab (percent of the photo), to cut it out.
 export const PHOTO_CARD_BOX: Partial<Record<SlabKind, [number, number, number, number]>> = {
@@ -70,74 +100,50 @@ const DEG = Math.PI / 180
 const KEY = new THREE.Vector3(0.35, 0.75, 0.9).normalize()
 const RIM = new THREE.Vector3(-0.8, 0.2, 0.55).normalize()
 
-function roundedRect(w: number, h: number, r: number) {
-  const path = new THREE.Shape()
-  const x = -w / 2
-  const y = -h / 2
-  path.moveTo(x + r, y)
-  path.lineTo(x + w - r, y)
-  path.quadraticCurveTo(x + w, y, x + w, y + r)
-  path.lineTo(x + w, y + h - r)
-  path.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
-  path.lineTo(x + r, y + h)
-  path.quadraticCurveTo(x, y + h, x, y + h - r)
-  path.lineTo(x, y + r)
-  path.quadraticCurveTo(x, y, x + r, y)
-  return path
-}
-
-function holePath(w: number, h: number, r: number, cy: number) {
-  const path = new THREE.Path()
-  const x = -w / 2
+function roundedRect(w: number, h: number, r: number, cx = 0, cy = 0, path: THREE.Path = new THREE.Shape()) {
+  const x = cx - w / 2
   const y = cy - h / 2
   path.moveTo(x + r, y)
-  path.quadraticCurveTo(x, y, x, y + r)
-  path.lineTo(x, y + h - r)
-  path.quadraticCurveTo(x, y + h, x + r, y + h)
-  path.lineTo(x + w - r, y + h)
-  path.quadraticCurveTo(x + w, y + h, x + w, y + h - r)
-  path.lineTo(x + w, y + r)
-  path.quadraticCurveTo(x + w, y, x + w - r, y)
-  path.lineTo(x + r, y)
-  return path
+  path.lineTo(x + w - r, y)
+  path.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false)
+  path.lineTo(x + w, y + h - r)
+  path.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false)
+  path.lineTo(x + r, y + h)
+  path.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false)
+  path.lineTo(x, y + r)
+  path.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false)
+  return path as THREE.Shape
 }
 
-// A flat rounded rectangle whose UVs run 0–1 across it (ShapeGeometry's UVs are in shape units).
-function cardGeometry(w: number, h: number, r: number) {
-  const geometry = new THREE.ShapeGeometry(roundedRect(w, h, r), 12)
+// The case: a rounded rectangle with flat sides and a rounded edge all round its faces.
+function caseGeometry(w: number, h: number, d: number, corner: number, edge: number) {
+  const shape = roundedRect(w - edge * 2, h - edge * 2, Math.max(0.02, corner - edge))
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: d - edge * 2,
+    bevelEnabled: true,
+    bevelThickness: edge,
+    bevelSize: edge,
+    bevelSegments: 6,
+    curveSegments: 24,
+  })
+  geometry.translate(0, 0, -(d - edge * 2) / 2)
+  const smooth = toCreasedNormals(geometry, Math.PI / 5)
+  geometry.dispose()
+  return smooth
+}
+
+// A flat shape whose UVs run 0–1 across `box`.
+function flatShape(shape: THREE.Shape, box: Rect) {
+  const geometry = new THREE.ShapeGeometry(shape, 24)
   const uv = geometry.attributes.uv
   const pos = geometry.attributes.position
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5)
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, (pos.getX(i) - box.cx) / box.w + 0.5, (pos.getY(i) - box.cy) / box.h + 0.5)
   return geometry
 }
 
-// A frame (a rounded rectangle with a rounded hole), extruded with a small polished bevel: the
-// raised steps around a slab's label and card wells.
-function frameGeometry(outer: Size, inner: Size, depth: number, bevel: number) {
-  const shape = roundedRect(outer.w, outer.h, Math.min(0.35, outer.h / 4))
-  shape.holes.push(holePath(inner.w, inner.h, Math.min(0.28, inner.h / 5), 0))
-  return new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: 16,
-  })
-}
-
-// A plate filling the case with holes for the label and the card.
-function plateGeometry(spec: Spec, inset: number, depth: number) {
-  const shape = roundedRect(spec.case.w - inset * 2, spec.case.h - inset * 2, Math.max(0.05, spec.case.r - inset / 2))
-  shape.holes.push(holePath(spec.labelWell.w, spec.labelWell.h, 0.12, spec.label.y))
-  shape.holes.push(holePath(spec.cardWell.w, spec.cardWell.h, 0.3, spec.card.y))
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 })
-  geometry.translate(0, 0, -depth / 2)
-  return geometry
-}
-
-function texture(source: HTMLCanvasElement, srgb = true) {
-  const t = new THREE.CanvasTexture(source)
+function texture(source: HTMLImageElement | HTMLCanvasElement, srgb = true) {
+  const t = new THREE.Texture(source)
   if (srgb) t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   t.needsUpdate = true
@@ -180,116 +186,354 @@ const holoFragment = /* glsl */ `
     vec3 R = reflect(-V, N);
     vec4 tex = texture2D(map, vUv);
     float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-    // Foil shows most through light inks and least through dark ones.
     float foil = 0.3 + 0.7 * smoothstep(0.2, 0.85, lum);
     float a = dot(V, vTx);
     float b = dot(V, vTy);
     float phase = vUv.x * 1.2 + vUv.y * 1.7 + a * 2.8 - b * 2.2;
     vec3 rainbow = 0.5 + 0.5 * cos(6.28318 * (phase + vec3(0.0, 0.33, 0.67)));
-    float key = pow(max(dot(R, uKey), 0.0), 5.0);
-    float rim = pow(max(dot(R, uRim), 0.0), 5.0);
-    float light = 0.1 + key + 0.6 * rim;
-    // Glitter: one flake in a few, each tilted its own way, flashing when it lines up with the key.
+    float key = pow(max(dot(R, uKey), 0.0), 14.0);
+    float rim = pow(max(dot(R, uRim), 0.0), 10.0);
+    float light = 0.012 + 1.4 * key + 0.8 * rim;
     vec2 cell = floor(vUv * vec2(150.0, 210.0));
     float h = hash(cell);
     vec3 tilt = normalize(vec3(hash(cell + 1.7) - 0.5, hash(cell + 3.1) - 0.5, 1.2));
     vec3 flakeN = normalize(mat3(vTx, vTy, N) * tilt);
-    float glint = step(0.9, h) * pow(max(dot(reflect(-V, flakeN), uKey), 0.0), 80.0);
-    vec3 color = rainbow * foil * light * uStrength + vec3(1.0, 0.97, 0.92) * glint * (0.4 + foil);
+    float glint = step(0.965, h) * pow(max(dot(reflect(-V, flakeN), uKey), 0.0), 140.0);
+    vec3 color = rainbow * foil * light * uStrength + vec3(1.0, 0.97, 0.92) * glint * 0.8 * foil;
     gl_FragColor = vec4(color, 1.0);
   }
 `
 
-function HoloLayer({ map, geometry, z, strength }: { map: THREE.Texture; geometry: THREE.BufferGeometry; z: number; strength: number }) {
+function HoloLayer({ map, geometry, z }: { map: THREE.Texture; geometry: THREE.BufferGeometry; z: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader: holoVertex,
         fragmentShader: holoFragment,
-        uniforms: {
-          map: { value: map },
-          uKey: { value: KEY },
-          uRim: { value: RIM },
-          uStrength: { value: strength },
-        },
+        uniforms: { map: { value: map }, uKey: { value: KEY }, uRim: { value: RIM }, uStrength: { value: 0.5 } },
         blending: THREE.AdditiveBlending,
         transparent: true,
         depthWrite: false,
         toneMapped: false,
       }),
-    [map, strength]
+    [map]
   )
   useEffect(() => () => material.dispose(), [material])
   return <mesh geometry={geometry} material={material} position-z={z} />
 }
 
-type Textures = {
-  face: THREE.Texture | null
-  back: THREE.Texture
-  labelFront: THREE.Texture
-  labelBack: THREE.Texture
-  logo: THREE.Texture | null
-  stipple: THREE.Texture
-}
-
-function useTextures(item: VisualItem, kind: SlabKind, photo: boolean): Textures {
-  const spec = SPECS[kind]
-  const [logoImage, setLogoImage] = useState<HTMLImageElement | null>(null)
-  const [face, setFace] = useState<THREE.Texture | null>(null)
-
-  useEffect(() => {
-    if (kind !== "psa") return
-    let active = true
-    loadImage("/images/slab-templates/psa-logo.webp").then((image) => active && setLogoImage(image), () => {})
-    return () => {
-      active = false
-    }
-  }, [kind])
-
+// Loads (or draws) a texture, disposing of it when it's replaced or unmounted.
+function useTexture(make: () => Promise<THREE.Texture | null>, deps: unknown[]) {
+  const [value, setValue] = useState<THREE.Texture | null>(null)
   useEffect(() => {
     let active = true
     let made: THREE.Texture | null = null
-    cardFace(item, photo ? (PHOTO_CARD_BOX[kind] ?? null) : null)
-      .catch(() => cardFace({ ...item, imageUrl: "" }, null))
-      .then((source) => {
-        if (!active) return
-        made = texture(source)
-        setFace(made)
-      })
+    make().then(
+      (t) => {
+        made = t
+        if (active) setValue(t)
+        else t?.dispose()
+      },
+      () => {}
+    )
     return () => {
       active = false
       made?.dispose()
     }
-  }, [item, kind, photo])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return value
+}
 
-  const fixed = useMemo(() => {
-    const labelFront = kind === "psa" ? psaLabel(item, spec.label) : kind === "tag" ? tagLabel(item, spec.label) : clearLabel(item, spec.label)
-    const labelBack =
-      kind === "psa"
-        ? psaLabelBack(item, spec.label, logoImage)
-        : kind === "tag"
-          ? tagLabelBack(item, spec.label)
-          : clearLabel(item, spec.label, true)
-    const s = texture(stipple(), false)
-    s.wrapS = s.wrapT = THREE.RepeatWrapping
-    s.repeat.set(0.9, 0.9)
-    return {
-      back: texture(cardBack()),
-      labelFront: texture(labelFront),
-      labelBack: texture(labelBack),
-      logo: logoImage ? texture(logoImage as unknown as HTMLCanvasElement) : null,
-      stipple: s,
+const image = (src: string, srgb = true) => async () => texture(await loadImage(src), srgb)
+
+// The card: its printed face with foil over it, its back, and a thin white core between them.
+function Card({ item, kind, photo, x = 0, y = 0 }: { item: VisualItem; kind: SlabKind; photo: boolean; x?: number; y?: number }) {
+  const face = useTexture(
+    async () =>
+      texture(
+        await cardFace(item, photo ? (PHOTO_CARD_BOX[kind] ?? null) : null).catch(() => cardFace({ ...item, imageUrl: "" }, null))
+      ),
+    [item, kind, photo]
+  )
+  const back = useMemo(() => texture(cardBack()), [])
+  useEffect(() => () => back.dispose(), [back])
+  const geo = useMemo(() => {
+    const core = new THREE.ExtrudeGeometry(roundedRect(CARD.w - 0.006, CARD.h - 0.006, CARD.r), {
+      depth: CARD.t - 0.006,
+      bevelEnabled: false,
+      curveSegments: 16,
+    })
+    core.translate(0, 0, -(CARD.t - 0.006) / 2)
+    return { face: flatShape(roundedRect(CARD.w, CARD.h, CARD.r), { cx: 0, cy: 0, w: CARD.w, h: CARD.h }), core }
+  }, [])
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
+  const z = CARD.t / 2
+  return (
+    <group position={[x, y, 0]}>
+      {face && (
+        <>
+          <mesh geometry={geo.face} position-z={z}>
+            <meshPhysicalMaterial map={face} roughness={0.4} clearcoat={0.7} clearcoatRoughness={0.08} envMapIntensity={0.55} />
+          </mesh>
+          <HoloLayer map={face} geometry={geo.face} z={z + 0.0015} />
+        </>
+      )}
+      <mesh geometry={geo.face} position-z={-z} rotation-y={Math.PI}>
+        <meshPhysicalMaterial map={back} roughness={0.45} clearcoat={0.6} clearcoatRoughness={0.15} />
+      </mesh>
+      <mesh geometry={geo.core}>
+        <meshStandardMaterial color="#ebe8e1" roughness={0.85} />
+      </mesh>
+    </group>
+  )
+}
+
+// The acrylic: refracts and slightly disperses everything behind it, reflects the studio.
+function Acrylic({ d, lite }: { d: number; lite: boolean }) {
+  const background = useMemo(() => new THREE.Color("#0b0c10"), [])
+  return (
+    <MeshTransmissionMaterial
+      transmission={1}
+      thickness={d * 1.5}
+      roughness={0}
+      ior={1.49}
+      chromaticAberration={0.008}
+      anisotropicBlur={0}
+      distortion={0}
+      distortionScale={0.25}
+      temporalDistortion={0}
+      backside
+      backsideThickness={d * 0.6}
+      samples={lite ? 4 : 6}
+      backsideResolution={lite ? 384 : 768}
+      color="#f7fbfc"
+      attenuationColor="#e9f3f3"
+      attenuationDistance={5}
+      envMapIntensity={1.35}
+      background={background}
+    />
+  )
+}
+
+// A surface as photographed: its colour and translucency are shown as captured (the photo already
+// holds the light it scatters), and a clear glossy layer over it adds the reflections and glints
+// that move as the slab turns; its bump map is the plastic's stipple.
+function PhotoSurface({
+  geometry,
+  map,
+  bump,
+  z,
+  back,
+}: {
+  geometry: THREE.BufferGeometry
+  map: THREE.Texture
+  bump?: THREE.Texture | null
+  z: number
+  back: boolean
+}) {
+  // Each copy faces out of its own face only (three.js keeps a mirrored mesh's facing), so the
+  // back moulding isn't added on top of the front one, whose photo already includes it.
+  const side = THREE.FrontSide
+  return (
+    <group position-z={z} rotation-y={back ? Math.PI : 0} scale-x={back ? -1 : 1}>
+      <mesh geometry={geometry} renderOrder={1}>
+        <meshBasicMaterial map={map} transparent depthWrite={false} toneMapped={false} side={side} />
+      </mesh>
+      <mesh geometry={geometry} renderOrder={2}>
+        <meshPhysicalMaterial
+          map={map}
+          color="#000000"
+          transparent
+          depthWrite={false}
+          roughness={0.16}
+          bumpMap={bump ?? undefined}
+          bumpScale={3}
+          clearcoat={1}
+          clearcoatRoughness={0.1}
+          envMapIntensity={0.8}
+          side={side}
+        />
+      </mesh>
+    </group>
+  )
+}
+
+const iridescent = { iridescence: 1, iridescenceIOR: 1.75, iridescenceThicknessMinimum: 160, iridescenceThicknessMaximum: 860 }
+
+function PsaSlab({ item, photo, lite }: { item: VisualItem; photo: boolean; lite: boolean }) {
+  const skin = useTexture(image("/images/slab-models/psa-skin.webp"), [])
+  const height = useTexture(image("/images/slab-models/psa-height.webp", false), [])
+  const logo = useTexture(image("/images/slab-templates/psa-logo.webp"), [])
+  const label = useTexture(async () => {
+    await loadSlabFonts()
+    return texture(psaLabelReplica(item))
+  }, [item])
+  const labelBack = useTexture(async () => {
+    await loadSlabFonts()
+    const logoImage = await loadImage("/images/slab-templates/psa-logo.webp").catch(() => null)
+    return texture(psaLabelReplicaBack(item, logoImage))
+  }, [item])
+  const geo = useMemo(
+    () => ({
+      shell: caseGeometry(PSA.w, PSA.h, PSA.d, PSA.corner, PSA.edge),
+      skin: new THREE.PlaneGeometry(PSA.w - 0.02, PSA.h - 0.02),
+      label: new THREE.PlaneGeometry(PSA.label.w, PSA.label.h),
+      logo: new THREE.PlaneGeometry(PSA.logo.w, PSA.logo.h),
+      seal: new THREE.CircleGeometry(0.36, 48),
+    }),
+    []
+  )
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
+  const skinZ = PSA.d / 2 - 0.03
+
+  return (
+    <group>
+      <mesh geometry={geo.shell}>
+        <Acrylic d={PSA.d} lite={lite} />
+      </mesh>
+      {skin &&
+        [1, -1].map((side) => (
+          // The moulded surface, front and back (the back is the same moulding seen from behind).
+          <PhotoSurface key={side} geometry={geo.skin} map={skin} bump={height} z={side * skinZ} back={side < 0} />
+        ))}
+      {label && (
+        <mesh geometry={geo.label} position={[PSA.label.cx, PSA.label.cy, 0.05]}>
+          <meshStandardMaterial map={label} roughness={0.6} emissiveMap={label} emissive="#ffffff" emissiveIntensity={0.28} />
+        </mesh>
+      )}
+      {labelBack && (
+        <mesh geometry={geo.label} position={[PSA.label.cx, PSA.label.cy, -0.05]} rotation-y={Math.PI}>
+          <meshStandardMaterial map={labelBack} roughness={0.6} emissiveMap={labelBack} emissive="#ffffff" emissiveIntensity={0.28} />
+        </mesh>
+      )}
+      {logo && (
+        // The logo is a holographic foil sticker on the label.
+        <mesh geometry={geo.logo} position={[PSA.logo.cx, PSA.logo.cy, 0.056]}>
+          <meshPhysicalMaterial map={logo} metalness={0.55} roughness={0.26} envMapIntensity={1.6} {...iridescent} />
+        </mesh>
+      )}
+      <mesh
+        geometry={geo.seal}
+        position={[-(PSA.label.cx + PSA.label.w / 2 - 0.75), PSA.label.cy, -0.056]}
+        rotation-y={Math.PI}
+      >
+        <meshPhysicalMaterial color="#cfd4dc" metalness={0.45} roughness={0.3} emissive="#3a3f48" envMapIntensity={2} {...iridescent} />
+      </mesh>
+      <Card item={item} kind="psa" photo={photo} x={PSA.card.cx} y={PSA.card.cy} />
+    </group>
+  )
+}
+
+function TagSlab({ item, photo, lite }: { item: VisualItem; photo: boolean; lite: boolean }) {
+  const rim = useTexture(image("/images/slab-models/tag-rim.webp"), [])
+  const front = useTexture(async () => {
+    await loadSlabFonts()
+    return texture(tagInsertReplica(item, "front"))
+  }, [item])
+  const back = useTexture(async () => {
+    await loadSlabFonts()
+    return texture(tagInsertReplica(item, "back"))
+  }, [item])
+  const geo = useMemo(() => {
+    const { insert, card } = TAG
+    const withHole = () => {
+      const shape = roundedRect(insert.w, insert.h, 12 * TAG_PX, insert.cx, insert.cy)
+      shape.holes.push(
+        roundedRect(card.w + 5 * TAG_PX, card.h + 5 * TAG_PX, (TAG_CARD_PX.r + 2.5) * TAG_PX, card.cx, card.cy, new THREE.Path())
+      )
+      return shape
     }
-  }, [item, kind, spec, logoImage])
-
+    const depth = TAG.d - 0.2
+    const block = new THREE.ExtrudeGeometry(withHole(), { depth, bevelEnabled: false, curveSegments: 20 })
+    block.translate(0, 0, -depth / 2)
+    return {
+      shell: caseGeometry(TAG.w, TAG.h, TAG.d, TAG.corner, TAG.edge),
+      rim: new THREE.PlaneGeometry(TAG.w - 0.02, TAG.h - 0.02),
+      face: flatShape(withHole(), insert),
+      block,
+      depth,
+    }
+  }, [])
   useEffect(
     () => () => {
-      for (const t of [fixed.back, fixed.labelFront, fixed.labelBack, fixed.logo, fixed.stipple]) t?.dispose()
+      for (const g of [geo.shell, geo.rim, geo.face, geo.block]) g.dispose()
     },
-    [fixed]
+    [geo]
   )
+  const rimZ = TAG.d / 2 - 0.03
+  const faceZ = geo.depth / 2 + 0.001
+  return (
+    <group>
+      <mesh geometry={geo.shell}>
+        <Acrylic d={TAG.d} lite={lite} />
+      </mesh>
+      {rim &&
+        [1, -1].map((side) => (
+          <PhotoSurface key={side} geometry={geo.rim} map={rim} z={side * rimZ} back={side < 0} />
+        ))}
+      {/* The black insert: a moulded block with a pocket for the card, glossy where it's lit. */}
+      <mesh geometry={geo.block}>
+        <meshPhysicalMaterial color="#060606" roughness={0.35} clearcoat={0.5} clearcoatRoughness={0.25} />
+      </mesh>
+      {front && (
+        <mesh geometry={geo.face} position-z={faceZ}>
+          <meshPhysicalMaterial map={front} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.3} emissiveMap={front} emissive="#ffffff" emissiveIntensity={0.3} />
+        </mesh>
+      )}
+      {back && (
+        // Printed artwork reads correctly from behind, so it's turned round, not mirrored.
+        <mesh geometry={geo.face} position-z={-faceZ} rotation-y={Math.PI}>
+          <meshPhysicalMaterial map={back} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.3} emissiveMap={back} emissive="#ffffff" emissiveIntensity={0.3} />
+        </mesh>
+      )}
+      <Card item={item} kind="tag" photo={photo} x={TAG.card.cx} y={TAG.card.cy} />
+    </group>
+  )
+}
 
-  return { ...fixed, face }
+const CLEAR_LABEL = { w: 7.0, h: 2.1 }
+
+// Other graders: a clear case with a frosted frame and a plain label.
+function ClearSlab({ item, lite }: { item: VisualItem; lite: boolean }) {
+  const label = useMemo(() => texture(clearLabel(item, CLEAR_LABEL)), [item])
+  const labelBack = useMemo(() => texture(clearLabel(item, CLEAR_LABEL, true)), [item])
+  const frost = useMemo(() => {
+    const t = texture(stipple(), false)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    return t
+  }, [])
+  useEffect(() => () => [label, labelBack, frost].forEach((t) => t.dispose()), [label, labelBack, frost])
+  const geo = useMemo(() => {
+    const plate = roundedRect(CLEAR.w - 0.44, CLEAR.h - 0.44, 0.2)
+    plate.holes.push(roundedRect(7.3, 2.4, 0.12, 0, 5.3, new THREE.Path()))
+    plate.holes.push(roundedRect(6.9, 9.4, 0.3, 0, -1.3, new THREE.Path()))
+    return {
+      shell: caseGeometry(CLEAR.w, CLEAR.h, CLEAR.d, CLEAR.corner, CLEAR.edge),
+      plate: new THREE.ShapeGeometry(plate, 16),
+      label: new THREE.PlaneGeometry(CLEAR_LABEL.w, CLEAR_LABEL.h),
+    }
+  }, [])
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
+  return (
+    <group>
+      <mesh geometry={geo.shell}>
+        <Acrylic d={CLEAR.d} lite={lite} />
+      </mesh>
+      {[1, -1].map((side) => (
+        <mesh key={side} geometry={geo.plate} position-z={side * (CLEAR.d / 2 - 0.03)} rotation-y={side < 0 ? Math.PI : 0}>
+          <meshPhysicalMaterial color="#d7dade" transparent opacity={0.22} roughness={0.4} bumpMap={frost} bumpScale={2} depthWrite={false} />
+        </mesh>
+      ))}
+      <mesh geometry={geo.label} position={[0, 5.3, 0.05]}>
+        <meshStandardMaterial map={label} roughness={0.6} />
+      </mesh>
+      <mesh geometry={geo.label} position={[0, 5.3, -0.05]} rotation-y={Math.PI}>
+        <meshStandardMaterial map={labelBack} roughness={0.6} />
+      </mesh>
+      <Card item={item} kind="clear" photo={false} y={-1.3} />
+    </group>
+  )
 }
 
 function Slab({
@@ -305,232 +549,27 @@ function Slab({
   motion: React.RefObject<Motion>
   lite: boolean
 }) {
-  const spec = SPECS[kind]
   const group = useRef<THREE.Group>(null)
-  const textures = useTextures(item, kind, photo)
-
-  const geo = useMemo(() => {
-    const d = spec.case.d
-    return {
-      card: cardGeometry(spec.card.w, spec.card.h, 0.3),
-      label: new THREE.PlaneGeometry(spec.label.w, spec.label.h),
-      plate: plateGeometry(spec, kind === "tag" ? 0.32 : 0.22, kind === "tag" ? 0.12 : 0.05),
-      labelStep: frameGeometry(
-        { w: spec.labelWell.w + 0.34, h: spec.labelWell.h + 0.34 },
-        spec.labelWell,
-        d * 0.22,
-        0.03
-      ),
-      cardStep: frameGeometry({ w: spec.cardWell.w + 0.36, h: spec.cardWell.h + 0.36 }, spec.cardWell, d * 0.22, 0.03),
-      cardRing: frameGeometry({ w: spec.card.w + 0.2, h: spec.card.h + 0.2 }, { w: spec.card.w + 0.04, h: spec.card.h + 0.04 }, 0.05, 0.012),
-      seal: new THREE.CircleGeometry(0.42, 48),
-      logo: new THREE.PlaneGeometry(1.0, 0.59),
-      plaque: new THREE.PlaneGeometry(1.5, 0.42),
-    }
-  }, [spec, kind])
-  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
-
-  const tagLogo = useMemo(() => {
-    if (kind !== "tag") return null
-    const el = document.createElement("canvas")
-    el.width = 512
-    el.height = 144
-    const ctx = el.getContext("2d")!
-    ctx.strokeStyle = "rgba(200,200,200,0.55)"
-    ctx.lineWidth = 6
-    ctx.beginPath()
-    ctx.roundRect(4, 4, 504, 136, 24)
-    ctx.stroke()
-    ctx.fillStyle = "rgba(205,205,205,0.6)"
-    ctx.font = '900 110px Georgia, "Times New Roman", serif'
-    ctx.textAlign = "center"
-    ctx.textBaseline = "middle"
-    ctx.fillText("TAG", 256, 78)
-    return texture(el)
-  }, [kind])
-  useEffect(() => () => tagLogo?.dispose(), [tagLogo])
-
   useFrame(() => {
     const m = motion.current
     if (!group.current || !m) return
     group.current.rotation.set(-m.x * DEG, m.y * DEG, 0, "XYZ")
   })
-
-  const d = spec.case.d
-  const cardZ = 0.016
-  const plateColor = kind === "tag" ? "#060606" : kind === "psa" ? "#c9ccd1" : "#e4e6ea"
-  // The case's frame and steps are clear plastic; their bevels catch the light.
-  const stepMaterial = (
-    <meshPhysicalMaterial
-      color="#eef3f6"
-      transparent
-      opacity={kind === "tag" ? 0.16 : 0.18}
-      roughness={0.06}
-      metalness={0}
-      clearcoat={1}
-      clearcoatRoughness={0.04}
-      envMapIntensity={2.2}
-      depthWrite={false}
-    />
-  )
-
   return (
     <group ref={group}>
-      {/* The acrylic case. */}
-      <RoundedBox args={[spec.case.w, spec.case.h, d]} radius={spec.case.r} smoothness={8} bevelSegments={6} creaseAngle={0.5}>
-        <MeshTransmissionMaterial
-          transmission={1}
-          thickness={d * 1.6}
-          roughness={0}
-          ior={1.49}
-          chromaticAberration={0.03}
-          anisotropicBlur={0.01}
-          distortion={0.02}
-          distortionScale={0.25}
-          temporalDistortion={0}
-          backside
-          backsideThickness={d * 0.6}
-          // Everything inside is seen through this buffer, so it renders at the canvas's own size.
-          samples={lite ? 4 : 6}
-          backsideResolution={lite ? 384 : 768}
-          clearcoat={1}
-          clearcoatRoughness={0.03}
-          color="#f6fafc"
-          attenuationColor="#e6f1f2"
-          attenuationDistance={4}
-          envMapIntensity={1.4}
-          background={new THREE.Color("#0b0c10")}
-        />
-      </RoundedBox>
-
-      {/* The inner frame: stippled, frosted plastic on a PSA case, a black insert in a TAG one. */}
-      <mesh geometry={geo.plate}>
-        {kind === "tag" ? (
-          <meshPhysicalMaterial color={plateColor} roughness={0.32} clearcoat={0.6} clearcoatRoughness={0.2} />
-        ) : (
-          <meshPhysicalMaterial
-            color={plateColor}
-            roughness={0.3}
-            transparent
-            opacity={0.09}
-            bumpMap={textures.stipple}
-            bumpScale={2.2}
-            clearcoat={0.6}
-            clearcoatRoughness={0.25}
-            envMapIntensity={2.4}
-            depthWrite={false}
-          />
-        )}
-      </mesh>
-
-      {/* Raised steps around the label and card wells, front and back. */}
-      {kind !== "tag" && (
-        <>
-          <mesh geometry={geo.labelStep} position={[0, spec.label.y, 0.03]}>
-            {stepMaterial}
-          </mesh>
-          <mesh geometry={geo.labelStep} position={[0, spec.label.y, -0.03]} rotation-y={Math.PI}>
-            {stepMaterial}
-          </mesh>
-          <mesh geometry={geo.cardStep} position={[0, spec.card.y, 0.03]}>
-            {stepMaterial}
-          </mesh>
-          <mesh geometry={geo.cardStep} position={[0, spec.card.y, -0.03]} rotation-y={Math.PI}>
-            {stepMaterial}
-          </mesh>
-        </>
+      {kind === "psa" ? (
+        <PsaSlab item={item} photo={photo} lite={lite} />
+      ) : kind === "tag" ? (
+        <TagSlab item={item} photo={photo} lite={lite} />
+      ) : (
+        <ClearSlab item={item} lite={lite} />
       )}
-      {kind === "tag" && (
-        <>
-          {/* TAG's thin raised ring around the card, and its logo pressed into the insert. */}
-          <mesh geometry={geo.cardRing} position={[0, spec.card.y, 0.06]}>
-            <meshPhysicalMaterial color="#cfd2d6" metalness={0.6} roughness={0.25} clearcoat={1} />
-          </mesh>
-          {tagLogo && (
-            <mesh geometry={geo.plaque} position={[0, -spec.case.h / 2 + 0.62, 0.07]}>
-              <meshStandardMaterial map={tagLogo} transparent roughness={0.4} metalness={0.3} depthWrite={false} />
-            </mesh>
-          )}
-        </>
-      )}
-
-      {/* The label insert: printed front and back. */}
-      <mesh geometry={geo.label} position={[0, spec.label.y, 0.022]}>
-        <meshStandardMaterial map={textures.labelFront} roughness={0.62} />
-      </mesh>
-      <mesh geometry={geo.label} position={[0, spec.label.y, -0.022]} rotation-y={Math.PI}>
-        <meshStandardMaterial map={textures.labelBack} roughness={0.62} />
-      </mesh>
-      {kind === "psa" && textures.logo && (
-        // The PSA logo is a holographic foil sticker on the label.
-        <mesh
-          geometry={geo.logo}
-          position={[
-            -spec.label.w / 2 + spec.label.w * 0.505,
-            spec.label.y - spec.label.h / 2 + 0.28,
-            0.027,
-          ]}
-        >
-          <meshPhysicalMaterial
-            map={textures.logo}
-            metalness={0.55}
-            roughness={0.26}
-            iridescence={1}
-            iridescenceIOR={1.7}
-            iridescenceThicknessMinimum={180}
-            iridescenceThicknessMaximum={820}
-            envMapIntensity={1.6}
-          />
-        </mesh>
-      )}
-      {/* A holographic seal on the back of the label. */}
-      <mesh geometry={geo.seal} position={[-(spec.label.w / 2 - 0.75), spec.label.y, -0.027]} rotation-y={Math.PI}>
-        <meshPhysicalMaterial
-          color="#d9dde2"
-          metalness={0.9}
-          roughness={0.22}
-          iridescence={1}
-          iridescenceIOR={1.8}
-          iridescenceThicknessMinimum={150}
-            iridescenceThicknessMaximum={900}
-          envMapIntensity={2}
-        />
-      </mesh>
-
-      {/* The card: a glossy printed face with holographic foil, and its back. */}
-      <group position-y={spec.card.y}>
-        {textures.face && (
-          <>
-            <mesh geometry={geo.card} position-z={cardZ}>
-              <meshPhysicalMaterial
-                map={textures.face}
-                roughness={0.38}
-                metalness={0.05}
-                clearcoat={0.9}
-                clearcoatRoughness={0.1}
-                envMapIntensity={0.9}
-              />
-            </mesh>
-            <HoloLayer map={textures.face} geometry={geo.card} z={cardZ + 0.002} strength={0.55} />
-          </>
-        )}
-        <mesh geometry={geo.card} position-z={-cardZ} rotation-y={Math.PI}>
-          <meshPhysicalMaterial map={textures.back} roughness={0.45} clearcoat={0.6} clearcoatRoughness={0.15} />
-        </mesh>
-        {/* The card's edge: a thin white core between the faces. */}
-        <mesh position-z={-cardZ + 0.002}>
-          <extrudeGeometry
-            args={[roundedRect(spec.card.w - 0.004, spec.card.h - 0.004, 0.3), { depth: cardZ * 2 - 0.004, bevelEnabled: false, curveSegments: 12 }]}
-          />
-          <meshStandardMaterial color="#e9e6df" roughness={0.8} />
-        </mesh>
-      </group>
     </group>
   )
 }
 
-// The studio: softboxes above and to the sides, a strip behind for a rim, all reflected in the
-// acrylic. No image files: the environment is lit by these shapes alone.
+// The studio: softboxes above and to the sides, a strip behind for a rim, a large soft panel by
+// the camera, all reflected in the acrylic. No image files: the light comes from these shapes.
 function Studio() {
   return (
     <Environment resolution={512} frames={1}>
@@ -538,11 +577,9 @@ function Studio() {
       <Lightformer form="rect" intensity={3.2} position={[2, 9, 6]} rotation-x={-Math.PI / 2.6} scale={[14, 5, 1]} />
       <Lightformer form="rect" intensity={2.2} position={[-9, 1, 4]} rotation-y={Math.PI / 2.2} scale={[2.5, 16, 1]} />
       <Lightformer form="rect" intensity={2.6} position={[9, 0, 3]} rotation-y={-Math.PI / 2.2} scale={[2, 16, 1]} />
-      <Lightformer form="rect" intensity={0.7} position={[0, -2, 12]} scale={[6, 4, 1]} />
       <Lightformer form="rect" intensity={1.4} position={[0, 4, -10]} rotation-y={Math.PI} scale={[16, 3, 1]} />
       <Lightformer form="ring" intensity={1.2} position={[-4, 6, 8]} scale={2.5} />
-      {/* A large soft panel just off the camera's axis: the gentle sheen across the case's face. */}
-      <Lightformer form="rect" intensity={0.9} position={[-7, 7, 30]} scale={[9, 12, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={0.3} position={[-7, 7, 30]} scale={[9, 12, 1]} target={[0, 0, 0]} />
     </Environment>
   )
 }
@@ -564,12 +601,11 @@ export default function SlabCanvas({
     <Canvas
       dpr={[1, 2]}
       camera={{ fov: 22, position: [0, 0, 41.5], near: 1, far: 200 }}
-      gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1 }}
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
-      <ambientLight intensity={0.15} />
-      <directionalLight position={[4, 9, 10]} intensity={1.1} />
-      <directionalLight position={[-8, 2, 5]} intensity={0.4} color="#dfe8ff" />
+      <directionalLight position={[4, 9, 10]} intensity={0.55} />
+      <directionalLight position={[-8, 2, 5]} intensity={0.2} color="#dfe8ff" />
       <Suspense fallback={null}>
         <Studio />
         <Slab item={item} kind={kind} photo={photo} motion={motion} lite={coarse} />
