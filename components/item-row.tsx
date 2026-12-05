@@ -151,12 +151,23 @@ export function ItemRow({ item }: { item: LocatedItem }) {
       ? ((item.marketValue - item.purchasePrice) / item.purchasePrice) * 100
       : null
 
+  const view = () => dialogs.viewer.open({ payload: { itemId: item.id } })
+
+  // The whole row opens the card: its name is a button stretched over the row, and the quantity
+  // stepper and menu sit above it so they keep working on their own.
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-3 border-b border-line py-3 last:border-0 sm:grid-cols-[auto_1fr_auto_auto_auto]">
+    <li className="relative -mx-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-3 rounded-lg border-b border-line px-2 py-3 transition-colors last:border-0 hover:bg-muted/50 has-[[data-row-open]:focus-visible]:ring-2 has-[[data-row-open]:focus-visible]:ring-[var(--ui-ring)] sm:grid-cols-[auto_1fr_auto_auto_auto]">
       <ItemThumb item={item} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate font-medium">{item.name}</span>
+          <button
+            type="button"
+            data-row-open=""
+            onClick={view}
+            className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-start font-medium text-inherit outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
+          >
+            {item.name}
+          </button>
           <KindBadge kind={item.kind} />
           {followsMarket(item) && (
             <Badge className="text-gain">
@@ -177,14 +188,14 @@ export function ItemRow({ item }: { item: LocatedItem }) {
         </div>
       </div>
 
-      <div className="col-span-2 sm:col-span-1">
+      <div className="relative z-10 col-span-2 sm:col-span-1">
         <QuantityStepper item={item} />
       </div>
 
-      <div className="justify-self-end">
+      <div className="relative z-10 justify-self-end">
         <Menu
           onAction={(action) => {
-            if (action === "view") dialogs.viewer.open({ payload: { itemId: item.id } })
+            if (action === "view") view()
             if (action === "edit") dialogs.item.open({ payload: { item } })
             if (action === "delete") return removeWithUndo(item)
           }}

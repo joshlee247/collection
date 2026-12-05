@@ -79,10 +79,18 @@ Open http://localhost:3000.
   values yourself. A linked slab still shows its raw card's price as a
   reference. TCGplayer's market price is for near mint
   copies, whatever condition you record.
+- **Performance**: the Collection page charts your whole collection's market
+  value over time, with what you paid as a dashed line; each portfolio's page
+  charts just that portfolio (and what's inside it). Pick 1W, 1M, 3M, 1Y or
+  All; hover, tap or use the arrow keys to read any day. Items count from the
+  day you added them at their current quantity: live-priced items follow their
+  recorded daily prices, others keep their current value. The change shown is
+  market gain, so adding an item at what you paid doesn't count as growth.
+  Removed items aren't in the history.
 - **Items**: "Add item" on a portfolio page. Pick Raw card, Graded or Sealed;
   the form shows the fields for that type (condition, grading company and
   grade, or product type). Use "Edit or move" in an item's ⋯ menu to change it
-  or move it to another bin.
+  or move it to another bin. Tap a row in the list to open the card.
 - **Quick changes**: the − and + steppers save after a short pause. Taking the
   last one out removes the item, with Undo in the toast that appears.
 - **QR labels**: "QR code" on a portfolio shows the code, lets you copy the

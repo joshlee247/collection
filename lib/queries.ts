@@ -11,6 +11,7 @@ import {
   totalsOf,
 } from "./collection"
 import type { Insights, LocationBreakdown } from "./collection"
+import { performanceSeries, type PerformancePoint } from "./performance"
 import { periodChange, today } from "./pricing"
 import { readCollection } from "./store"
 import type { Item, Portfolio, PortfolioSummary, PurchaseSettings, Totals, TreeNode } from "./types"
@@ -78,6 +79,7 @@ export type Dashboard = {
   items: LocatedItem[]
   locations: LocationBreakdown[]
   pricing: PricingState
+  performance: PerformancePoint[]
 }
 
 export async function getDashboard(): Promise<Dashboard> {
@@ -95,6 +97,7 @@ export async function getDashboard(): Promise<Dashboard> {
       })),
     locations: locationBreakdown(collection, collection.items),
     pricing: pricingState(collection, collection.items),
+    performance: performanceSeries(collection.items, today()),
   }
 }
 
@@ -108,6 +111,7 @@ export type PortfolioView = {
   options: PortfolioOption[]
   nestedIds: string[]
   pricing: PricingState
+  performance: PerformancePoint[]
 }
 
 export async function getPortfolioView(id: string): Promise<PortfolioView | null> {
@@ -136,5 +140,6 @@ export async function getPortfolioView(id: string): Promise<PortfolioView | null
     options: options(collection),
     nestedIds: descendantIds(collection, id),
     pricing: pricingState(collection, items),
+    performance: performanceSeries(items, today()),
   }
 }

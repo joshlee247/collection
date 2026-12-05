@@ -81,6 +81,7 @@ const view: PortfolioView = {
   ],
   nestedIds: ["bin-1"],
   pricing: { refreshedAt: null, linked: 0, weekChange: null },
+  performance: [],
 }
 
 let approve = false
@@ -215,4 +216,12 @@ test("adding an item submits the form to the bin it was opened from", async () =
     purchasePrice: "49.99",
     portfolioId: "bin-1",
   })
+})
+
+test("tapping an item's row opens its card", async () => {
+  renderScreen()
+  const list = screen.getByRole("list", { name: "Items in Sealed" })
+  act(() => within(list).getByRole("button", { name: "Evolving Skies" }).click())
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getAllByText("Evolving Skies").length).toBeGreaterThan(0)
 })

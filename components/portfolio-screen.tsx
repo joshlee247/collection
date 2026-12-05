@@ -25,6 +25,7 @@ import { SectionTitle } from "./card"
 import { CardViewer } from "./card-viewer"
 import { CollectionGrid } from "./collection-grid"
 import { useDialogs } from "./dialogs-context"
+import { PerformanceChart } from "./performance-chart"
 import { PortfolioCard } from "./portfolio-card"
 import { PriceRefresh } from "./price-refresh"
 import { QrDialog } from "./qr-dialog"
@@ -127,6 +128,7 @@ export function PortfolioScreen({ view }: { view: PortfolioView }) {
       <div className="flex flex-col gap-3">
         <StatGrid totals={totals} insights={view.insights} scope={portfolio.name} weekChange={view.pricing.weekChange} />
         <PriceRefresh pricing={view.pricing} />
+        <PerformanceChart series={view.performance} scope={portfolio.name} />
       </div>
 
       {children.length > 0 && (

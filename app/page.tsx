@@ -5,6 +5,7 @@ import { CollectionGrid } from "@/components/collection-grid"
 import { DashboardActions } from "@/components/dashboard-actions"
 import { LocationChart } from "@/components/location-chart"
 import { PageSkeleton } from "@/components/page-skeleton"
+import { PerformanceChart } from "@/components/performance-chart"
 import { PortfolioCard } from "@/components/portfolio-card"
 import { PriceRefresh } from "@/components/price-refresh"
 import { StatGrid } from "@/components/stats"
@@ -14,7 +15,7 @@ import { getDashboard } from "@/lib/queries"
 export const metadata = { title: "Collection" }
 
 async function Dashboard() {
-  const { totals, insights, portfolios, portfolioCount, items, locations, pricing } = await getDashboard()
+  const { totals, insights, portfolios, portfolioCount, items, locations, pricing, performance } = await getDashboard()
 
   return (
     <div className="flex flex-col gap-16 px-6 pt-12 pb-32 md:px-10 md:pb-16">
@@ -31,6 +32,7 @@ async function Dashboard() {
       <div className="flex flex-col gap-3">
         <StatGrid totals={totals} insights={insights} scope="all" weekChange={pricing.weekChange} />
         <PriceRefresh pricing={pricing} />
+        <PerformanceChart series={performance} scope="Whole collection" />
       </div>
 
       <section aria-labelledby="portfolios-heading" className="flex flex-col gap-6">
