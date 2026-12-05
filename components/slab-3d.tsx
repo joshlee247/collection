@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import dynamic from "next/dynamic"
+import { useRef, useSyncExternalStore } from "react"
 import { cx } from "./card"
 import {
   Barcode,
@@ -13,147 +14,86 @@ import {
   type VisualItem,
 } from "./item-visuals"
 import { RealSlab, realSlabStyle, slabAspect } from "./real-slab"
+import { useSlabMotion, type Motion } from "./slab-motion"
 
-const REST = { x: -6, y: 0 }
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+// The modelled slab (three.js), loaded only in the browser and only when it's shown.
+const SlabCanvas = dynamic(() => import("./slab-gl"), { ssr: false })
 
-type Motion = {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  dragging: boolean
-  touched: boolean
-  target: { x: number; y: number } | null
-  pointer: { x: number; y: number } | null
+let webglSupport: boolean | undefined
+function hasWebGL() {
+  if (webglSupport === undefined) {
+    try {
+      webglSupport = Boolean(document.createElement("canvas").getContext("webgl2"))
+    } catch {
+      webglSupport = false
+    }
+  }
+  return webglSupport
+}
+const noSubscribe = () => () => {}
+
+// Whether this browser can draw the modelled slab (false while server rendering).
+function useWebGL() {
+  return useSyncExternalStore(noSubscribe, hasWebGL, () => false)
 }
 
-// A slab you can turn over: drag (or use the arrow keys) to rotate it, flick it to spin it,
-// double-click or press Home to set it straight. Untouched, it sways gently.
+const label = (item: VisualItem) =>
+  `${item.grader || "Graded"} ${item.grade} ${item.name}. Drag or use the arrow keys to turn it; Enter flips it, Home sets it straight.`
+
+// A slab you can pick up and turn over. With WebGL it's modelled in 3D: clear acrylic that
+// refracts and reflects a studio's lights, with the label and a holographic card sealed inside.
 export function Slab3D({ item }: { item: VisualItem }) {
+  const webgl = useWebGL()
+  const photo = useIsSlabPhoto(item.imageUrl)
+  const kind = slabStyle(item.grader)
+  // Only PSA and TAG photos have a known card window to cut the card out of.
+  const usable = !photo || kind !== "clear"
+  if (webgl && usable) return <ModelledSlab item={item} kind={kind} photo={photo} />
+  return <FlatSlab3D item={item} />
+}
+
+function ModelledSlab({ item, kind, photo }: { item: VisualItem; kind: SlabStyle; photo: boolean }) {
+  const { motion, handlers } = useSlabMotion()
+  return (
+    <div className="flex w-full flex-col items-center gap-4">
+      <div
+        data-style={kind}
+        role="group"
+        tabIndex={0}
+        aria-roledescription="3D slab"
+        aria-label={label(item)}
+        {...handlers}
+        className="slab-gl relative -my-[6%] aspect-[3/4] w-[118%] max-w-none cursor-grab touch-none rounded-3xl outline-none select-none focus-visible:ring-2 focus-visible:ring-white/60 active:cursor-grabbing"
+      >
+        <SlabCanvas item={item} kind={kind} photo={photo} motion={motion as React.RefObject<Motion>} />
+      </div>
+      <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
+        Drag to turn it over
+      </p>
+    </div>
+  )
+}
+
+// Without WebGL: the slab drawn in CSS 3D.
+function FlatSlab3D({ item }: { item: VisualItem }) {
   const ref = useRef<HTMLDivElement>(null)
-  const motion = useRef<Motion>({
-    x: REST.x,
-    y: -18,
-    vx: 0,
-    vy: 0,
-    dragging: false,
-    touched: false,
-    target: null,
-    pointer: null,
+  const { handlers } = useSlabMotion((m) => {
+    const el = ref.current
+    if (!el) return
+    // Which side faces you decides the light: the shine sweeps across as it turns.
+    const turn = ((((m.y + 180) % 360) + 360) % 360) - 180
+    const facing = Math.abs(turn) > 90 ? turn - Math.sign(turn) * 180 : turn
+    el.style.setProperty("--rx", `${m.x.toFixed(2)}deg`)
+    el.style.setProperty("--ry", `${m.y.toFixed(2)}deg`)
+    el.style.setProperty("--shine", `${(50 - facing * 1.4 + m.x * 0.6).toFixed(1)}%`)
+    el.style.setProperty("--turn", `${(m.y * 2 + m.x * 3).toFixed(1)}deg`)
+    el.style.setProperty("--shade", `${(Math.abs(facing) / 90).toFixed(3)}`)
   })
   const photo = useIsSlabPhoto(item.imageUrl)
   const style = slabStyle(item.grader)
   // PSA and TAG slabs use a real photographed case; a photo of the whole slab keeps its proportions.
   const real = realSlabStyle(item.grader)
   const aspect = real ? slabAspect(real) : 0.6
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    const m = motion.current
-    const start = performance.now()
-    let frame = 0
-    const tick = (now: number) => {
-      if (!m.dragging) {
-        if (m.target) {
-          m.x += (m.target.x - m.x) * (reduce ? 1 : 0.12)
-          m.y += (m.target.y - m.y) * (reduce ? 1 : 0.12)
-          if (Math.abs(m.target.x - m.x) + Math.abs(m.target.y - m.y) < 0.05) {
-            m.x = m.target.x
-            m.y = m.target.y
-            m.target = null
-          }
-        } else if (!m.touched) {
-          if (!reduce) {
-            const t = (now - start) / 1000
-            m.y = Math.sin(t * 0.7 - 0.8) * 22
-            m.x = REST.x + Math.sin(t * 0.45) * 4
-          } else {
-            m.y = 0
-          }
-        } else if (!reduce && (Math.abs(m.vx) > 0.01 || Math.abs(m.vy) > 0.01)) {
-          m.x = clamp(m.x + m.vx, -70, 70)
-          m.y += m.vy
-          m.vx *= 0.94
-          m.vy *= 0.95
-        }
-      }
-      // Which side faces you decides the light: the shine sweeps across as it turns.
-      const turn = ((((m.y + 180) % 360) + 360) % 360) - 180
-      const facing = Math.abs(turn) > 90 ? turn - Math.sign(turn) * 180 : turn
-      el.style.setProperty("--rx", `${m.x.toFixed(2)}deg`)
-      el.style.setProperty("--ry", `${m.y.toFixed(2)}deg`)
-      el.style.setProperty("--shine", `${(50 - facing * 1.4 + m.x * 0.6).toFixed(1)}%`)
-      el.style.setProperty("--turn", `${(m.y * 2 + m.x * 3).toFixed(1)}deg`)
-      el.style.setProperty("--shade", `${(Math.abs(facing) / 90).toFixed(3)}`)
-      frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [])
-
-  function settle() {
-    const m = motion.current
-    m.touched = true
-    m.vx = m.vy = 0
-    m.target = { x: REST.x, y: Math.round(m.y / 360) * 360 }
-  }
-
-  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return
-    const m = motion.current
-    event.currentTarget.setPointerCapture(event.pointerId)
-    m.dragging = m.touched = true
-    m.target = null
-    m.vx = m.vy = 0
-    m.pointer = { x: event.clientX, y: event.clientY }
-  }
-
-  function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    const m = motion.current
-    if (!m.dragging || !m.pointer) return
-    const dx = (event.clientX - m.pointer.x) * 0.6
-    const dy = (event.clientY - m.pointer.y) * 0.6
-    m.pointer = { x: event.clientX, y: event.clientY }
-    m.y += dx
-    m.x = clamp(m.x - dy, -70, 70)
-    m.vy = dx
-    m.vx = -dy
-  }
-
-  function onPointerUp() {
-    const m = motion.current
-    m.dragging = false
-    m.pointer = null
-  }
-
-  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const m = motion.current
-    const base = m.target ?? { x: m.x, y: m.y }
-    const steps: Record<string, [number, number]> = {
-      ArrowLeft: [0, -30],
-      ArrowRight: [0, 30],
-      ArrowUp: [20, 0],
-      ArrowDown: [-20, 0],
-    }
-    if (event.key === "Home") {
-      event.preventDefault()
-      settle()
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault()
-      m.touched = true
-      m.vx = m.vy = 0
-      m.target = { x: REST.x, y: Math.round(base.y / 180) * 180 + 180 }
-    } else if (steps[event.key]) {
-      event.preventDefault()
-      const [sx, sy] = steps[event.key]
-      m.touched = true
-      m.vx = m.vy = 0
-      m.target = { x: clamp(base.x + sx, -70, 70), y: base.y + sy }
-    }
-  }
 
   const edge =
     style === "tag"
@@ -171,13 +111,8 @@ export function Slab3D({ item }: { item: VisualItem }) {
         role="group"
         tabIndex={0}
         aria-roledescription="3D slab"
-        aria-label={`${item.grader || "Graded"} ${item.grade} ${item.name}. Drag or use the arrow keys to turn it; Enter flips it, Home sets it straight.`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onDoubleClick={settle}
-        onKeyDown={onKeyDown}
+        aria-label={label(item)}
+        {...handlers}
         className="slab-3d w-full cursor-grab touch-none rounded-[2.5cqw] outline-none select-none [container-type:inline-size] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-8 focus-visible:ring-offset-black active:cursor-grabbing"
       >
         <div

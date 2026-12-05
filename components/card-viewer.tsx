@@ -15,7 +15,7 @@ import { formatMoney, itemDetail, unitValue } from "@/lib/format"
 import type { LocatedItem } from "@/lib/queries"
 import { followsMarket, variantLabel } from "@/lib/pricing"
 import { KIND_LABELS, type Item } from "@/lib/types"
-import { Change } from "./card"
+import { Change, cx } from "./card"
 import { useDialogs, type ViewerPayload } from "./dialogs-context"
 import { removeWithUndo, QuantityStepper } from "./item-row"
 import { HoloCard } from "./item-visuals"
@@ -88,7 +88,12 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
           const cost = item.purchasePrice === null ? null : item.purchasePrice * item.quantity
           const gain = cost === null ? null : total - cost
           return (
-            <div className="relative grid md:grid-cols-[minmax(0,22rem)_1fr]">
+            <div
+              className={cx(
+                "relative grid",
+                item.kind === "graded" ? "md:grid-cols-[minmax(0,27rem)_1fr]" : "md:grid-cols-[minmax(0,22rem)_1fr]"
+              )}
+            >
               <DialogClose
                 aria-label="Close"
                 data-variant="pill"
@@ -98,7 +103,7 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
               </DialogClose>
 
               <div className="grid place-items-center bg-black/40 px-10 py-10 md:px-8">
-                <div className={item.kind === "card" ? "w-full max-w-64" : "w-full max-w-72"}>
+                <div className={item.kind === "card" ? "w-full max-w-64" : item.kind === "graded" ? "w-full max-w-80" : "w-full max-w-72"}>
                   {item.kind === "graded" ? <Slab3D item={item} /> : <HoloCard item={item} />}
                 </div>
               </div>

@@ -71,3 +71,8 @@ draw.rectangle((x0, y0, tag_plate[0], tag_plate[3]), fill=black)
 draw.rectangle((tag_plate[2], y0, x1, tag_plate[3]), fill=black)
 cut_window(im, tag_card, radius=13)
 save(im, "tag", 1, tag_card, tag_label)
+
+# The PSA logo sticker on its own, for the 3D slab's label (a holographic sticker in the viewer).
+logo = Image.open(source / "charizard_celebrations_psa_10.png").convert("RGB").crop((918, 482, 1166, 628))
+logo.save(out / "psa-logo.webp", quality=90, method=6)
+print("psa-logo:", logo.size)

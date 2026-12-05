@@ -62,7 +62,7 @@ export function gradeName(grader: string, grade: string) {
 }
 
 // Deterministic, so the server and client draw the same barcode.
-function hashBits(text: string, count: number) {
+export function hashBits(text: string, count: number) {
   let h = 2166136261
   for (const ch of text || "vault") h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
   return Array.from({ length: count }, (_, i) => {
