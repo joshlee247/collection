@@ -12,6 +12,7 @@ import {
   type SlabStyle,
   type VisualItem,
 } from "./item-visuals"
+import { RealSlab, realSlabStyle, slabAspect } from "./real-slab"
 
 const REST = { x: -6, y: 0 }
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -43,6 +44,9 @@ export function Slab3D({ item }: { item: VisualItem }) {
   })
   const photo = useIsSlabPhoto(item.imageUrl)
   const style = slabStyle(item.grader)
+  // PSA and TAG slabs use a real photographed case; a photo of the whole slab keeps its proportions.
+  const real = realSlabStyle(item.grader)
+  const aspect = real ? slabAspect(real) : 0.6
 
   useEffect(() => {
     const el = ref.current
@@ -154,13 +158,16 @@ export function Slab3D({ item }: { item: VisualItem }) {
   const edge =
     style === "tag"
       ? "bg-[linear-gradient(90deg,oklch(0.12_0_0),oklch(0.34_0_0)_45%,oklch(0.2_0_0)_55%,oklch(0.1_0_0))]"
-      : "bg-[linear-gradient(90deg,oklch(0.78_0_0/0.95),oklch(0.98_0_0/0.95)_45%,oklch(0.9_0_0/0.95)_55%,oklch(0.72_0_0/0.95))]"
+      : real === "psa"
+        ? "bg-[linear-gradient(90deg,oklch(0.55_0_0/0.75),oklch(0.92_0_0/0.85)_45%,oklch(0.75_0_0/0.8)_55%,oklch(0.5_0_0/0.75))]"
+        : "bg-[linear-gradient(90deg,oklch(0.78_0_0/0.95),oklch(0.98_0_0/0.95)_45%,oklch(0.9_0_0/0.95)_55%,oklch(0.72_0_0/0.95))]"
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
       <div
         ref={ref}
         data-style={style}
+        data-real={real ?? undefined}
         role="group"
         tabIndex={0}
         aria-roledescription="3D slab"
@@ -173,12 +180,17 @@ export function Slab3D({ item }: { item: VisualItem }) {
         onKeyDown={onKeyDown}
         className="slab-3d w-full cursor-grab touch-none rounded-[2.5cqw] outline-none select-none [container-type:inline-size] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-8 focus-visible:ring-offset-black active:cursor-grabbing"
       >
-        <div className="slab-3d__scene relative aspect-[3/5] w-full">
+        <div
+          className="slab-3d__scene relative w-full"
+          style={{ aspectRatio: String(aspect), ["--half-h" as string]: `${(50 / aspect).toFixed(3)}cqw` }}
+        >
           <div className="slab-3d__body absolute inset-0">
             {/* Front */}
             <div className="slab-3d__face slab-3d__front">
               {photo ? (
                 <img src={item.imageUrl} alt="" draggable={false} className="block h-full w-full object-fill" />
+              ) : real ? (
+                <RealSlab item={item} style={real} />
               ) : (
                 <SlabCase item={item} fixed />
               )}
@@ -186,7 +198,11 @@ export function Slab3D({ item }: { item: VisualItem }) {
             </div>
             {/* Back */}
             <div className="slab-3d__face slab-3d__back">
-              <SlabBack item={item} style={style} />
+              {real ? (
+                <RealSlab item={item} style={real} side="back" window={<CardBack />} />
+              ) : (
+                <SlabBack item={item} style={style} />
+              )}
               <span aria-hidden="true" className="slab-3d__shine" />
             </div>
             {/* Edges */}

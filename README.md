@@ -28,6 +28,12 @@ Open http://localhost:3000.
   `public/`, like `/images/slabs/…`) into an item. Raw cards show in a
   toploader, slabs and sealed product show as their photo. Click any card to
   open it with a holo tilt and its market data.
+- **Graded slabs**: a PSA or TAG card given a plain card image is shown in a
+  real photographed slab (`public/images/slab-templates/`, made from the
+  photos on joshtlee.com/cards by `scripts/make-slab-templates.py`) with its
+  label printed on: set, name, number, grade and cert, plus a barcode (PSA) or
+  QR code (TAG). In the card viewer the slab is 3D and can be dragged around
+  and flipped. Other graders get a drawn slab; a slab photo is shown as is.
 - **Live prices**: in "Add item", search "Find card" (like `mew ex 205`) to
   link a raw card to the [Pokémon TCG API](https://pokemontcg.io). It fills in
   the details and image, and its market value follows the TCGplayer market

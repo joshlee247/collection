@@ -23,17 +23,33 @@ describe("slabs", () => {
     expect(gradeName("CGC", "")).toBe("")
   })
 
-  test("a graded card is drawn inside a slab with its label", () => {
+  test("a PSA card sits in the photographed slab with its label printed on", () => {
     const { container } = render(<Slab item={slab} />)
-    expect(screen.getByText("PSA")).toBeTruthy()
-    expect(screen.getByText("Gem Mt")).toBeTruthy()
+    expect(container.querySelector('img[src="/images/slab-templates/psa.webp"]')).toBeTruthy()
+    expect(screen.getByText("GEM MT")).toBeTruthy()
+    expect(screen.getByText("Pokemon 151")).toBeTruthy()
+    expect(screen.getByText("#205")).toBeTruthy()
     expect(screen.getByText("98765432")).toBeTruthy()
     expect(container.querySelector(`img[src="${slab.imageUrl}"]`)).toBeTruthy()
   })
 
+  test("a TAG card uses the TAG slab with a QR code", () => {
+    const { container } = render(<Slab item={{ ...slab, grader: "TAG", certNumber: "R7601387" }} />)
+    expect(container.querySelector('img[src="/images/slab-templates/tag.webp"]')).toBeTruthy()
+    expect(screen.getByText("Gem Mint")).toBeTruthy()
+    expect(container.querySelector('svg[shape-rendering="crispEdges"] path')).toBeTruthy()
+  })
+
+  test("other graders get a drawn slab", () => {
+    render(<Slab item={{ ...slab, grader: "CGC", grade: "9.5" }} />)
+    expect(screen.getByText("CGC")).toBeTruthy()
+    expect(screen.getByText("98765432")).toBeTruthy()
+  })
+
   test("a photo of a slab is shown as it is", () => {
-    render(<Slab item={{ ...slab, imageUrl: "/images/slabs/mew_ex_cn_psa_10.webp" }} />)
-    expect(screen.queryByText("PSA")).toBeNull()
+    const { container } = render(<Slab item={{ ...slab, imageUrl: "/images/slabs/mew_ex_cn_psa_10.webp" }} />)
+    expect(screen.queryByText("GEM MT")).toBeNull()
+    expect(container.querySelector('img[src*="slab-templates"]')).toBeNull()
   })
 })
 

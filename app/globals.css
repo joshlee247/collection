@@ -495,13 +495,21 @@ a[data-slot="button"] {
 }
 
 .slab-3d__edge--top {
-  transform: rotateX(90deg) translateZ(calc(500cqw / 6));
+  transform: rotateX(90deg) translateZ(var(--half-h, calc(500cqw / 6)));
   background-color: oklch(0.92 0 0 / 0.95);
 }
 
 .slab-3d__edge--bottom {
-  transform: rotateX(-90deg) translateZ(calc(500cqw / 6));
+  transform: rotateX(-90deg) translateZ(var(--half-h, calc(500cqw / 6)));
   background-color: oklch(0.7 0 0 / 0.95);
+}
+
+.slab-3d[data-real="psa"] .slab-3d__edge--top {
+  background-color: oklch(0.85 0 0 / 0.7);
+}
+
+.slab-3d[data-real="psa"] .slab-3d__edge--bottom {
+  background-color: oklch(0.55 0 0 / 0.7);
 }
 
 .slab-3d[data-style="tag"] .slab-3d__edge--top {
