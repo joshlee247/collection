@@ -38,6 +38,19 @@ const money = (value: string) => {
   return Number.isFinite(number) ? Math.round(number * 100) / 100 : null
 }
 
+// The top-level portfolio imported sealed product goes into (made if it isn't there yet).
+export function sealedPortfolio(collection: Collection, name: string, now: string) {
+  return (
+    collection.portfolios.find((p) => p.parentId === null && p.name.toLowerCase() === name.toLowerCase()) ??
+    addPortfolio(
+      collection,
+      { name, description: "Imported from Collectr", parentId: null },
+      collection.portfolios.some((p) => p.id === "sealed") ? "sealed-collectr" : "sealed",
+      now
+    )
+  )
+}
+
 // Items keep a stable id per Collectr product, so importing again updates them instead of duplicating.
 export function importCollectrSealed(
   collection: Collection,
@@ -48,20 +61,17 @@ export function importCollectrSealed(
     linkTo = () => "",
   }: { portfolioName: string; now: string; linkTo?: (productId: number) => string }
 ) {
-  const portfolio =
-    collection.portfolios.find(
-      (p) => p.parentId === null && p.name.toLowerCase() === portfolioName.toLowerCase()
-    ) ??
-    addPortfolio(
-      collection,
-      { name: portfolioName, description: "Imported from Collectr", parentId: null },
-      collection.portfolios.some((p) => p.id === "sealed") ? "sealed-collectr" : "sealed",
-      now
-    )
+  const portfolio = sealedPortfolio(collection, portfolioName, now)
   let added = 0
   let updated = 0
+  let skipped = 0
   for (const product of products.filter((p) => !p.is_card)) {
     const id = `collectr-${product.product_id}`
+    // Once its purchases are imported (one item per purchase), those are the record of it.
+    if (collection.items.some((item) => item.id.startsWith(`${id}@`))) {
+      skipped += 1
+      continue
+    }
     const fields = {
       quantity: Math.max(0, Math.floor(Number(product.quantity) || 0)),
       marketValue: money(product.market_price),
@@ -99,5 +109,5 @@ export function importCollectrSealed(
     addItem(collection, item, id, now)
     added += 1
   }
-  return { portfolioId: portfolio.id, added, updated }
+  return { portfolioId: portfolio.id, added, updated, skipped }
 }

@@ -38,7 +38,7 @@ describe("collectr import", () => {
       product("1", "Black Bolt Elite Trainer Box", "Black Bolt", "2", "150.5300"),
     ]
     const now = "2026-11-25T12:00:00.000Z"
-    expect(importCollectrSealed(c, first, { portfolioName: "Sealed", now })).toEqual({ portfolioId: "sealed", added: 2, updated: 0 })
+    expect(importCollectrSealed(c, first, { portfolioName: "Sealed", now })).toEqual({ portfolioId: "sealed", added: 2, updated: 0, skipped: 0 })
     expect(c.portfolios).toMatchObject([{ id: "sealed", name: "Sealed", parentId: null }])
     expect(c.items[0]).toMatchObject({
       id: "collectr-502005",
@@ -55,7 +55,7 @@ describe("collectr import", () => {
 
     c.items[1].portfolioId = "moved-to-a-bin"
     const again = [{ ...first[1], quantity: "3", market_price: "155.00" }]
-    expect(importCollectrSealed(c, again, { portfolioName: "Sealed", now })).toEqual({ portfolioId: "sealed", added: 0, updated: 1 })
+    expect(importCollectrSealed(c, again, { portfolioName: "Sealed", now })).toEqual({ portfolioId: "sealed", added: 0, updated: 1, skipped: 0 })
     expect(c.items).toHaveLength(2)
     expect(c.items[1]).toMatchObject({ quantity: 3, marketValue: 155, portfolioId: "moved-to-a-bin" })
   })

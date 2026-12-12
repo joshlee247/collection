@@ -16,8 +16,9 @@ import {
   updatePortfolio,
 } from "@/lib/collection"
 import { importCollectrSealed, type CollectrProduct } from "@/lib/collectr"
+import { importPurchases, parsePurchases, productMatcher, PurchaseFileError, type PurchaseReport } from "@/lib/purchases"
 import { parseSealedId, pickPrice, sealedQuote } from "@/lib/sealed"
-import { collectrLink, lastUpdated, pricesForGroups } from "@/lib/tcgcsv"
+import { collectrLink, lastUpdated, pricesForGroups, sealedCatalog } from "@/lib/tcgcsv"
 import { getCard, getCards, PricingError } from "@/lib/pokemontcg"
 import { applyQuote, quoteFrom, today } from "@/lib/pricing"
 import { mutate, readCollection } from "@/lib/store"
@@ -215,7 +216,7 @@ function validHistory(value: unknown): PricePoint[] {
 }
 
 export async function importFromCollectr(): Promise<
-  ActionResult<{ portfolioId: string; added: number; updated: number }>
+  ActionResult<{ portfolioId: string; added: number; updated: number; skipped: number }>
 > {
   const { default: products } = await import("@/imports/collectr-sealed.json")
   const result = await run(() =>
@@ -227,6 +228,39 @@ export async function importFromCollectr(): Promise<
       })
     )
   )
+  if (result.ok) await refreshPrices()
+  return result
+}
+
+// What was paid for sealed product, from a spreadsheet of purchases (see lib/purchases.ts).
+// `apply: false` reports what importing it would do without changing anything.
+export async function importPurchaseFile(
+  formData: FormData,
+  apply: boolean
+): Promise<ActionResult<PurchaseReport>> {
+  const file = formData.get("file")
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a CSV file first." }
+  if (file.size > 2_000_000) return { ok: false, error: "That file is too big for a purchase list." }
+  let rows
+  try {
+    rows = parsePurchases(await file.text())
+  } catch (error) {
+    if (error instanceof PurchaseFileError) return { ok: false, error: error.message }
+    throw error
+  }
+  if (rows.length === 0) return { ok: false, error: "There are no purchases under the header row." }
+  const { default: products } = await import("@/imports/collectr-sealed.json")
+  const catalog = sealedCatalog()
+  const options = {
+    match: productMatcher(catalog, products as CollectrProduct[]),
+    market: (id: number) => catalog.market.get(id) ?? null,
+    now: now(),
+  }
+  if (!apply) {
+    const collection = structuredClone(await readCollection())
+    return { ok: true, data: importPurchases(collection, rows, options) }
+  }
+  const result = await run(() => mutate((collection) => importPurchases(collection, rows, options)))
   if (result.ok) await refreshPrices()
   return result
 }

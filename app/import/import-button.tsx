@@ -12,8 +12,9 @@ export function ImportButton({ already }: { already: number }) {
     async (): Promise<State> => {
       const result = await importFromCollectr()
       if (!result.ok) return { message: "", error: result.error, portfolioId: "" }
-      const { added, updated, portfolioId } = result.data
-      return { message: `${added} added, ${updated} updated.`, error: "", portfolioId }
+      const { added, updated, skipped, portfolioId } = result.data
+      const kept = skipped ? ` ${skipped} left as they are (their purchases are imported).` : ""
+      return { message: `${added} added, ${updated} updated.${kept}`, error: "", portfolioId }
     },
     { message: "", error: "", portfolioId: "" }
   )

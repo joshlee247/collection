@@ -43,3 +43,6 @@ next-env.d.ts
 # collection data
 /data
 !.env.example
+
+# Purchase lists hold what you paid; keep them out of this public repo.
+*.csv

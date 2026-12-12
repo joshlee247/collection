@@ -152,6 +152,32 @@ DATABASE_URL="postgres://…" npm run db:import -- data/collection.json
 Without a passcode a deployment stays locked. Locally, the app runs without a
 login unless you set `APP_PASSCODE`.
 
+## Importing what you paid
+
+On the deployed site, sign in, open `/import` and upload a CSV of your sealed
+purchases: one row per purchase, with **Product**, **Date acquired**, **Qty**
+and **Paid (each)** columns (Set and Notes are optional, and summary lines
+above the header row are skipped). "Check file" shows what will change; nothing
+is saved until you press Import.
+
+- Each purchase becomes its own item with its price and date, so lots bought
+  at different prices stay separate, and the performance chart counts each
+  from the day it was bought. Same-day purchases at the same price are merged.
+- Products are found by name: Collectr's products first, then TCGplayer's
+  sealed catalog. Found products are linked for live prices.
+- A product already on the site (from the Collectr import, or linked to the
+  same TCGplayer product) is split into its purchases, in the bin it was in.
+- Importing the file again updates its purchases instead of adding them twice.
+  A purchase you've since given a price or date replaces the one without.
+- After this, the Collectr import leaves those products alone.
+
+Keep the CSV out of this repository (it's public). From the command line:
+
+```bash
+npm run import:purchases -- purchases.csv --dry-run   # see what would change
+DATABASE_URL="postgres://…" npm run import:purchases -- purchases.csv
+```
+
 ## Importing from Collectr
 
 `imports/collectr-sealed.json` holds the sealed products from the Collectr

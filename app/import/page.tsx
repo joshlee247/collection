@@ -3,8 +3,9 @@ import products from "@/imports/collectr-sealed.json"
 import { formatMoney } from "@/lib/format"
 import { readCollection } from "@/lib/store"
 import { ImportButton } from "./import-button"
+import { PurchaseImport } from "./purchase-import"
 
-export const metadata = { title: "Import from Collectr" }
+export const metadata = { title: "Import" }
 
 const sealed = products.filter((p) => !("is_card" in p && p.is_card))
 const boxes = sealed.reduce((sum, p) => sum + Number(p.quantity), 0)
@@ -12,27 +13,44 @@ const value = sealed.reduce((sum, p) => sum + Number(p.quantity) * Number(p.mark
 
 async function Status() {
   const collection = await readCollection()
-  const ids = new Set(collection.items.map((item) => item.id))
+  // An imported product is its Collectr item, or the purchases it was split into.
+  const ids = new Set(collection.items.map((item) => item.id.split("@")[0]))
   const already = sealed.filter((p) => ids.has(`collectr-${p.product_id}`)).length
   return <ImportButton already={already} />
 }
 
 export default function Page() {
   return (
-    <div className="flex flex-1 items-center justify-center px-6 py-24">
-      <div className="bento flex w-full max-w-md flex-col gap-6 p-6">
+    <div className="flex flex-1 flex-col items-center gap-6 px-6 py-16 md:py-24">
+      <section aria-labelledby="purchases-heading" className="bento flex w-full max-w-md flex-col gap-6 p-6">
         <div>
-          <h1 className="m-0 text-2xl font-semibold tracking-tight text-white">Import from Collectr</h1>
+          <h1 id="purchases-heading" className="m-0 text-2xl font-semibold tracking-tight text-white">
+            Import what you paid
+          </h1>
           <p className="m-0 mt-1 text-sm text-muted-fg">
-            {sealed.length} sealed products ({boxes} boxes, {formatMoney(value)}) go into a top-level
-            “Sealed” portfolio. Importing again updates quantities and prices without duplicating
-            anything or moving items out of their bins.
+            Upload a CSV of your sealed purchases, one row per purchase, with Product, Date acquired, Qty and Paid
+            (each) columns. Each purchase keeps its own price and date. You&apos;ll see what changes before anything is
+            saved, and importing the same file again updates it instead of adding it twice.
+          </p>
+        </div>
+        <PurchaseImport />
+      </section>
+
+      <section aria-labelledby="collectr-heading" className="bento flex w-full max-w-md flex-col gap-6 p-6">
+        <div>
+          <h2 id="collectr-heading" className="m-0 text-lg font-semibold tracking-tight text-white">
+            Import from Collectr
+          </h2>
+          <p className="m-0 mt-1 text-sm text-muted-fg">
+            {sealed.length} sealed products ({boxes} boxes, {formatMoney(value)}) from your Collectr showcase go into a
+            top-level “Sealed” portfolio. Importing again updates quantities and prices without duplicating anything
+            or moving items out of their bins. Products whose purchases you&apos;ve imported are left as they are.
           </p>
         </div>
         <Suspense fallback={<div className="h-10" />}>
           <Status />
         </Suspense>
-      </div>
+      </section>
     </div>
   )
 }
