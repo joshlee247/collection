@@ -119,6 +119,7 @@ export function StickerArt({ id }: { id: string }) {
       </svg>
     )
   }
+  if (id === "first-edition") return <FirstEditionArt gid={gid} />
   if (id === "star" || id === "crown" || id === "grail") {
     const path =
       id === "star"
@@ -167,6 +168,46 @@ export function StickerArt({ id }: { id: string }) {
       <circle cx="16" cy="16" r="14.5" fill={`url(#${gid})`} stroke="rgba(0,0,0,0.5)" strokeWidth="1" />
       <path d={glyph[id] ?? ""} fill="#fff" stroke="#fff" strokeWidth={id === "grass" || id === "psychic" ? 2.2 : 0} strokeLinecap="round" fillOpacity={id === "grass" || id === "psychic" ? 0 : 1} />
       <ellipse cx="11" cy="8.5" rx="5.5" ry="2.6" fill="#fff" opacity="0.4" transform="rotate(-25 11 8.5)" />
+    </svg>
+  )
+}
+
+// The Edition 1 stamp: EDITION arched over a black disc holding a serif 1. Each letter stands on
+// a ray from the disc's centre, spaced by its width, and the white backing is the same shapes
+// stroked fat, so the die cut wraps the whole badge in one outline.
+const EDITION_LETTERS = ["E", "D", "I", "T", "I", "O", "N"]
+const EDITION_ANGLES = [-78, -48, -24, -3, 19, 44, 77]
+const EDITION_FONT = "'Arial Black', 'Archivo Black', 'Helvetica Neue', Arial, sans-serif"
+
+function FirstEditionArt({ gid }: { gid: string }) {
+  const cx = 50
+  const cy = 58
+  const word = (fill: string, stroke: number) => (
+    <g fill={fill} stroke={fill} strokeWidth={stroke} strokeLinejoin="round" fontFamily={EDITION_FONT} fontWeight={900} fontSize="20.5" textAnchor="middle">
+      {EDITION_LETTERS.map((letter, index) => (
+        <text key={index} x={cx} y={cy - 23} transform={`rotate(${EDITION_ANGLES[index]} ${cx} ${cy})`}>
+          {letter}
+        </text>
+      ))}
+    </g>
+  )
+  return (
+    <svg viewBox="0 0 100 84" aria-hidden="true">
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0" stopColor="#2e2e2e" />
+          <stop offset="0.35" stopColor="#0a0a0a" />
+          <stop offset="1" stopColor="#000" />
+        </linearGradient>
+      </defs>
+      {word("#fafafa", 9)}
+      <circle cx={cx} cy={cy} r="25.5" fill="#fafafa" />
+      {word(`url(#${gid})`, 0.4)}
+      <circle cx={cx} cy={cy} r="21" fill={`url(#${gid})`} />
+      <text x={cx} y={cy + 12.5} fill="#fff" fontFamily="Georgia, 'Times New Roman', serif" fontWeight={700} fontSize="34" textAnchor="middle">
+        1
+      </text>
+      <ellipse cx="40" cy="44" rx="8" ry="3" fill="#fff" opacity="0.1" transform="rotate(-30 40 44)" />
     </svg>
   )
 }

@@ -13,7 +13,7 @@ export const STICKER_PRESETS = [
   { id: "star", label: "Star" },
   { id: "crown", label: "Crown" },
   { id: "grail", label: "Grail" },
-  { id: "tape", label: "1ST ED" },
+  { id: "first-edition", label: "1st Edition" },
   { id: "tape-jp", label: "JP" },
   { id: "tape-pc", label: "PC" },
   { id: "tape-grail", label: "GRAIL" },
@@ -50,6 +50,8 @@ function stickerOf(raw: Partial<BinderSticker> | null | undefined, index: number
   if (!raw || typeof raw.stickerId !== "string") return null
   const known = STICKER_PRESETS.some((preset) => preset.id === raw.stickerId) || raw.stickerId === "tape"
   if (!known) return null
+  // The 1st edition sticker used to be a strip of tape; it is now the die-cut Edition 1 stamp.
+  const firstEdition = raw.stickerId === "tape" && (raw.label ?? "").trim().toUpperCase() === "1ST ED"
   const num = (value: unknown, fallback: number, min: number, max: number) => {
     const n = Number(value)
     if (!Number.isFinite(n)) return fallback
@@ -57,8 +59,8 @@ function stickerOf(raw: Partial<BinderSticker> | null | undefined, index: number
   }
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 40) : `s${index + 1}`,
-    stickerId: raw.stickerId,
-    label: typeof raw.label === "string" ? raw.label.slice(0, 16) : "",
+    stickerId: firstEdition ? "first-edition" : raw.stickerId,
+    label: firstEdition ? "1st Edition" : typeof raw.label === "string" ? raw.label.slice(0, 16) : "",
     x: num(raw.x, 0.5, 0, 1),
     y: num(raw.y, 0.5, 0, 1),
     scale: num(raw.scale, 1, 0.4, 2.4),

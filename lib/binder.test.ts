@@ -65,3 +65,18 @@ test("creating a binder persists the cover, and singles file into its slots", ()
   expect(orderedCards(collection.items.filter((item) => item.portfolioId === "vintage"), binder.binder?.slots ?? []).map((item) => item.name)).toEqual(["Mew ex", "Umbreon"])
   expect(defaultBinder("Shelf").spine).toBe("Shelf")
 })
+
+test("a saved 1st ED tape becomes the Edition 1 stamp; other tape keeps its label", () => {
+  const binder = normalizeBinder({
+    stickers: [
+      { id: "a", stickerId: "tape", label: "1ST ED", x: 0.3, y: 0.8, scale: 1, rotation: -8 },
+      { id: "b", stickerId: "tape", label: "MINE", x: 0.5, y: 0.5, scale: 1, rotation: 0 },
+      { id: "c", stickerId: "first-edition", label: "1st Edition", x: 0.2, y: 0.2, scale: 1.2, rotation: 0 },
+    ],
+  })
+  expect(binder?.stickers.map((sticker) => [sticker.stickerId, sticker.label])).toEqual([
+    ["first-edition", "1st Edition"],
+    ["tape", "MINE"],
+    ["first-edition", "1st Edition"],
+  ])
+})

@@ -2137,6 +2137,9 @@ a[data-slot="button"] {
     drop-shadow(0 0.6cqw 0.6cqw rgb(0 0 0 / 0.55));
 }
 
+/* The Edition 1 stamp is wider than tall and brings its own white die cut. */
+.binder-sticker.binder-sticker-first-edition { width: 20cqw; height: 16.8cqw; filter: drop-shadow(0 0.6cqw 0.6cqw rgb(0 0 0 / 0.55)); }
+
 .binder-sticker.is-tape {
   width: auto;
   height: auto;
@@ -2647,6 +2650,7 @@ a[data-slot="button"] {
 .binder-tray-art .binder-sticker.is-die-cut {
   filter: drop-shadow(1.5px 0 0 #fafafa) drop-shadow(-1.5px 0 0 #fafafa) drop-shadow(0 1.5px 0 #fafafa) drop-shadow(0 -1.5px 0 #fafafa) drop-shadow(0 2px 2px rgb(0 0 0 / 0.6));
 }
+.binder-tray-art .binder-sticker.binder-sticker-first-edition { width: 80cqh; height: 67cqh; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.6)); }
 .binder-tray-art .binder-sticker.is-tape { width: auto; height: auto; }
 .binder-tray-art .binder-tape-text { padding: 3px 8px; font-size: 10px; }
 .binder-tray-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
@@ -2996,7 +3000,7 @@ a[data-slot="button"] {
 }
 
 .binder-customize { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 12px; min-width: 0; }
-.binder-customize-cover { position: relative; min-width: 0; container-type: inline-size; }
+.binder-customize-cover { position: relative; align-self: start; min-width: 0; container-type: inline-size; }
 .binder-sticker-list { margin: 0; padding: 0; list-style: none; }
 .binder-pick { margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
 .binder-pick label { display: flex; gap: 8px; padding: 4px 0; }
