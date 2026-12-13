@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation"
 import { Suspense } from "react"
-import { safeNext } from "@/lib/session"
+import { authConfig, safeNext } from "@/lib/session"
 import { LoginForm } from "./login-form"
 
 export const metadata = { title: "Sign in" }
@@ -10,6 +11,8 @@ async function Form({ searchParams }: { searchParams: Promise<{ next?: string }>
 }
 
 export default function Page({ searchParams }: PageProps<"/login">) {
+  // With the lock off there's nothing to sign in to.
+  if (!authConfig().enabled) redirect("/")
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-24">
       <div className="bento flex w-full max-w-sm flex-col gap-6 p-6">

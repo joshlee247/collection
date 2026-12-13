@@ -7,12 +7,19 @@ export type AuthConfig = {
   secret: string
 }
 
-export function authConfig(env: Record<string, string | undefined> = process.env): AuthConfig {
+// The passcode lock is off for now: anyone with the link can open and change the collection.
+// Set this back to true to require APP_PASSCODE again.
+export const PASSCODE_REQUIRED = false
+
+export function authConfig(
+  env: Record<string, string | undefined> = process.env,
+  required = PASSCODE_REQUIRED
+): AuthConfig {
   const passcode = env.APP_PASSCODE ?? ""
   const deployed = env.NODE_ENV === "production" || Boolean(env.VERCEL)
   return {
     // Deployed without a passcode, the app stays locked rather than open.
-    enabled: Boolean(passcode) || deployed,
+    enabled: required && (Boolean(passcode) || deployed),
     passcode,
     secret: env.SESSION_SECRET || (passcode ? `passcode:${passcode}` : ""),
   }

@@ -8,6 +8,7 @@ export type LoginState = { error: string }
 
 export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {
   const config = authConfig()
+  if (!config.enabled) redirect("/")
   if (!config.passcode) {
     return { error: "This site has no passcode yet. Set APP_PASSCODE in the project's environment variables." }
   }

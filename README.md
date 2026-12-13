@@ -160,8 +160,12 @@ string (Vercel → Storage → your database → `.env.local`) and run:
 DATABASE_URL="postgres://…" npm run db:import -- data/collection.json
 ```
 
-Without a passcode a deployment stays locked. Locally, the app runs without a
-login unless you set `APP_PASSCODE`.
+**The passcode lock is switched off for now** (`PASSCODE_REQUIRED` in
+`lib/session.ts`): anyone with the site's address can open, change and delete
+the collection, and `/login` just goes home. Set it back to `true` and
+redeploy to require `APP_PASSCODE` again. With the lock on, a deployment
+without a passcode stays locked, and locally the app runs without a login
+unless you set `APP_PASSCODE`.
 
 ## Importing what you paid
 

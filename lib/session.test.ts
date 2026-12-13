@@ -39,9 +39,14 @@ describe("session", () => {
   })
 
   test("deployed without a passcode, the app stays locked", () => {
-    expect(authConfig({ NODE_ENV: "development" }).enabled).toBe(false)
-    expect(authConfig({ NODE_ENV: "production" })).toMatchObject({ enabled: true, passcode: "", secret: "" })
-    expect(authConfig({ VERCEL: "1", APP_PASSCODE: "x" })).toMatchObject({ enabled: true, secret: "passcode:x" })
-    expect(authConfig({ APP_PASSCODE: "x", SESSION_SECRET: "s" }).secret).toBe("s")
+    expect(authConfig({ NODE_ENV: "development" }, true).enabled).toBe(false)
+    expect(authConfig({ NODE_ENV: "production" }, true)).toMatchObject({ enabled: true, passcode: "", secret: "" })
+    expect(authConfig({ VERCEL: "1", APP_PASSCODE: "x" }, true)).toMatchObject({ enabled: true, secret: "passcode:x" })
+    expect(authConfig({ APP_PASSCODE: "x", SESSION_SECRET: "s" }, true).secret).toBe("s")
+  })
+
+  test("with the lock switched off, nothing asks for a passcode", () => {
+    expect(authConfig({ VERCEL: "1", APP_PASSCODE: "x" }, false).enabled).toBe(false)
+    expect(authConfig({ NODE_ENV: "production" }, false).enabled).toBe(false)
   })
 })
