@@ -22,6 +22,8 @@ const actions = vi.hoisted(() => ({
   deletePurchase: vi.fn(),
   restorePurchase: vi.fn(),
   refreshPrices: vi.fn(),
+  moveItems: vi.fn(),
+  movePurchaseTo: vi.fn(),
 }))
 
 vi.mock("@/app/actions", () => actions)

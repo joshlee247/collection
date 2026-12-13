@@ -243,13 +243,16 @@ export function updateItem(
     item.market = null
     item.priceHistory = []
   }
-  const { bought, quantity, purchasePrice, ...details } = input
+  const { bought, quantity, purchasePrice, portfolioId, ...details } = input
+  const previousPortfolio = item.portfolioId
   Object.assign(item, details, { updatedAt: now })
   // With one purchase the form edits it; with more, they're changed one by one on the card.
   if (item.purchases.length === 1) {
     Object.assign(item.purchases[0], { quantity, price: purchasePrice }, bought === undefined ? {} : { date: bought })
   }
-  return syncPurchases(item)
+  syncPurchases(item)
+  if (portfolioId === previousPortfolio) return item
+  return moveCopies(collection, item.id, portfolioId, item.quantity, now, `${item.id}-moved`)
 }
 
 export function setQuantity(
@@ -265,6 +268,130 @@ export function setQuantity(
   changeCount(item, quantity, now.slice(0, 10))
   item.updatedAt = now
   return item
+}
+
+// Pulls copies off the newest purchases first, the same order a sale uses.
+function takeCopies(item: Item, quantity: number): Purchase[] {
+  let left = quantity
+  const taken: Purchase[] = []
+  for (let i = item.purchases.length - 1; i >= 0 && left > 0; i--) {
+    const lot = item.purchases[i]
+    const count = Math.min(lot.quantity, left)
+    if (count <= 0) continue
+    taken.unshift({ ...lot, quantity: count })
+    lot.quantity -= count
+    left -= count
+  }
+  const held = item.purchases.filter((purchase) => purchase.quantity > 0)
+  item.purchases = held.length ? held : item.purchases.slice(0, 1)
+  return taken
+}
+
+function placeOf(collection: Collection, source: Item, portfolioId: string) {
+  const key = productKey({ ...source, portfolioId })
+  if (key === null) return undefined
+  return collection.items.find((item) => item.id !== source.id && productKey(item) === key)
+}
+
+// Moves copies into another portfolio, folder, or bin. A whole row just changes place, or
+// folds into the same product already stored there. A partial stack splits its newest
+// purchases onto a new row, or onto that same product.
+export function moveCopies(
+  collection: Collection,
+  itemId: string,
+  destinationId: string,
+  quantity: number,
+  now: string,
+  newId: string
+): Item {
+  const source = findItem(collection, itemId)
+  if (!collection.portfolios.some((portfolio) => portfolio.id === destinationId)) {
+    throw new CollectionError("Choose a portfolio, folder, or bin.")
+  }
+  if (source.portfolioId === destinationId) throw new CollectionError("It's already stored there.")
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > source.quantity) {
+    throw new CollectionError("Choose how many copies to move.")
+  }
+  if (quantity === source.quantity) {
+    const existing = placeOf(collection, source, destinationId)
+    if (existing) return mergeInto(collection, existing, source, now)
+    source.portfolioId = destinationId
+    source.updatedAt = now
+    return source
+  }
+  const taken = takeCopies(source, quantity).map((purchase, index) => ({ ...purchase, id: `p${index + 1}` }))
+  source.updatedAt = now
+  syncPurchases(source)
+  const existing = placeOf(collection, source, destinationId)
+  if (existing) {
+    for (const purchase of taken) existing.purchases.push({ ...purchase, id: nextPurchaseId(existing) })
+    existing.updatedAt = now
+    return syncPurchases(existing)
+  }
+  const created: Item = {
+    ...source,
+    id: newId,
+    portfolioId: destinationId,
+    purchases: taken,
+    createdAt: now,
+    updatedAt: now,
+  }
+  collection.items.push(created)
+  return syncPurchases(created)
+}
+
+// Moves one purchase, or some of its copies, without touching the product's other lots.
+// The date, price, and note stay with those copies. Grade and condition stay with the product.
+export function movePurchase(
+  collection: Collection,
+  itemId: string,
+  purchaseId: string,
+  destinationId: string,
+  quantity: number,
+  now: string,
+  newId: string
+): Item {
+  const source = findItem(collection, itemId)
+  if (!collection.portfolios.some((portfolio) => portfolio.id === destinationId)) {
+    throw new CollectionError("Choose a portfolio, folder, or bin.")
+  }
+  if (source.portfolioId === destinationId) throw new CollectionError("It's already stored there.")
+  const purchase = source.purchases.find((entry) => entry.id === purchaseId && entry.quantity > 0)
+  if (!purchase) throw new CollectionError("That purchase no longer exists.")
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > purchase.quantity) {
+    throw new CollectionError("Choose how many copies to move.")
+  }
+  const held = source.purchases.filter((entry) => entry.quantity > 0)
+  if (quantity === source.quantity && held.length === 1) {
+    return moveCopies(collection, itemId, destinationId, quantity, now, newId)
+  }
+  const lot: Purchase = {
+    id: purchase.id,
+    date: purchase.date,
+    quantity,
+    price: purchase.price,
+    note: purchase.note,
+  }
+  purchase.quantity -= quantity
+  source.purchases = source.purchases.filter((entry) => entry.quantity > 0)
+  source.updatedAt = now
+  syncPurchases(source)
+  const existing = placeOf(collection, source, destinationId)
+  if (existing) {
+    existing.purchases.push({ ...lot, id: nextPurchaseId(existing) })
+    existing.updatedAt = now
+    return syncPurchases(existing)
+  }
+  const created: Item = {
+    ...source,
+    id: newId,
+    portfolioId: destinationId,
+    purchases: [lot],
+    createdAt: now,
+    updatedAt: now,
+  }
+  collection.items.push(created)
+  return syncPurchases(created)
 }
 
 // --- Purchases -----------------------------------------------------------------------------------

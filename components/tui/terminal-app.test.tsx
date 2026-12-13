@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest"
 import { withPurchases } from "@/lib/lots"
 import type { LocatedItem, PricingState } from "@/lib/queries"
 import type { ItemKind } from "@/lib/types"
+import { moveItems, movePurchaseTo } from "@/app/actions"
 import { DialogsProvider } from "../dialogs-context"
 import { ItemDialog } from "../item-dialog"
 import { PortfolioDialog } from "../portfolio-dialog"
@@ -18,6 +19,8 @@ vi.mock("@/app/actions", () => ({
   deletePortfolio: vi.fn(),
   saveItem: vi.fn(),
   savePortfolio: vi.fn(),
+  moveItems: vi.fn(),
+  movePurchaseTo: vi.fn(),
 }))
 
 vi.mock("next/navigation", () => ({
@@ -160,4 +163,84 @@ test("the portfolios tab lists folders, bins, and their qr codes", async () => {
   const open = await agent.act({ steps: [{ ref: "QR code for Sealed", action: "press" }] })
   expect(open.ok, open.error?.message).toBe(true)
   expect(await screen.findByRole("dialog", { name: "QR code for Sealed" })).toBeTruthy()
+})
+
+const places = [
+  {
+    portfolio: { id: "sealed", name: "Sealed", description: "", parentId: null, createdAt: now },
+    depth: 0,
+    role: "portfolio" as const,
+    count: 0,
+    value: 0,
+    path: "Sealed",
+    children: [
+      {
+        portfolio: { id: "bin-1", name: "Bin 1", description: "", parentId: "sealed", createdAt: now },
+        depth: 1,
+        role: "bin" as const,
+        count: 0,
+        value: 0,
+        path: "Sealed / Bin 1",
+        children: [],
+      },
+    ],
+  },
+]
+
+test("part of a stack and several rows can move into a bin", async () => {
+  vi.mocked(moveItems).mockResolvedValue({ ok: true, data: { moved: 1, destination: "Bin 1" } })
+  render(
+    <DialogsProvider>
+      <TerminalApp items={items} pricing={pricing} initialView="vault" crumb="tui" scopeLabel="collection" directory={places} />
+      <OverlayHost />
+    </DialogsProvider>
+  )
+
+  screen.getByRole("option", { name: /Prismatic ETB/ }).click()
+  const opened = await agent.act({ steps: [{ ref: "Move Prismatic ETB", action: "press" }] })
+  expect(opened.ok, opened.error?.message).toBe(true)
+  const copies = await agent.act({ steps: [{ ref: "Copies of Prismatic ETB", action: "setValue", args: [1] }] })
+  expect(copies.ok, copies.error?.message).toBe(true)
+  screen.getByRole("option", { name: /Bin 1/ }).click()
+  const moved = await agent.act({ steps: [{ ref: "Confirm move", action: "press" }] })
+  expect(moved.ok, moved.error?.message).toBe(true)
+  expect(moveItems).toHaveBeenCalledWith([{ id: "box", quantity: 1 }], "bin-1")
+
+  const select = await agent.act({ steps: [{ ref: "Select items", action: "press" }] })
+  expect(select.ok, select.error?.message).toBe(true)
+  screen.getByRole("checkbox", { name: "Select Prismatic ETB" }).click()
+  screen.getByRole("checkbox", { name: "Select Mew ex" }).click()
+  const batch = await agent.act({ steps: [{ ref: "Move selected items", action: "press" }] })
+  expect(batch.ok, batch.error?.message).toBe(true)
+  expect(screen.getByRole("dialog", { name: "move" })).toBeTruthy()
+  expect(screen.getByText(/Move 2 items/)).toBeTruthy()
+})
+
+test("one purchase of a stack can move into a bin", async () => {
+  vi.mocked(moveItems).mockClear()
+  vi.mocked(movePurchaseTo).mockResolvedValue({ ok: true, data: { moved: 1, destination: "Bin 1" } })
+  const stacked = item("box", "sealed", "Prismatic ETB", {
+    quantity: 4,
+    purchases: [
+      { id: "p1", date: "2026-04-01", quantity: 2, price: 140, note: "shop" },
+      { id: "p2", date: "2026-05-01", quantity: 2, price: 200, note: "later" },
+    ],
+  })
+  render(
+    <DialogsProvider>
+      <TerminalApp items={[stacked]} pricing={pricing} initialView="vault" crumb="tui" scopeLabel="collection" directory={places} />
+      <OverlayHost />
+    </DialogsProvider>
+  )
+  screen.getByRole("option", { name: /Prismatic ETB/ }).click()
+  const opened = await agent.act({ steps: [{ ref: "Move the Apr 1, 2026 purchase of Prismatic ETB, 2 at $140.00, shop", action: "press" }] })
+  expect(opened.ok, opened.error?.message).toBe(true)
+  expect(screen.getByText(/Move the Apr 1, 2026 purchase of Prismatic ETB/)).toBeTruthy()
+  const copies = await agent.act({ steps: [{ ref: "Copies from Apr 1, 2026", action: "setValue", args: [1] }] })
+  expect(copies.ok, copies.error?.message).toBe(true)
+  screen.getByRole("option", { name: /Bin 1/ }).click()
+  const moved = await agent.act({ steps: [{ ref: "Confirm move", action: "press" }] })
+  expect(moved.ok, moved.error?.message).toBe(true)
+  expect(movePurchaseTo).toHaveBeenCalledWith("box", "p1", "bin-1", 1)
+  expect(moveItems).not.toHaveBeenCalled()
 })

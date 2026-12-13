@@ -34,6 +34,7 @@ export function CommandPalette({
   onBin,
   onQr,
   onLabel,
+  onMove,
   places,
   onOpenPlace,
   onExport,
@@ -47,6 +48,7 @@ export function CommandPalette({
   onBin?: () => void
   onQr?: () => void
   onLabel?: () => void
+  onMove?: () => void
   places: DirectoryNode[]
   onOpenPlace: (id: string) => void
   onExport: () => void
@@ -82,6 +84,7 @@ export function CommandPalette({
               else if (value === "bin" && onBin) run(onBin)
               else if (value === "qr" && onQr) run(onQr)
               else if (value === "label" && onLabel) run(onLabel)
+              else if (value === "move" && onMove) run(onMove)
               else if (value.startsWith("place:")) run(() => onOpenPlace(value.slice(6)))
               else if (value === "export") run(onExport)
               else if (value.startsWith("item:")) run(() => onOpenItem(value.slice(5)))
@@ -129,6 +132,12 @@ export function CommandPalette({
                   <CommandItem value="label" keywords={["print", "qr", "sticker"]}>
                     <span className="tui-key">label</span>
                     print qr label
+                  </CommandItem>
+                )}
+                {onMove && (
+                  <CommandItem value="move" keywords={["bin", "folder", "transfer"]}>
+                    <span className="tui-key">m</span>
+                    move
                   </CommandItem>
                 )}
                 <CommandItem value="export" keywords={["csv", "download", "ledger"]}>

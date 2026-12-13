@@ -16,7 +16,7 @@ import { formatCount, formatMoney } from "@/lib/format"
 import { performanceSeries } from "@/lib/performance"
 import { isStale, today } from "@/lib/pricing"
 import type { LocatedItem, PricingState } from "@/lib/queries"
-import type { Portfolio, PortfolioSummary } from "@/lib/types"
+import type { Portfolio, PortfolioSummary, Purchase } from "@/lib/types"
 import { filterLedger, ledgerCsv, VIEWS, type LedgerFilter, type ViewId } from "@/lib/tui"
 import { CardViewer } from "../card-viewer"
 import { useDialogs } from "../dialogs-context"
@@ -25,6 +25,7 @@ import { QrDialog } from "../qr-dialog"
 import { CommandPalette } from "./command-palette"
 import { Overview } from "./overview"
 import { PortfoliosView } from "./portfolios-view"
+import { MoveDialog } from "./move-dialog"
 import { SaleDialog } from "./sale-dialog"
 import { SetsView } from "./sets-view"
 import { VaultView } from "./vault-view"
@@ -135,6 +136,10 @@ export function TerminalApp({
   const [picked, setPicked] = useState<string | null>(null)
   const [sale, setSale] = useState<LocatedItem | null>(null)
   const [qr, setQr] = useState<DirectoryNode | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [checked, setChecked] = useState<string[]>([])
+  const [moving, setMoving] = useState<LocatedItem[]>([])
+  const [movingPurchase, setMovingPurchase] = useState<Purchase | null>(null)
   const started = useRef(false)
 
   const shown = useMemo(() => {
@@ -146,7 +151,7 @@ export function TerminalApp({
   const rows = useMemo(() => filterLedger(shown, filter, query), [shown, filter, query])
   const selected = rows.find((item) => item.id === picked) ?? rows[0] ?? null
 
-  const bag = useRef({ view, selected, portfolio })
+  const bag = useRef({ view, selected, portfolio, checked, shown })
 
   async function refresh(automatic = false) {
     const result = await refreshPrices()
@@ -212,7 +217,7 @@ export function TerminalApp({
   const actions = useRef({ addItem, refresh: () => refresh(false), newPortfolio, focusFilter, cycle, openItem })
 
   useEffect(() => {
-    bag.current = { view, selected, portfolio }
+    bag.current = { view, selected, portfolio, checked, shown }
     actions.current = { addItem, refresh: () => refresh(false), newPortfolio, focusFilter, cycle, openItem }
   })
 
@@ -226,6 +231,19 @@ export function TerminalApp({
     const item = bag.current.selected
     if (item) dialogs.item.open({ payload: { item } })
   }, { when: () => bag.current.view === "vault" && Boolean(bag.current.selected), description: "Edit the selected item" })
+  useShortcut("m", () => {
+    const { checked: ids, shown: rows, selected: current } = bag.current
+    const chosen = rows.filter((item) => ids.includes(item.id))
+    const target = chosen.length > 0 ? chosen : current ? [current] : []
+    if (target.length > 0) {
+      setMovingPurchase(null)
+      setMoving(target)
+    }
+  }, { when: () => bag.current.view === "vault", description: "Move the selected items" })
+  useShortcut("escape", () => {
+    setChecked([])
+    setSelecting(false)
+  }, { when: () => bag.current.checked.length > 0, description: "Clear the selection" })
   useShortcut("s", () => {
     const item = bag.current.selected
     if (item) setSale(item)
@@ -411,6 +429,15 @@ export function TerminalApp({
                 }
                 onLabel={portfolio ? () => router.push(`/p/${portfolio.portfolio.id}/label`) : undefined}
                 onOpenPlace={(id) => router.push(`/p/${id}`)}
+                onMove={() => {
+                  const { checked: ids, shown: rows, selected: current } = bag.current
+                  const chosen = rows.filter((item) => ids.includes(item.id))
+                  const target = chosen.length > 0 ? chosen : current ? [current] : []
+                  if (target.length > 0) {
+                    setMovingPurchase(null)
+                    setMoving(target)
+                  }
+                }}
                 onExport={download}
                 onOpenItem={openItem}
               />
@@ -447,6 +474,25 @@ export function TerminalApp({
                 onSale={setSale}
                 onInspect={(item) => dialogs.viewer.open({ payload: { itemId: item.id } })}
                 onRemove={(item) => removeWithUndo(item)}
+                onMove={(items) => {
+                  setMovingPurchase(null)
+                  setMoving(items)
+                }}
+                onMovePurchase={(item, purchase) => {
+                  setMovingPurchase(purchase)
+                  setMoving([item])
+                }}
+                selecting={selecting}
+                checked={checked}
+                onSelectingChange={(value) => {
+                  setSelecting(value)
+                  if (!value) setChecked([])
+                }}
+                onCheckedChange={(id, on) => setChecked((current) => (on ? [...current, id] : current.filter((entry) => entry !== id)))}
+                onClear={() => {
+                  setChecked([])
+                  setSelecting(false)
+                }}
                 empty={shown.length === 0 ? "none" : rows.length === 0 ? "filtered" : null}
               />
             </TabsPanel>
@@ -466,8 +512,25 @@ export function TerminalApp({
 
         <StatusBar pricing={pricing} value={totals.value} />
       </div>
-      <CardViewer items={shown} />
+      <CardViewer
+        items={shown}
+        onMovePurchase={(item, purchase) => {
+          setMovingPurchase(purchase)
+          setMoving([item])
+        }}
+      />
       <SaleDialog item={sale} onDone={() => setSale(null)} />
+      <MoveDialog
+        items={moving}
+        purchase={movingPurchase}
+        directory={directory}
+        onDone={() => {
+          setMoving([])
+          setMovingPurchase(null)
+          setChecked([])
+          setSelecting(false)
+        }}
+      />
       {qr && (
         <QrDialog
           portfolio={qr.portfolio}

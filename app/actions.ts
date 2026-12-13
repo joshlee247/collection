@@ -14,6 +14,8 @@ import {
   updatePurchase,
   parseItemInput,
   parsePortfolioInput,
+  moveCopies,
+  movePurchase,
   removeItem,
   removePortfolio,
   restoreItem,
@@ -170,6 +172,41 @@ export async function setItemQuantity(
     mutate((collection) => ({
       quantity: setQuantity(collection, id, quantity, now()).quantity,
     }))
+  )
+}
+
+export async function moveItems(
+  moves: { id: string; quantity: number }[],
+  destinationId: string
+): Promise<ActionResult<{ moved: number; destination: string }>> {
+  if (moves.length === 0) return { ok: false, error: "Nothing is selected." }
+  return run(() =>
+    mutate((collection) => {
+      const destination = collection.portfolios.find((portfolio) => portfolio.id === destinationId)
+      if (!destination) throw new CollectionError("Choose a portfolio, folder, or bin.")
+      let moved = 0
+      for (const move of moves) {
+        moveCopies(collection, move.id, destinationId, move.quantity, now(), crypto.randomUUID())
+        moved += move.quantity
+      }
+      return { moved, destination: destination.name }
+    })
+  )
+}
+
+export async function movePurchaseTo(
+  itemId: string,
+  purchaseId: string,
+  destinationId: string,
+  quantity: number
+): Promise<ActionResult<{ moved: number; destination: string }>> {
+  return run(() =>
+    mutate((collection) => {
+      const destination = collection.portfolios.find((portfolio) => portfolio.id === destinationId)
+      if (!destination) throw new CollectionError("Choose a portfolio, folder, or bin.")
+      movePurchase(collection, String(itemId), String(purchaseId), destinationId, quantity, now(), crypto.randomUUID())
+      return { moved: quantity, destination: destination.name }
+    })
   )
 }
 
