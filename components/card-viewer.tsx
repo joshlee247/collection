@@ -35,7 +35,12 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
 
 function feedDate(date: string) {
   return date
-    ? new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    ? new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      })
     : "unknown date"
 }
 
@@ -89,102 +94,116 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
           const total = unit * item.quantity
           const cost = item.purchasePrice === null ? null : costOf(item)
           const gain = cost === null ? null : total - cost
+          // The content scrolls inside the frame (which clips it to its rounded corners), so the close
+          // button stays put, and on a phone a drag scrolls it first and moves the sheet once at the top.
           return (
-            <div
-              className={cx(
-                "relative grid",
-                item.kind === "graded" ? "md:grid-cols-[minmax(0,27rem)_1fr]" : "md:grid-cols-[minmax(0,22rem)_1fr]"
-              )}
-            >
-              <DialogClose
-                aria-label="Close"
-                data-variant="pill"
-                className="viewer-close absolute top-4 right-4 z-10"
-              >
+            <>
+              <DialogClose aria-label="Close" data-variant="pill" className="viewer-close absolute top-4 right-4 z-10">
                 <XIcon aria-hidden="true" />
               </DialogClose>
-
-              <div className="grid place-items-center bg-black/40 px-10 py-10 md:px-8">
-                <div className={item.kind === "card" ? "w-full max-w-64" : item.kind === "graded" ? "w-full max-w-80" : "w-full max-w-72"}>
-                  {item.kind === "graded" ? <Slab3D item={item} /> : <HoloCard item={item} />}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-6 p-6 md:p-8">
-                <div className="flex flex-col gap-1 pe-10">
-                  <span className="text-xs font-medium tracking-wide text-muted-fg uppercase">
-                    {KIND_LABELS[item.kind]}
-                    {item.location && (
-                      <>
-                        {" · "}
-                        <Link href={`/p/${item.portfolioId}`} className="text-muted-fg underline-offset-2 hover:text-fg">
-                          {item.location}
-                        </Link>
-                      </>
-                    )}
-                  </span>
-                  <DialogTitle>{item.name}</DialogTitle>
-                  <DialogDescription>{itemDetail(item) || "No details yet"}</DialogDescription>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-fg">Market value</span>
-                  <span className="text-4xl font-semibold tracking-tight tabular-nums">
-                    {formatMoney(total)}
-                  </span>
-                  <Change
-                    className="text-sm"
-                    amount={gain === null ? undefined : formatMoney(Math.abs(gain))}
-                    percent={gain === null || !cost ? null : (gain / cost) * 100}
-                  />
-                </div>
-
-                <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-5 sm:grid-cols-3">
-                  <Figure label="Market (each)">{item.marketValue === null ? "—" : formatMoney(item.marketValue)}</Figure>
-                  <Figure label={item.quantity > 1 ? "Avg cost" : "Paid"}>
-                    {item.purchasePrice === null ? "—" : formatMoney(item.purchasePrice)}
-                  </Figure>
-                  <Figure label="Cost basis">{cost === null ? "—" : formatMoney(cost)}</Figure>
-                  {item.kind === "graded" && (
-                    <Figure label="Grade">{[item.grader, item.grade].filter(Boolean).join(" ") || "—"}</Figure>
+              <div data-viewer-scroll="" className="min-h-0 flex-1 overflow-y-auto">
+                <div
+                  className={cx(
+                    "relative grid",
+                    item.kind === "graded"
+                      ? "md:grid-cols-[minmax(0,27rem)_1fr]"
+                      : "md:grid-cols-[minmax(0,22rem)_1fr]",
                   )}
-                  {item.kind === "graded" && item.certNumber && <Figure label="Cert">{item.certNumber}</Figure>}
-                  {item.kind === "card" && <Figure label="Condition">{item.condition || "—"}</Figure>}
-                  <Figure label="Language">{item.language || "English"}</Figure>
-                </dl>
-
-                <PurchaseList key={item.id} item={item} />
-
-                {item.market && <MarketPanel item={item} />}
-
-                {item.notes && <p className="m-0 text-sm text-muted-fg">{item.notes}</p>}
-
-                <div className="mt-auto flex flex-wrap items-center justify-end gap-3">
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => {
-                        viewer.close()
-                        editor.open({ payload: { item } })
-                      }}
+                >
+                  <div className="grid place-items-center bg-black/40 px-10 py-10 md:px-8">
+                    <div
+                      className={
+                        item.kind === "card"
+                          ? "w-full max-w-64"
+                          : item.kind === "graded"
+                            ? "w-full max-w-80"
+                            : "w-full max-w-72"
+                      }
                     >
-                      <PencilIcon aria-hidden="true" />
-                      Edit
-                    </Button>
-                    <Button
-                      data-variant="danger"
-                      data-agent-confirm={`Removes ${item.name} from your collection`}
-                      onClick={() => {
-                        viewer.close()
-                        return removeWithUndo(item)
-                      }}
-                    >
-                      <Trash2Icon aria-hidden="true" />
-                      Remove
-                    </Button>
+                      {item.kind === "graded" ? <Slab3D item={item} /> : <HoloCard item={item} />}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-6 p-6 md:p-8">
+                    <div className="flex flex-col gap-1 pe-10">
+                      <span className="text-xs font-medium tracking-wide text-muted-fg uppercase">
+                        {KIND_LABELS[item.kind]}
+                        {item.location && (
+                          <>
+                            {" · "}
+                            <Link
+                              href={`/p/${item.portfolioId}`}
+                              className="text-muted-fg underline-offset-2 hover:text-fg"
+                            >
+                              {item.location}
+                            </Link>
+                          </>
+                        )}
+                      </span>
+                      <DialogTitle>{item.name}</DialogTitle>
+                      <DialogDescription>{itemDetail(item) || "No details yet"}</DialogDescription>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs text-muted-fg">Market value</span>
+                      <span className="text-4xl font-semibold tracking-tight tabular-nums">{formatMoney(total)}</span>
+                      <Change
+                        className="text-sm"
+                        amount={gain === null ? undefined : formatMoney(Math.abs(gain))}
+                        percent={gain === null || !cost ? null : (gain / cost) * 100}
+                      />
+                    </div>
+
+                    <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-5 sm:grid-cols-3">
+                      <Figure label="Market (each)">
+                        {item.marketValue === null ? "—" : formatMoney(item.marketValue)}
+                      </Figure>
+                      <Figure label={item.quantity > 1 ? "Avg cost" : "Paid"}>
+                        {item.purchasePrice === null ? "—" : formatMoney(item.purchasePrice)}
+                      </Figure>
+                      <Figure label="Cost basis">{cost === null ? "—" : formatMoney(cost)}</Figure>
+                      {item.kind === "graded" && (
+                        <Figure label="Grade">{[item.grader, item.grade].filter(Boolean).join(" ") || "—"}</Figure>
+                      )}
+                      {item.kind === "graded" && item.certNumber && <Figure label="Cert">{item.certNumber}</Figure>}
+                      {item.kind === "card" && <Figure label="Condition">{item.condition || "—"}</Figure>}
+                      <Figure label="Language">{item.language || "English"}</Figure>
+                    </dl>
+
+                    <PurchaseList key={item.id} item={item} />
+
+                    {item.market && <MarketPanel item={item} />}
+
+                    {item.notes && <p className="m-0 text-sm text-muted-fg">{item.notes}</p>}
+
+                    <div className="mt-auto flex flex-wrap items-center justify-end gap-3">
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => {
+                            viewer.close()
+                            editor.open({ payload: { item } })
+                          }}
+                        >
+                          <PencilIcon aria-hidden="true" />
+                          Edit
+                        </Button>
+                        <Button
+                          data-variant="danger"
+                          data-agent-confirm={`Removes ${item.name} from your collection`}
+                          onClick={() => {
+                            viewer.close()
+                            return removeWithUndo(item)
+                          }}
+                        >
+                          <Trash2Icon aria-hidden="true" />
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </>
           )
         }}
       </DialogContent>
