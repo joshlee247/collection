@@ -1,0 +1,389 @@
+"use client"
+
+import { confirm } from "@ui-sdk/react/alert-dialog"
+import { Button } from "@ui-sdk/react/button"
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu"
+import { useShortcut } from "@ui-sdk/react/shortcuts"
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
+import { toast } from "@ui-sdk/react/toast"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { deletePortfolio, refreshPrices } from "@/app/actions"
+import { totalsOf } from "@/lib/collection"
+import { formatCount, formatMoney } from "@/lib/format"
+import { performanceSeries } from "@/lib/performance"
+import { isStale, today } from "@/lib/pricing"
+import type { LocatedItem, PricingState } from "@/lib/queries"
+import type { Portfolio, PortfolioSummary } from "@/lib/types"
+import { filterLedger, ledgerCsv, VIEWS, type LedgerFilter, type ViewId } from "@/lib/tui"
+import { CardViewer } from "../card-viewer"
+import { useDialogs } from "../dialogs-context"
+import { removeWithUndo } from "../item-row"
+import { QrDialog } from "../qr-dialog"
+import { CommandPalette } from "./command-palette"
+import { Overview } from "./overview"
+import { SaleDialog } from "./sale-dialog"
+import { SetsView } from "./sets-view"
+import { VaultView } from "./vault-view"
+
+export type TerminalPortfolio = {
+  portfolio: Portfolio
+  trail: Portfolio[]
+  children: PortfolioSummary[]
+  nestedIds: string[]
+  path: string
+}
+
+function ago(iso: string, now: number) {
+  const minutes = Math.round((now - Date.parse(iso)) / 60000)
+  if (minutes < 1) return "just now"
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours}h ago`
+  return `${Math.round(hours / 24)}d ago`
+}
+
+function rememberView(value: ViewId) {
+  const url = new URL(window.location.href)
+  if (value === "overview") url.searchParams.delete("view")
+  else url.searchParams.set("view", value)
+  window.history.replaceState(null, "", `${url.pathname}${url.search}`)
+}
+
+function StatusBar({ pricing, value }: { pricing: PricingState; value: number }) {
+  const [now, setNow] = useState<number | null>(null)
+  const [fps, setFps] = useState<number | null>(null)
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    tick()
+    const timer = setInterval(tick, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    let frames = 0
+    let last = performance.now()
+    let raf = 0
+    const tick = (time: number) => {
+      frames += 1
+      if (time - last >= 500) {
+        setFps(Math.round((frames * 1000) / (time - last)))
+        frames = 0
+        last = time
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const fresh = pricing.refreshedAt && now !== null ? ago(pricing.refreshedAt, now) : null
+
+  return (
+    <footer className="tui-status">
+      <span className="tui-live">
+        <i className={pricing.linked > 0 ? "tui-dot tui-dot-live" : "tui-dot"} />
+        live
+      </span>
+      <span className="tui-dim">
+        tcgplayer{fresh ? ` · ${fresh}` : pricing.linked === 0 ? " · no linked prices" : ""}
+      </span>
+      <span className="tui-hints">
+        <span>↑↓ navigate</span>
+        <span>↵ inspect</span>
+        <span className="tui-hint-wide">/ filter</span>
+        <span className="tui-hint-wide">⌘K command</span>
+        <span className="tui-hint-wide">a add</span>
+        <span className="tui-hint-wide">r refresh</span>
+        <span className="tui-hint-wide">tab switch view</span>
+      </span>
+      <span className="tui-status-value">
+        {formatMoney(value)}
+        {fps !== null && <span className="tui-dim"> · {fps} fps</span>}
+      </span>
+    </footer>
+  )
+}
+
+export function TerminalApp({
+  items,
+  pricing,
+  initialView,
+  crumb,
+  scopeLabel,
+  portfolio = null,
+}: {
+  items: LocatedItem[]
+  pricing: PricingState
+  initialView: ViewId
+  crumb: string
+  scopeLabel: string
+  portfolio?: TerminalPortfolio | null
+}) {
+  const dialogs = useDialogs()
+  const router = useRouter()
+  const [view, setView] = useState(initialView)
+  const [includeNested, setIncludeNested] = useState(true)
+  const [filter, setFilter] = useState<LedgerFilter>("all")
+  const [query, setQuery] = useState("")
+  const [picked, setPicked] = useState<string | null>(null)
+  const [sale, setSale] = useState<LocatedItem | null>(null)
+  const started = useRef(false)
+
+  const shown = useMemo(() => {
+    if (!portfolio || includeNested) return items
+    return items.filter((item) => item.portfolioId === portfolio.portfolio.id)
+  }, [items, includeNested, portfolio])
+  const totals = useMemo(() => totalsOf(shown), [shown])
+  const series = useMemo(() => performanceSeries(shown, today()), [shown])
+  const rows = useMemo(() => filterLedger(shown, filter, query), [shown, filter, query])
+  const selected = rows.find((item) => item.id === picked) ?? rows[0] ?? null
+
+  const bag = useRef({ view, selected, portfolio })
+
+  async function refresh(automatic = false) {
+    const result = await refreshPrices()
+    if (!result.ok) {
+      if (!automatic) toast.error("Prices not updated", { description: result.error })
+      return
+    }
+    const { updated, failed } = result.data
+    if (!automatic || failed) {
+      toast(failed ? `Updated ${updated} prices, ${failed} couldn't be fetched` : `Updated ${updated} prices`, { id: "prices" })
+    }
+  }
+
+  function chooseView(value: ViewId) {
+    setView(value)
+    rememberView(value)
+  }
+
+  function addItem() {
+    const id = bag.current.portfolio?.portfolio.id
+    dialogs.item.open({ payload: id ? { portfolioId: id } : {} })
+  }
+
+  function newPortfolio() {
+    dialogs.portfolio.open({ payload: { parentId: bag.current.portfolio?.portfolio.id ?? null } })
+  }
+
+  function focusFilter() {
+    chooseView("vault")
+    requestAnimationFrame(() => {
+      const node = document.querySelector<HTMLElement>("[data-tui-filter]")
+      const field = node instanceof HTMLInputElement ? node : node?.querySelector("input")
+      field?.focus()
+    })
+  }
+
+  function cycle(step: number) {
+    const index = VIEWS.indexOf(bag.current.view)
+    chooseView(VIEWS[(index + step + VIEWS.length) % VIEWS.length])
+  }
+
+  function openItem(id: string) {
+    setPicked(id)
+    chooseView("vault")
+    dialogs.viewer.open({ payload: { itemId: id } })
+  }
+
+  function download() {
+    const csv = ledgerCsv(filterLedger(shown, "all", ""))
+    const blob = new Blob([csv], { type: "text/csv" })
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(blob)
+    link.download = "vault-ledger.csv"
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
+
+  const actions = useRef({ addItem, refresh: () => refresh(false), newPortfolio, focusFilter, cycle, openItem })
+
+  useEffect(() => {
+    bag.current = { view, selected, portfolio }
+    actions.current = { addItem, refresh: () => refresh(false), newPortfolio, focusFilter, cycle, openItem }
+  })
+
+  useShortcut("a", () => actions.current.addItem(), { description: "Add item" })
+  useShortcut("r", () => actions.current.refresh(), { description: "Refresh prices" })
+  useShortcut("n", () => actions.current.newPortfolio(), { description: "New portfolio" })
+  useShortcut("/", () => actions.current.focusFilter(), { description: "Filter the ledger" })
+  useShortcut("mod+arrowright", () => actions.current.cycle(1), { description: "Next view" })
+  useShortcut("mod+arrowleft", () => actions.current.cycle(-1), { description: "Previous view" })
+  useShortcut("e", () => {
+    const item = bag.current.selected
+    if (item) dialogs.item.open({ payload: { item } })
+  }, { when: () => bag.current.view === "vault" && Boolean(bag.current.selected), description: "Edit the selected item" })
+  useShortcut("s", () => {
+    const item = bag.current.selected
+    if (item) setSale(item)
+  }, { when: () => bag.current.view === "vault" && Boolean(bag.current.selected), description: "Log a sale of the selected item" })
+  useShortcut("enter", () => {
+    const item = bag.current.selected
+    if (item) dialogs.viewer.open({ payload: { itemId: item.id } })
+  }, {
+    when: () =>
+      bag.current.view === "vault" &&
+      Boolean(bag.current.selected) &&
+      Boolean(document.activeElement?.closest("[data-slot=listbox]")),
+    description: "Inspect the selected item",
+  })
+
+  useEffect(() => {
+    if (started.current || pricing.linked === 0 || !isStale(pricing.refreshedAt, Date.now())) return
+    started.current = true
+    void refresh(true)
+  }, [pricing.linked, pricing.refreshedAt])
+
+  async function removePortfolio() {
+    if (!portfolio) return
+    const nestedCount = portfolio.nestedIds.length
+    const agreed = await confirm({
+      title: `Delete ${portfolio.portfolio.name}?`,
+      description: `This deletes ${formatCount(totals.count, "item")}${
+        nestedCount ? ` and ${formatCount(nestedCount, "sub-portfolio")}` : ""
+      } inside it. Printed QR codes for it will stop working.`,
+      confirmLabel: "Delete forever",
+      cancelLabel: "Keep it",
+    })
+    if (!agreed) return
+    const result = await deletePortfolio(portfolio.portfolio.id)
+    if (!result.ok) {
+      toast.error("Couldn't delete it", { description: result.error })
+      return
+    }
+    toast(`Deleted ${portfolio.portfolio.name}`)
+    router.push(result.data.parentId ? `/p/${result.data.parentId}` : "/")
+  }
+
+  return (
+    <div className="tui-screen" data-tui-root="">
+      <div className="tui-window">
+        <Tabs
+          value={view}
+          onValueChange={(value) => {
+            if (value === "overview" || value === "vault" || value === "sets") {
+              chooseView(value)
+              const scroller = document.querySelector(".tui-body")
+              if (scroller && typeof scroller.scrollTo === "function") scroller.scrollTo(0, 0)
+            }
+          }}
+        >
+          <header className="tui-titlebar">
+            <span className="tui-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <p className="tui-brand">
+              <span aria-hidden="true">▲ </span>
+              <Link href="/">vault</Link>
+              <span aria-hidden="true"> / </span>
+              {portfolio ? (
+                <>
+                  {portfolio.trail.map((entry) => (
+                    <span key={entry.id}>
+                      <Link href={`/p/${entry.id}`}>{entry.name.toLowerCase()}</Link>
+                      <span aria-hidden="true"> / </span>
+                    </span>
+                  ))}
+                  <span>{portfolio.portfolio.name.toLowerCase()}</span>
+                </>
+              ) : (
+                <span>{crumb}</span>
+              )}
+            </p>
+            <TabsList aria-label="Views">
+              <TabsTab value="overview">overview</TabsTab>
+              <TabsTab value="vault">vault</TabsTab>
+              <TabsTab value="sets">sets</TabsTab>
+            </TabsList>
+            <div className="tui-title-actions">
+              <span className="tui-scope">
+                {scopeLabel} · {totals.count.toLocaleString("en-US")} items
+              </span>
+              {portfolio && (
+                <>
+                  <span className="tui-qr">
+                    <QrDialog portfolio={portfolio.portfolio} path={portfolio.path} />
+                  </span>
+                  <Menu
+                    onAction={(action) => {
+                      if (action === "edit") dialogs.portfolio.open({ payload: { portfolio: portfolio.portfolio } })
+                      if (action === "child") dialogs.portfolio.open({ payload: { parentId: portfolio.portfolio.id } })
+                      if (action === "label") router.push(`/p/${portfolio.portfolio.id}/label`)
+                      if (action === "delete") return removePortfolio()
+                    }}
+                  >
+                    <MenuTrigger aria-label={`More actions for ${portfolio.portfolio.name}`} className="tui-quiet">
+                      ···
+                    </MenuTrigger>
+                    <MenuContent align="end">
+                      <MenuItem value="edit">Edit portfolio</MenuItem>
+                      <MenuItem value="child">New portfolio inside</MenuItem>
+                      <MenuItem value="label">Print QR label</MenuItem>
+                      <MenuSeparator />
+                      <MenuItem value="delete" data-agent-confirm={`Deletes ${portfolio.portfolio.name} and everything in it`}>
+                        Delete portfolio
+                      </MenuItem>
+                    </MenuContent>
+                  </Menu>
+                </>
+              )}
+              <CommandPalette
+                items={filterLedger(shown, "all", "")}
+                onAdd={addItem}
+                onRefresh={() => refresh(false)}
+                onPortfolio={newPortfolio}
+                onExport={download}
+                onOpenItem={openItem}
+              />
+              <Button data-variant="solid" className="tui-add" aria-label="Add item" onClick={addItem}>
+                + add
+              </Button>
+            </div>
+          </header>
+
+          <div className="tui-body">
+            <TabsPanel value="overview">
+              <Overview
+                items={shown}
+                totals={totals}
+                series={series}
+                nested={portfolio?.children ?? []}
+                onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+              />
+            </TabsPanel>
+            <TabsPanel value="vault">
+              <VaultView
+                rows={rows}
+                query={query}
+                onQuery={setQuery}
+                filter={filter}
+                onFilter={setFilter}
+                selectedId={selected?.id ?? null}
+                onSelect={setPicked}
+                includeNested={portfolio && portfolio.children.length > 0 ? includeNested : null}
+                onIncludeNested={setIncludeNested}
+                onEdit={(item) => dialogs.item.open({ payload: { item } })}
+                onSale={setSale}
+                onInspect={(item) => dialogs.viewer.open({ payload: { itemId: item.id } })}
+                onRemove={(item) => removeWithUndo(item)}
+                empty={shown.length === 0 ? "none" : rows.length === 0 ? "filtered" : null}
+              />
+            </TabsPanel>
+            <TabsPanel value="sets">
+              <SetsView items={shown} />
+            </TabsPanel>
+          </div>
+        </Tabs>
+
+        <StatusBar pricing={pricing} value={totals.value} />
+      </div>
+      <CardViewer items={shown} />
+      <SaleDialog item={sale} onDone={() => setSale(null)} />
+    </div>
+  )
+}

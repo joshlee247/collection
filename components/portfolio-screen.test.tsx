@@ -21,6 +21,7 @@ const actions = vi.hoisted(() => ({
   savePurchase: vi.fn(),
   deletePurchase: vi.fn(),
   restorePurchase: vi.fn(),
+  refreshPrices: vi.fn(),
 }))
 
 vi.mock("@/app/actions", () => actions)
@@ -104,6 +105,10 @@ const view: PortfolioView = {
 let approve = false
 const agent = createAgent({ allow: (step) => !step.confirm || approve })
 
+function ledger() {
+  return screen.getByRole("listbox", { name: "Vault ledger" })
+}
+
 function renderScreen() {
   return render(
     <DialogsProvider>
@@ -133,12 +138,16 @@ test("an agent can find every control on a bin's page", () => {
   const labels = components.map((entry) => entry.label)
   for (const label of [
     "Add item",
-    "Search collection",
-    "Show",
-    "Layout",
+    "Search the vault",
+    "Views",
+    "Filter ledger",
+    "Ledger filter",
+    "Vault ledger",
     "Include items in sub-portfolios",
-    "Quantity of Evolving Skies",
-    "Actions for Evolving Skies",
+    "Edit Evolving Skies",
+    "Log sale of Evolving Skies",
+    "Inspect Evolving Skies",
+    "Remove Evolving Skies",
     "More actions for Sealed",
     "QR code",
   ]) {
@@ -146,21 +155,20 @@ test("an agent can find every control on a bin's page", () => {
   }
 })
 
-test("search, kind filter and the sub-portfolio switch narrow the list", async () => {
+test("search, kind filter and the sub-portfolio switch narrow the ledger", async () => {
   renderScreen()
-  const list = () => screen.getByRole("list", { name: "Items in Sealed" })
 
-  const search = await agent.act({ steps: [{ ref: "Search collection", action: "setValue", args: ["zenith"] }] })
+  const search = await agent.act({ steps: [{ ref: "Filter ledger", action: "setValue", args: ["zenith"] }] })
   expect(search.ok, search.error?.message).toBe(true)
-  expect(within(list()).getAllByRole("listitem")).toHaveLength(1)
-  expect(within(list()).getByText("Crown Zenith")).toBeTruthy()
+  expect(within(ledger()).getAllByRole("option")).toHaveLength(1)
+  expect(within(ledger()).getByRole("option", { name: /Crown Zenith/ })).toBeTruthy()
 
-  await agent.act({ steps: [{ ref: "Search collection", action: "setValue", args: [""] }] })
-  const raw = await agent.act({ steps: [{ ref: "Show", action: "setValue", args: ["Raw"] }] })
-  expect(raw.ok, raw.error?.message).toBe(true)
+  await agent.act({ steps: [{ ref: "Filter ledger", action: "setValue", args: [""] }] })
+  const graded = await agent.act({ steps: [{ ref: "Ledger filter", action: "setValue", args: ["graded"] }] })
+  expect(graded.ok, graded.error?.message).toBe(true)
   expect(screen.getByText("No matches.")).toBeTruthy()
 
-  await agent.act({ steps: [{ ref: "Show", action: "setValue", args: ["All"] }] })
+  await agent.act({ steps: [{ ref: "Ledger filter", action: "setValue", args: ["all"] }] })
   const nested = await agent.act({
     steps: [{ ref: "Include items in sub-portfolios", action: "toggle" }],
   })
@@ -168,36 +176,28 @@ test("search, kind filter and the sub-portfolio switch narrow the list", async (
   expect(screen.getByText("Nothing here yet.")).toBeTruthy()
 })
 
-test("stepping a quantity saves it once the taps stop", async () => {
+test("logging a sale saves the quantity that remains", async () => {
   renderScreen()
-  const result = await agent.act({
-    steps: [{ ref: "Quantity of Evolving Skies", action: "increment" }],
+  const open = await agent.act({ steps: [{ ref: "Log sale of Evolving Skies", action: "press" }] })
+  expect(open.ok, open.error?.message).toBe(true)
+  const dialog = await screen.findByRole("dialog", { name: "Log a sale" })
+  const sold = await agent.act({ steps: [{ ref: "Copies sold", action: "setValue", args: [1] }] })
+  expect(sold.ok, sold.error?.message).toBe(true)
+  await act(async () => {
+    within(dialog).getByRole("button", { name: "Confirm sale of Evolving Skies" }).click()
   })
-  expect(result.ok, result.error?.message).toBe(true)
-  expect(screen.getByLabelText<HTMLInputElement>("Quantity of Evolving Skies").value).toBe("3")
-  await waitFor(() => expect(actions.setItemQuantity).toHaveBeenCalledWith("box", 3), {
-    timeout: 2000,
-  })
-  expect(actions.setItemQuantity).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(actions.setItemQuantity).toHaveBeenCalledWith("box", 1))
 })
 
 test("removing an item needs a person to agree", async () => {
   renderScreen()
-  const remove = {
-    steps: [
-      {
-        ref: "Actions for Crown Zenith",
-        action: "press",
-        args: ["Remove from collection"],
-      },
-    ],
-  }
+  const remove = { steps: [{ ref: "Remove Evolving Skies", action: "press" }] }
   expect((await agent.act(remove)).ok).toBe(false)
   expect(actions.deleteItem).not.toHaveBeenCalled()
   approve = true
   const result = await agent.act(remove)
   expect(result.ok, result.error?.message).toBe(true)
-  await waitFor(() => expect(actions.deleteItem).toHaveBeenCalledWith("etb"))
+  await waitFor(() => expect(actions.deleteItem).toHaveBeenCalledWith("box"))
 })
 
 test("adding an item submits the form to the bin it was opened from", async () => {
@@ -235,23 +235,22 @@ test("adding an item submits the form to the bin it was opened from", async () =
   })
 })
 
-test("tapping an item's row opens its card", async () => {
+test("inspecting a row opens its card", async () => {
   renderScreen()
-  const list = screen.getByRole("list", { name: "Items in Sealed" })
-  act(() => within(list).getByRole("button", { name: "Evolving Skies" }).click())
-  const dialog = await screen.findByRole("dialog")
+  const open = await agent.act({ steps: [{ ref: "Inspect Evolving Skies", action: "press" }] })
+  expect(open.ok, open.error?.message).toBe(true)
+  const dialog = await screen.findByRole("dialog", { name: "Evolving Skies" })
   expect(within(dialog).getAllByText("Evolving Skies").length).toBeGreaterThan(0)
 })
 
 test("a product shows once at its average cost, and its card lists every purchase", async () => {
   actions.savePurchase.mockResolvedValue({ ok: true, data: { quantity: 3, purchasePrice: 93.33 } })
   renderScreen()
-  const list = screen.getByRole("list", { name: "Items in Sealed" })
-  expect(within(list).getAllByText("Evolving Skies")).toHaveLength(1)
-  expect(within(list).getByText("Avg cost $90.00")).toBeTruthy()
+  expect(within(ledger()).getAllByRole("option", { name: /Evolving Skies/ })).toHaveLength(1)
 
-  act(() => within(list).getByRole("button", { name: "Evolving Skies" }).click())
-  const dialog = await screen.findByRole("dialog")
+  const open = await agent.act({ steps: [{ ref: "Inspect Evolving Skies", action: "press" }] })
+  expect(open.ok, open.error?.message).toBe(true)
+  const dialog = await screen.findByRole("dialog", { name: "Evolving Skies" })
   const purchases = within(dialog).getByRole("region", { name: /Purchases/ })
   expect(within(purchases).getByText("May 15, 2025")).toBeTruthy()
   expect(within(purchases).getByText("Jun 1, 2025")).toBeTruthy()
@@ -273,27 +272,10 @@ test("a product shows once at its average cost, and its card lists every purchas
   expect(data).toMatchObject({ quantity: "1", price: "100" })
 })
 
-test("selecting several items deletes them together, once a person agrees", async () => {
-  actions.deleteItems.mockResolvedValue({ ok: true, data: view.items })
+test("the vault view can switch to the portfolio chart", async () => {
   renderScreen()
-  act(() => screen.getByRole("button", { name: "Select" }).click())
-  const list = screen.getByRole("list", { name: "Items in Sealed" })
-  // Selecting hides each row's stepper and menu.
-  expect(within(list).queryByLabelText("Quantity of Evolving Skies")).toBeNull()
-  const bar = screen.getByRole("toolbar", { name: "Selected items" })
-  const remove = within(bar).getByRole("button", { name: "Delete" }) as HTMLButtonElement
-  expect(remove.disabled).toBe(true)
-
-  act(() => within(list).getByRole("checkbox", { name: "Select Evolving Skies" }).click())
-  expect(within(bar).getByText("1 selected")).toBeTruthy()
-  act(() => within(bar).getByRole("checkbox", { name: "Select all 2 items shown" }).click())
-  expect(within(bar).getByText("2 selected")).toBeTruthy()
-
-  act(() => remove.click())
-  const dialog = await screen.findByRole("alertdialog")
-  expect(within(dialog).getByText("Delete 2 items?")).toBeTruthy()
-  expect(actions.deleteItems).not.toHaveBeenCalled()
-  act(() => within(dialog).getByRole("button", { name: "Delete 2 items" }).click())
-  await waitFor(() => expect(actions.deleteItems).toHaveBeenCalledWith(["box", "etb"]))
-  await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected items" })).toBeNull())
+  const result = await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["overview"] }] })
+  expect(result.ok, result.error?.message).toBe(true)
+  expect(screen.getByRole("heading", { name: "portfolio.value" })).toBeTruthy()
+  expect(screen.getByRole("radiogroup", { name: "Range" })).toBeTruthy()
 })

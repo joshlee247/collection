@@ -42,20 +42,30 @@ const label = (item: VisualItem) =>
 
 // A slab you can pick up and turn over. With WebGL it's modelled in 3D: clear acrylic that
 // refracts and reflects a studio's lights, with the label and a holographic card sealed inside.
-export function Slab3D({ item }: { item: VisualItem }) {
+export function Slab3D({ item, compact = false }: { item: VisualItem; compact?: boolean }) {
   const webgl = useWebGL()
   const photo = useIsSlabPhoto(item.imageUrl)
   const kind = slabStyle(item.grader)
   // Only PSA and TAG photos have a known card window to cut the card out of.
   const usable = !photo || kind !== "clear"
-  if (webgl && usable) return <ModelledSlab item={item} kind={kind} photo={photo} />
-  return <FlatSlab3D item={item} />
+  if (webgl && usable) return <ModelledSlab item={item} kind={kind} photo={photo} compact={compact} />
+  return <FlatSlab3D item={item} compact={compact} />
 }
 
-function ModelledSlab({ item, kind, photo }: { item: VisualItem; kind: SlabStyle; photo: boolean }) {
+function ModelledSlab({
+  item,
+  kind,
+  photo,
+  compact,
+}: {
+  item: VisualItem
+  kind: SlabStyle
+  photo: boolean
+  compact: boolean
+}) {
   const { motion, handlers } = useSlabMotion()
   return (
-    <div className="flex w-full flex-col items-center gap-4">
+    <div className={cx("flex w-full flex-col items-center", compact ? "gap-2" : "gap-4")}>
       <div
         data-style={kind}
         role="group"
@@ -63,19 +73,26 @@ function ModelledSlab({ item, kind, photo }: { item: VisualItem; kind: SlabStyle
         aria-roledescription="3D slab"
         aria-label={label(item)}
         {...handlers}
-        className="slab-gl relative -my-[6%] aspect-[3/4] w-[118%] max-w-none cursor-grab touch-none rounded-3xl outline-none select-none focus-visible:ring-2 focus-visible:ring-white/60 active:cursor-grabbing"
+        className={cx(
+          "slab-gl relative cursor-grab touch-none rounded-3xl outline-none select-none focus-visible:ring-2 focus-visible:ring-white/60 active:cursor-grabbing",
+          compact
+            ? "aspect-[3/4] w-full rounded-lg focus-visible:ring-1 focus-visible:ring-offset-2"
+            : "-my-[6%] aspect-[3/4] w-[118%] max-w-none",
+        )}
       >
         <SlabCanvas item={item} kind={kind} photo={photo} motion={motion as React.RefObject<Motion>} />
       </div>
-      <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
-        Drag to turn it over
-      </p>
+      {compact ? null : (
+        <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
+          Drag to turn it over
+        </p>
+      )}
     </div>
   )
 }
 
 // Without WebGL: the slab drawn in CSS 3D.
-function FlatSlab3D({ item }: { item: VisualItem }) {
+function FlatSlab3D({ item, compact }: { item: VisualItem; compact: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const { handlers } = useSlabMotion((m) => {
     const el = ref.current
@@ -103,7 +120,7 @@ function FlatSlab3D({ item }: { item: VisualItem }) {
         : "bg-[linear-gradient(90deg,oklch(0.78_0_0/0.95),oklch(0.98_0_0/0.95)_45%,oklch(0.9_0_0/0.95)_55%,oklch(0.72_0_0/0.95))]"
 
   return (
-    <div className="flex w-full flex-col items-center gap-4">
+    <div className={cx("flex w-full flex-col items-center", compact ? "gap-2" : "gap-4")}>
       <div
         ref={ref}
         data-style={style}
@@ -148,9 +165,11 @@ function FlatSlab3D({ item }: { item: VisualItem }) {
           </div>
         </div>
       </div>
-      <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
-        Drag to turn it over
-      </p>
+      {compact ? null : (
+        <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
+          Drag to turn it over
+        </p>
+      )}
     </div>
   )
 }

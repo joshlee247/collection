@@ -1,20 +1,27 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { PortfolioScreen } from "@/components/portfolio-screen"
 import { PageSkeleton } from "@/components/page-skeleton"
+import { PortfolioScreen, portfolioViewFrom } from "@/components/portfolio-screen"
 import { getPortfolioView } from "@/lib/queries"
 
-async function Portfolio({ params }: { params: Promise<{ id: string }> }) {
+async function Portfolio({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ view?: string }>
+}) {
   const { id } = await params
+  const { view: viewParam } = await searchParams
   const view = await getPortfolioView(id)
   if (!view) notFound()
-  return <PortfolioScreen view={view} />
+  return <PortfolioScreen view={view} initialView={portfolioViewFrom(viewParam)} />
 }
 
-export default function Page({ params }: PageProps<"/p/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/p/[id]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Portfolio params={params} />
+      <Portfolio params={params} searchParams={searchParams} />
     </Suspense>
   )
 }

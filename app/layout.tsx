@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next"
-import { Inter } from "next/font/google"
+import { Inter, JetBrains_Mono } from "next/font/google"
 import { Suspense } from "react"
 import { AppOverlays } from "@/components/app-overlays"
 import { DialogsProvider } from "@/components/dialogs-context"
-import { MobileDock, TopNav } from "@/components/nav-frame"
+import { TopNav } from "@/components/nav-frame"
 import { hasSession } from "@/lib/auth"
 import { getNavData } from "@/lib/queries"
 import { authConfig } from "@/lib/session"
@@ -12,6 +12,12 @@ import "./globals.css"
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
+})
+
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
   display: "swap",
 })
 
@@ -31,14 +37,13 @@ async function Navigation() {
   return (
     <>
       <TopNav data={data} canSignOut={authConfig().enabled} />
-      <MobileDock data={data} />
     </>
   )
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${inter.variable} ${mono.variable}`}>
       <body>
         <DialogsProvider>
           <div className="relative flex min-h-screen flex-col">
