@@ -1,17 +1,19 @@
 "use client"
 
 import { TerminalApp } from "@/components/tui/terminal-app"
-import type { ViewId } from "@/lib/tui"
+import type { Section, ViewId } from "@/lib/tui"
 import type { PortfolioView } from "@/lib/queries"
 
 export function PortfolioScreen({
   view,
   initialView = "vault",
   customizeCover = false,
+  initialSection,
 }: {
   view: PortfolioView
   initialView?: ViewId
   customizeCover?: boolean
+  initialSection?: Section
 }) {
   const path = [...view.trail.map((portfolio) => portfolio.name), view.portfolio.name].join(" / ")
   return (
@@ -19,6 +21,7 @@ export function PortfolioScreen({
       items={view.items}
       pricing={view.pricing}
       initialView={initialView}
+      initialSection={initialSection}
       crumb={view.portfolio.name.toLowerCase()}
       scopeLabel={view.portfolio.name.toLowerCase()}
       portfolio={{

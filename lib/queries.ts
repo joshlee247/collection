@@ -3,6 +3,7 @@ import {
   buildTree,
   childrenOf,
   descendantIds,
+  fitsBinder,
   insightsOf,
   itemsWithin,
   locationBreakdown,
@@ -17,7 +18,7 @@ import { periodChange, today } from "./pricing"
 import { readCollection } from "./store"
 import type { Item, Portfolio, PortfolioSummary, PurchaseSettings, Totals, TreeNode } from "./types"
 
-export type PortfolioOption = { value: string; label: string; depth: number }
+export type PortfolioOption = { value: string; label: string; depth: number; binder?: boolean }
 
 export type PricingState = {
   refreshedAt: string | null
@@ -64,6 +65,7 @@ function options(
         value: portfolio.id,
         label: portfolioPath(collection, portfolio.id),
         depth,
+        binder: Boolean(portfolio.binder),
       })
       walk(portfolio.id, depth + 1)
     }
@@ -127,7 +129,7 @@ function looseSingles(collection: Awaited<ReturnType<typeof readCollection>>, po
     root = parent
   }
   return itemsWithin(collection, root.id, { deep: true }).filter(
-    (item) => item.kind !== "sealed" && item.portfolioId !== portfolio.id,
+    (item) => fitsBinder(item.kind) && item.portfolioId !== portfolio.id,
   )
 }
 

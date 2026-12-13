@@ -222,7 +222,7 @@ function BinderDesk({
         <div>
           <h2>{portfolio.name.toLowerCase()}</h2>
           <p className="tui-dim">
-            {binder.style} · {binder.grid.replace("x", "×")} · {ordered.length} cards · {label.toLowerCase()}
+            {binder.style} · {binder.grid.replace("x", "×")} · {ordered.length} cards
           </p>
         </div>
         <div className="binder-desk-actions">
@@ -231,12 +231,6 @@ function BinderDesk({
               [bookcase]
             </Button>
           )}
-          <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0 || Boolean(draft)}>
-            [← prev]
-          </Button>
-          <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex || Boolean(draft)}>
-            [next →]
-          </Button>
           <Button className="tui-text-btn" aria-label="Decorate the cover with stickers" onClick={decorate} disabled={Boolean(draft)}>
             [stickers]
           </Button>
@@ -247,7 +241,7 @@ function BinderDesk({
             [+ add cards]
           </Button>
           <Button className="tui-text-btn" aria-label="Add all singles" onClick={() => file(portfolio.id, singles.map((card) => card.id))}>
-            [+ add all singles]
+            [+ all singles]
           </Button>
         </div>
       </header>
@@ -263,6 +257,15 @@ function BinderDesk({
         onBegin={setTurn}
         onSettle={settle}
       />
+      <nav className="binder-pager" aria-label="Pages">
+        <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0 || Boolean(draft)}>
+          [← prev]
+        </Button>
+        <span className="tui-dim" aria-hidden="true">{label.toLowerCase()}</span>
+        <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex || Boolean(draft)}>
+          [next →]
+        </Button>
+      </nav>
       {draft ? (
         <StickerTray
           portfolio={portfolio}
@@ -275,7 +278,7 @@ function BinderDesk({
         />
       ) : (
         <p className="binder-hint tui-dim">
-          {shown === 0 ? "tap the cover to open it · [stickers] to decorate it" : "drag a page to turn it · ← → keys"}
+          {shown === 0 ? "tap the cover to open it · [stickers] to decorate it" : narrow ? "swipe a page to turn it" : "drag a page to turn it · ← → keys"}
         </p>
       )}
       <p className="sr-only" aria-live="polite">
@@ -574,7 +577,7 @@ function AddCards({
       <DialogBackdrop className="tui-backdrop" />
       <DialogContent className="tui-sheet">
         <DialogTitle>add singles</DialogTitle>
-        <DialogDescription>Move singles into this binder. Sealed product stays on the shelf.</DialogDescription>
+        <DialogDescription>Move raw singles into this binder. Graded cards and sealed product stay out of binders.</DialogDescription>
         {singles.length === 0 ? (
           <p className="tui-empty">No singles outside this binder.</p>
         ) : (

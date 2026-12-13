@@ -217,16 +217,28 @@ export function erasOf(sets: SetRollup[]) {
     .sort((a, b) => b.value - a.value)
 }
 
-export const LEDGER_FILTERS = ["all", "graded", "sealed", "mooning", "dipping"] as const
+export const LEDGER_FILTERS = ["all", "mooning", "dipping"] as const
 export type LedgerFilter = (typeof LEDGER_FILTERS)[number]
+
+// Raw singles, slabs and sealed product are kept apart: every view shows one of them, or all.
+export const SECTIONS = ["all", "singles", "graded", "sealed"] as const
+export type Section = (typeof SECTIONS)[number]
+
+const SECTION_KIND: Record<Exclude<Section, "all">, Item["kind"]> = { singles: "card", graded: "graded", sealed: "sealed" }
+
+export function sectionFrom(value: string | undefined): Section {
+  return (SECTIONS as readonly string[]).includes(value ?? "") ? (value as Section) : "all"
+}
+
+export function inSection(item: Pick<Item, "kind">, section: Section) {
+  return section === "all" || item.kind === SECTION_KIND[section]
+}
 
 export function filterLedger<T extends Item>(items: T[], filter: LedgerFilter, query: string) {
   const needle = query.trim().toLowerCase()
   return items
     .filter((item) => {
       const figures = figuresOf(item)
-      if (filter === "graded" && item.kind !== "graded") return false
-      if (filter === "sealed" && item.kind !== "sealed") return false
       if (filter === "mooning" && !(figures.percent !== null && figures.percent > 300)) return false
       if (filter === "dipping" && !(figures.gain !== null && figures.gain < 0)) return false
       if (!needle) return true

@@ -17,7 +17,7 @@ import { performanceSeries } from "@/lib/performance"
 import { isStale, today } from "@/lib/pricing"
 import type { LocatedItem, PricingState } from "@/lib/queries"
 import type { Portfolio, PortfolioSummary, Purchase } from "@/lib/types"
-import { filterLedger, ledgerCsv, VIEWS, type LedgerFilter, type ViewId } from "@/lib/tui"
+import { filterLedger, inSection, ledgerCsv, sectionFrom, VIEWS, type LedgerFilter, type Section, type ViewId } from "@/lib/tui"
 import { CardViewer } from "../card-viewer"
 import { useDialogs } from "../dialogs-context"
 import { removeWithUndo } from "../item-row"
@@ -30,6 +30,7 @@ import { SaleDialog } from "./sale-dialog"
 import { SetsView } from "./sets-view"
 import { BinderView } from "./binder-view"
 import { BinderReaderContext, type BinderReader } from "./bookcase"
+import { SectionBar } from "./section-bar"
 import { VaultView } from "./vault-view"
 
 export type TerminalPortfolio = {
@@ -54,6 +55,18 @@ function rememberView(value: ViewId) {
   if (value === "overview") url.searchParams.delete("view")
   else url.searchParams.set("view", value)
   window.history.replaceState(null, "", `${url.pathname}${url.search}`)
+}
+
+// Remembered in the URL, so a refresh or a shared link keeps it, and for the session, so it
+// follows you from one place to the next.
+function rememberSection(value: Section) {
+  const url = new URL(window.location.href)
+  if (value === "all") url.searchParams.delete("kind")
+  else url.searchParams.set("kind", value)
+  window.history.replaceState(null, "", `${url.pathname}${url.search}`)
+  try {
+    window.sessionStorage.setItem("vault-section", value)
+  } catch {}
 }
 
 function StatusBar({ pricing, value }: { pricing: PricingState; value: number }) {
@@ -116,6 +129,7 @@ export function TerminalApp({
   items,
   pricing,
   initialView,
+  initialSection,
   crumb,
   scopeLabel,
   portfolio = null,
@@ -126,6 +140,7 @@ export function TerminalApp({
   items: LocatedItem[]
   pricing: PricingState
   initialView: ViewId
+  initialSection?: Section
   crumb: string
   scopeLabel: string
   portfolio?: TerminalPortfolio | null
@@ -136,6 +151,7 @@ export function TerminalApp({
   const dialogs = useDialogs()
   const router = useRouter()
   const [view, setView] = useState(initialView)
+  const [section, setSection] = useState<Section>(initialSection ?? "all")
   const [includeNested, setIncludeNested] = useState(true)
   const [filter, setFilter] = useState<LedgerFilter>("all")
   const [query, setQuery] = useState("")
@@ -148,15 +164,21 @@ export function TerminalApp({
   const [movingPurchase, setMovingPurchase] = useState<Purchase | null>(null)
   const started = useRef(false)
 
-  const shown = useMemo(() => {
+  const scopeNode = portfolio ? findDirectoryNode(directory, portfolio.portfolio.id) : null
+  // A binder holds raw singles only, so it has nothing to split.
+  const sectioned = scopeNode?.role !== "binder"
+  const scoped = useMemo(() => {
     if (!portfolio || includeNested) return items
     return items.filter((item) => item.portfolioId === portfolio.portfolio.id)
   }, [items, includeNested, portfolio])
+  const shown = useMemo(
+    () => (sectioned ? scoped.filter((item) => inSection(item, section)) : scoped),
+    [scoped, section, sectioned],
+  )
   const totals = useMemo(() => totalsOf(shown), [shown])
   const series = useMemo(() => performanceSeries(shown, today()), [shown])
   const rows = useMemo(() => filterLedger(shown, filter, query), [shown, filter, query])
   const selected = rows.find((item) => item.id === picked) ?? rows[0] ?? null
-  const scopeNode = portfolio ? findDirectoryNode(directory, portfolio.portfolio.id) : null
 
   const bag = useRef({ view, selected, portfolio, checked, shown })
 
@@ -196,6 +218,23 @@ export function TerminalApp({
       toast(failed ? `Updated ${updated} prices, ${failed} couldn't be fetched` : `Updated ${updated} prices`, { id: "prices" })
     }
   }
+
+  function chooseSection(value: Section) {
+    setSection(value)
+    setChecked([])
+    rememberSection(value)
+  }
+
+  // Coming from another place with no ?kind= in the link, keep the section chosen there.
+  useEffect(() => {
+    if (initialSection !== undefined) return
+    let saved: string | null = null
+    try {
+      saved = window.sessionStorage.getItem("vault-section")
+    } catch {}
+    const remembered = sectionFrom(saved ?? undefined)
+    if (remembered !== "all") requestAnimationFrame(() => setSection(remembered))
+  }, [initialSection])
 
   function chooseView(value: ViewId) {
     setView(value)
@@ -368,7 +407,7 @@ export function TerminalApp({
               {portfolio && (
                 <>
                   <Button
-                    className="tui-text-btn"
+                    className="tui-text-btn tui-place-btn"
                     aria-label={`QR code for ${portfolio.portfolio.name}`}
                     onClick={() =>
                       setQr(
@@ -387,7 +426,7 @@ export function TerminalApp({
                     [qr]
                   </Button>
                   <Button
-                    className="tui-text-btn"
+                    className="tui-text-btn tui-place-btn"
                     aria-label={`Print label for ${portfolio.portfolio.name}`}
                     render={<Link href={`/p/${portfolio.portfolio.id}/label`} />}
                   >
@@ -396,14 +435,14 @@ export function TerminalApp({
                   {scopeNode?.role !== "binder" && (
                     <>
                   <Button
-                    className="tui-text-btn"
+                    className="tui-text-btn tui-place-btn"
                     aria-label={`New folder inside ${portfolio.portfolio.name}`}
                     onClick={() => createPlace("folder", portfolio.portfolio.id)}
                   >
                     [+ folder]
                   </Button>
                   <Button
-                    className="tui-text-btn"
+                    className="tui-text-btn tui-place-btn"
                     aria-label={`New bin inside ${portfolio.portfolio.name}`}
                     onClick={() => createPlace("bin", portfolio.portfolio.id)}
                   >
@@ -413,7 +452,7 @@ export function TerminalApp({
                   )}
                   {scopeNode?.role !== "bin" && scopeNode?.role !== "binder" && (
                     <Button
-                      className="tui-text-btn"
+                      className="tui-text-btn tui-place-btn"
                       aria-label={`New binder inside ${portfolio.portfolio.name}`}
                       onClick={() => createPlace("binder", portfolio.portfolio.id)}
                     >
@@ -431,6 +470,8 @@ export function TerminalApp({
                         })
                       }
                       if (action === "label") router.push(`/p/${portfolio.portfolio.id}/label`)
+                      if (action === "qr") setQr(findDirectoryNode(directory, portfolio.portfolio.id) ?? null)
+                      if (action === "folder" || action === "bin" || action === "binder") createPlace(action, portfolio.portfolio.id)
                       if (action === "delete") return removePortfolio()
                     }}
                   >
@@ -439,7 +480,17 @@ export function TerminalApp({
                     </MenuTrigger>
                     <MenuContent align="end">
                       <MenuItem value="edit">Edit</MenuItem>
+                      <MenuItem value="qr" className="tui-menu-phone">QR code</MenuItem>
                       <MenuItem value="label">Print QR label</MenuItem>
+                      {scopeNode?.role !== "binder" && (
+                        <>
+                          <MenuItem value="folder" className="tui-menu-phone">New folder</MenuItem>
+                          <MenuItem value="bin" className="tui-menu-phone">New bin</MenuItem>
+                        </>
+                      )}
+                      {scopeNode?.role !== "bin" && scopeNode?.role !== "binder" && (
+                        <MenuItem value="binder" className="tui-menu-phone">New binder</MenuItem>
+                      )}
                       <MenuSeparator />
                       <MenuItem value="delete" data-agent-confirm={`Deletes ${portfolio.portfolio.name} and everything in it`}>
                         Delete
@@ -497,6 +548,7 @@ export function TerminalApp({
             </div>
           </header>
 
+          {sectioned && <SectionBar items={scoped} section={section} onSection={chooseSection} />}
           <BinderReaderContext.Provider value={readBinder}>
           <div className="tui-body">
             <TabsPanel value="overview">

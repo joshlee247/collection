@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/react/agent"
 import { OverlayHost } from "@ui-sdk/react/overlays"
 import { expect, test, vi } from "vitest"
@@ -115,6 +115,23 @@ test("an agent can run the terminal views, range, and command palette", async ()
   const found = await agent.act({ steps: [{ ref: "Search commands", action: "setValue", args: ["mew"] }] })
   expect(found.ok, found.error?.message).toBe(true)
   expect(screen.getByRole("option", { name: /Mew ex/ })).toBeTruthy()
+})
+
+test("singles, graded, and sealed each get their own view of the vault", async () => {
+  renderApp()
+  expect(screen.getByRole("navigation", { name: "Show" })).toBeTruthy()
+  await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["vault"] }] })
+  const graded = await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["graded"] }] })
+  expect(graded.ok, graded.error?.message).toBe(true)
+  const ledger = screen.getByRole("listbox", { name: "Vault ledger" })
+  expect(within(ledger).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Charizard V/)])
+  await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["singles"] }] })
+  expect(within(screen.getByRole("listbox", { name: "Vault ledger" })).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Mew ex/)])
+  await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["sealed"] }] })
+  expect(within(screen.getByRole("listbox", { name: "Vault ledger" })).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Prismatic ETB/)])
+  expect(window.location.search).toContain("kind=sealed")
+  await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["all"] }] })
+  expect(window.location.search).not.toContain("kind=")
 })
 
 test("the collections tab lists folders, bins, and their qr codes", async () => {

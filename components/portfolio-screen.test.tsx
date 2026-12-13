@@ -168,10 +168,13 @@ test("search, kind filter and the nested switch narrow the ledger", async () => 
   expect(within(ledger()).getByRole("option", { name: /Crown Zenith/ })).toBeTruthy()
 
   await agent.act({ steps: [{ ref: "Filter ledger", action: "setValue", args: [""] }] })
-  const graded = await agent.act({ steps: [{ ref: "Ledger filter", action: "setValue", args: ["graded"] }] })
+  const graded = await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["graded"] }] })
   expect(graded.ok, graded.error?.message).toBe(true)
-  expect(screen.getByText("No matches.")).toBeTruthy()
+  expect(screen.getByText("Nothing here yet.")).toBeTruthy()
 
+  await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["all"] }] })
+  const dipping = await agent.act({ steps: [{ ref: "Ledger filter", action: "setValue", args: ["dipping"] }] })
+  expect(dipping.ok, dipping.error?.message).toBe(true)
   await agent.act({ steps: [{ ref: "Ledger filter", action: "setValue", args: ["all"] }] })
   const nested = await agent.act({
     steps: [{ ref: "Include items in folders and bins", action: "toggle" }],

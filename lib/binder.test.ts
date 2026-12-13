@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { addPortfolio, emptyCollection, fileInBinder, fileSingles, parseItemInput, parsePortfolioInput } from "./collection"
+import { addItem, addPortfolio, emptyCollection, fileInBinder, fileSingles, moveCopies, normalizeCollection, parseItemInput, parsePortfolioInput } from "./collection"
 import { binderFromRaw, defaultBinder, normalizeBinder, orderedCards, pocketPages, pocketsOf } from "./binder"
 import { directoryOf, placeRole } from "./directory"
 
@@ -59,7 +59,7 @@ test("creating a binder persists the cover, and singles file into its slots", ()
   expect(collection.items.find((item) => item.id === "mew")?.quantity).toBe(1)
   expect(binder.binder?.slots).toContain(filed.id)
 
-  const other = parseItemInput(collection, { kind: "graded", name: "Umbreon", portfolioId: "singles", grader: "PSA", grade: "10", quantity: "1" })
+  const other = parseItemInput(collection, { kind: "card", name: "Umbreon", portfolioId: "singles", quantity: "1" })
   collection.items.push({ ...other, id: "umbreon", purchases: [{ id: "p1", date: "2026-01-01", quantity: 1, price: null, note: "" }], market: null, priceHistory: [], createdAt: now, updatedAt: now })
   expect(fileSingles(collection, "vintage", ["umbreon"], now)).toBe(1)
   expect(orderedCards(collection.items.filter((item) => item.portfolioId === "vintage"), binder.binder?.slots ?? []).map((item) => item.name)).toEqual(["Mew ex", "Umbreon"])
@@ -79,4 +79,29 @@ test("a saved 1st ED tape becomes the Edition 1 stamp; other tape keeps its labe
     ["tape", "MINE"],
     ["first-edition", "1st Edition"],
   ])
+})
+
+test("binders take raw singles only, and graded or sealed already in one moves out", () => {
+  const now = "2026-06-01T00:00:00.000Z"
+  const collection = emptyCollection()
+  addPortfolio(collection, { name: "Singles", description: "", parentId: null }, "singles", now)
+  addPortfolio(
+    collection,
+    parsePortfolioInput(collection, { place: "binder", name: "Zard", parentId: "singles", grid: "3x3", style: "regular", texture: "leather", coverColor: "#6e1d2c", spine: "", stickers: "[]", slots: "[]" }),
+    "zard",
+    now,
+  )
+  const slab = addItem(collection, parseItemInput(collection, { kind: "graded", name: "Charizard V", grader: "PSA", grade: "10", portfolioId: "singles", quantity: "1" }), "slab", now)
+  const box = addItem(collection, parseItemInput(collection, { kind: "sealed", name: "151 ETB", portfolioId: "singles", quantity: "1" }), "box", now)
+  expect(() => fileInBinder(collection, "zard", slab.id, now, "x")).toThrow(/binder/)
+  expect(() => moveCopies(collection, box.id, "zard", 1, now, "y")).toThrow(/binder/)
+  expect(() => addItem(collection, parseItemInput(collection, { kind: "graded", name: "Mew", portfolioId: "zard", quantity: "1" }), "m", now)).toThrow(/binder/)
+  expect(fileSingles(collection, "zard", [slab.id, box.id], now)).toBe(0)
+
+  // A slab filed before the rule: it leaves the binder for the shelf it sits on.
+  slab.portfolioId = "zard"
+  collection.portfolios.find((portfolio) => portfolio.id === "zard")!.binder!.slots = ["slab"]
+  const fixed = normalizeCollection(JSON.parse(JSON.stringify(collection)))
+  expect(fixed.items.find((item) => item.id === "slab")?.portfolioId).toBe("singles")
+  expect(fixed.portfolios.find((portfolio) => portfolio.id === "zard")?.binder?.slots).toEqual([])
 })

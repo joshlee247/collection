@@ -911,6 +911,26 @@ a[data-slot="button"] {
   color: #000;
 }
 
+/* Singles, graded and sealed: one strip under the title bar that scopes every view. */
+.tui-sections {
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--tui-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tui-sections::-webkit-scrollbar { display: none; }
+.tui-sections [data-slot="segmented-control"] { display: inline-flex; min-width: max-content; }
+.tui-sections [data-slot="segmented-control-item"] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.tui-section-name { color: inherit; font-size: 13px; }
+.tui-section-meta { opacity: 0.7; font-size: 11px; }
+
 .tui-stats {
   display: grid;
   margin: 0;
@@ -1094,6 +1114,7 @@ a[data-slot="button"] {
 
 .tui-stage {
   display: grid;
+  flex: none;
   place-items: center;
   min-height: 180px;
   margin: 8px 0;
@@ -1885,6 +1906,16 @@ a[data-slot="button"] {
   gap: 12px;
   padding: 12px;
 }
+
+/* Page turning sits under the book, where a thumb is on a phone. */
+.binder-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+.binder-pager > span { min-width: 9.5rem; text-align: center; }
 
 .binder-desk-bar,
 .binder-desk-actions,
@@ -3027,3 +3058,108 @@ a[data-slot="button"] {
   }
 }
 
+
+/* --- Phones: a compact title bar, views on a tab bar at the thumb, and rows that fit. --- */
+.tui-screen [data-slot="menu-item"].tui-menu-phone { display: none; }
+
+@media (max-width: 720px) {
+  .tui-dots,
+  .tui-place-btn,
+  .tui-status { display: none; }
+  .tui-screen [data-slot="menu-item"].tui-menu-phone { display: flex; }
+
+  .tui-titlebar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  }
+  .tui-brand {
+    flex: 1;
+    overflow: hidden;
+    font-size: 14px;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tui-title-actions { flex: none; flex-wrap: nowrap; gap: 4px; margin-left: 0; }
+  .tui-search[data-slot="dialog-trigger"] { height: 34px; padding-inline: 10px; }
+  .tui-search [data-slot="dialog-shortcut"],
+  .tui-search kbd { display: none; }
+  .tui-search .tui-search-label { display: inline; }
+  .tui-add[data-slot="button"] { height: 34px; padding-inline: 12px; }
+  .tui-quiet[data-slot="menu-trigger"] { min-width: 34px; height: 34px; }
+
+  /* The views become a tab bar along the bottom edge. */
+  .tui-window { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .tui-screen [data-slot="tabs-list"] {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--tui-line);
+    background: rgb(0 0 0 / 0.94);
+    backdrop-filter: blur(12px);
+  }
+  .tui-screen [data-slot="tabs-tab"] {
+    justify-content: center;
+    height: 56px;
+    padding: 0;
+    font-size: 13px;
+  }
+  .tui-screen [data-slot="tabs-tab"][data-selected] { box-shadow: inset 0 2px 0 #fff; }
+
+  .tui-sections { padding: 8px 12px; }
+  .tui-sections [data-slot="segmented-control"] { display: grid; grid-template-columns: repeat(4, minmax(4.4rem, 1fr)); width: 100%; min-width: 0; }
+  .tui-sections [data-slot="segmented-control-item"] {
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 4px 6px;
+  }
+
+  /* The headline numbers: value first, then the stats as a two-column grid. */
+  .tui-value-top { flex-direction: column; align-items: stretch; }
+  .tui-value-side { align-items: stretch; }
+  .tui-value-side [data-slot="segmented-control"] { align-self: flex-start; }
+  .tui-value-side [data-slot="segmented-control-item"] { min-height: 32px; padding-inline: 10px; }
+  .tui-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; text-align: left; }
+  .tui-stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tui-stats div:last-child { grid-column: 1 / -1; }
+  .tui-stats dt { font-size: 11px; }
+
+  /* Ledger rows on two lines: the full name, then set, copies, value and gain. */
+  .tui-ledger-head { display: none; }
+  .tui-screen [data-slot="listbox"].tui-ledger-list { max-height: none; overflow: visible; }
+  .tui-screen .tui-ledger-grid.tui-row {
+    flex: none;
+    height: auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    row-gap: 3px;
+    min-height: 52px;
+    padding-block: 8px;
+  }
+  .tui-row .tui-name { grid-column: 1 / -1; }
+  .tui-row .tui-name .truncate { white-space: normal; overflow: visible; text-overflow: clip; }
+  .tui-row .tui-col-set { display: block; color: var(--tui-muted); font-size: 11px; }
+  .tui-row .tui-col-qty { color: var(--tui-muted); }
+  .tui-row .tui-col-qty::before { content: "×"; }
+  .tui-toolbar { gap: 8px; }
+  .tui-filter { flex: 1 1 100%; }
+
+  /* The binder: its actions in one scrolling row, and big page-turn buttons under the book. */
+  .binder-desk { padding: 10px 8px; }
+  .binder-desk-bar { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 6px; }
+  .binder-desk-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -8px; padding-inline: 8px; }
+  .binder-desk-actions::-webkit-scrollbar { display: none; }
+  .binder-desk-actions [data-slot="button"] { flex: none; min-height: 36px; }
+  .binder-pager { justify-content: space-between; }
+  .binder-pager [data-slot="button"] { min-height: 44px; padding-inline: 14px; border: 1px solid #333; }
+  .binder-pager > span { min-width: 0; }
+}

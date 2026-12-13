@@ -138,6 +138,9 @@ export function ItemForm({
   const several = purchases.length > 1
   const value = <K extends keyof Prefill>(key: K) => (key in prefill ? prefill[key] : item?.[key])
   const followsLive = kind !== "graded" && Boolean(linked) && live
+  // Binders hold raw singles, so a slab or sealed product can't be stored in one.
+  const places = kind === "card" ? options : options.filter((option) => !option.binder)
+  const home = item?.portfolioId ?? portfolioId
 
   function linkProduct(product: SealedResult) {
     setLinked({
@@ -409,11 +412,16 @@ export function ItemForm({
           )}
 
           <SelectField
+            key={kind === "card" ? "any" : "no-binders"}
             label="Stored in"
             name="portfolioId"
-            options={options}
-            defaultValue={item?.portfolioId ?? portfolioId}
-            description="Collection, folder, or bin. The whole stack moves, and joins the same product if it's already there."
+            options={places}
+            defaultValue={places.some((option) => option.value === home) ? home : places[0]?.value}
+            description={
+              kind === "card"
+                ? "Collection, folder, bin, or binder. The whole stack moves, and joins the same product if it's already there."
+                : "Collection, folder, or bin. Graded cards and sealed product don't go in binders."
+            }
             required
           />
 

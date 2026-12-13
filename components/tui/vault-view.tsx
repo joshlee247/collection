@@ -167,7 +167,7 @@ export function VaultView({
                     <span className="truncate">{item.name}</span>
                   </span>
                   <span className="tui-col-set truncate">{item.set || "—"}</span>
-                  <span>{item.quantity}</span>
+                  <span className="tui-col-qty">{item.quantity}</span>
                   <span>{formatMoney(figures.value)}</span>
                   <span className="tui-col-opt">{figures.cost === null ? "—" : formatMoney(figures.cost)}</span>
                   <span className="tui-gain-cell">{formatPercent(figures.percent)}</span>
@@ -197,13 +197,17 @@ export function VaultView({
                     ["--gain" as string]: figures.gain !== null && figures.gain < 0 ? "#ff5d5d" : "#3dd68c",
                   }}
                   onDoubleClick={() => onInspect(item)}
+                  // On a phone the inspect pane is far below the list, so a tap opens the card.
+                  onClick={() => {
+                    if (window.matchMedia("(max-width: 720px)").matches) onInspect(item)
+                  }}
                 >
                   <span className="tui-name">
                     <i className="tui-dot" />
                     <span className="truncate">{item.name}</span>
                   </span>
                   <span className="tui-set tui-col-set truncate">{item.set || "—"}</span>
-                  <span>{item.quantity}</span>
+                  <span className="tui-col-qty">{item.quantity}</span>
                   <span>{formatMoney(figures.value)}</span>
                   <span className="tui-col-opt">{figures.cost === null ? "—" : formatMoney(figures.cost)}</span>
                   <span className="tui-gain-cell">{formatPercent(figures.percent)}</span>

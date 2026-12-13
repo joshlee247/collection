@@ -26,7 +26,7 @@ export function emptyCollection(): Collection {
 
 // Collections saved before live prices existed lack the pricing fields.
 export function normalizeCollection(raw: Partial<Collection>): Collection {
-  return {
+  return keepBindersToSingles({
     portfolios: (Array.isArray(raw.portfolios) ? raw.portfolios : []).map((portfolio) => {
       const binder = normalizeStoredBinder(portfolio.binder)
       return binder ? { ...portfolio, binder } : { ...portfolio, binder: undefined }
@@ -43,7 +43,34 @@ export function normalizeCollection(raw: Partial<Collection>): Collection {
     ),
     pricesRefreshedAt: raw.pricesRefreshedAt ?? null,
     settings: normalizeSettings(raw.settings),
+  })
+}
+
+// Binders hold raw cards only: a slab doesn't fit a pocket and sealed product sits on the shelf.
+export const BINDER_ONLY_SINGLES = "Graded cards and sealed product can't go in a binder. Binders hold raw singles only."
+
+export function fitsBinder(kind: Item["kind"]) {
+  return kind === "card"
+}
+
+function assertFits(collection: Collection, kind: Item["kind"], portfolioId: string) {
+  const place = collection.portfolios.find((portfolio) => portfolio.id === portfolioId)
+  if (place?.binder && !fitsBinder(kind)) throw new CollectionError(BINDER_ONLY_SINGLES)
+}
+
+// Anything graded or sealed that was filed in a binder before that rule moves out to the place
+// the binder sits in, and leaves its pocket.
+function keepBindersToSingles(collection: Collection): Collection {
+  const byId = new Map(collection.portfolios.map((portfolio) => [portfolio.id, portfolio]))
+  for (const item of collection.items) {
+    const binder = byId.get(item.portfolioId)
+    if (!binder?.binder || fitsBinder(item.kind)) continue
+    let home = binder.parentId ? byId.get(binder.parentId) : undefined
+    while (home?.binder) home = home.parentId ? byId.get(home.parentId) : undefined
+    binder.binder = { ...binder.binder, slots: binder.binder.slots.filter((slot) => slot !== item.id) }
+    if (home) item.portfolioId = home.id
   }
+  return collection
 }
 
 export function descendantIds(collection: Collection, id: string): string[] {
@@ -224,6 +251,7 @@ export function addItem(
   id: string,
   now: string
 ): Item {
+  assertFits(collection, input.kind, input.portfolioId)
   const purchase: Purchase = {
     id: "p1",
     date: bought || now.slice(0, 10),
@@ -243,6 +271,7 @@ export function updateItem(
   now: string
 ): Item {
   const item = findItem(collection, id)
+  assertFits(collection, input.kind, input.portfolioId)
   if (item.cardId !== input.cardId) {
     item.market = null
     item.priceHistory = []
@@ -313,6 +342,7 @@ export function moveCopies(
     throw new CollectionError("Choose a portfolio, folder, or bin.")
   }
   if (source.portfolioId === destinationId) throw new CollectionError("It's already stored there.")
+  assertFits(collection, source.kind, destinationId)
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > source.quantity) {
     throw new CollectionError("Choose how many copies to move.")
   }
@@ -360,6 +390,7 @@ export function movePurchase(
     throw new CollectionError("Choose a portfolio, folder, or bin.")
   }
   if (source.portfolioId === destinationId) throw new CollectionError("It's already stored there.")
+  assertFits(collection, source.kind, destinationId)
   const purchase = source.purchases.find((entry) => entry.id === purchaseId && entry.quantity > 0)
   if (!purchase) throw new CollectionError("That purchase no longer exists.")
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > purchase.quantity) {
@@ -582,7 +613,7 @@ export function fileInBinder(collection: Collection, binderId: string, itemId: s
   const binder = findPortfolio(collection, binderId)
   if (!binder.binder) throw new CollectionError("That isn't a binder.")
   const source = findItem(collection, itemId)
-  if (source.kind === "sealed") throw new CollectionError("Only singles go in a binder.")
+  if (!fitsBinder(source.kind)) throw new CollectionError(BINDER_ONLY_SINGLES)
   const filed =
     source.portfolioId === binderId
       ? source
@@ -595,7 +626,7 @@ export function fileSingles(collection: Collection, binderId: string, ids: strin
   let filed = 0
   for (const id of ids) {
     const item = collection.items.find((entry) => entry.id === id)
-    if (!item || item.kind === "sealed" || item.portfolioId === binderId) continue
+    if (!item || !fitsBinder(item.kind) || item.portfolioId === binderId) continue
     fileInBinder(collection, binderId, id, now, `${id}-binder-${filed}`)
     filed += 1
   }

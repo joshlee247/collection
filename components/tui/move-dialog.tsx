@@ -22,6 +22,7 @@ import { toast } from "@ui-sdk/react/toast"
 import { MinusIcon, PlusIcon } from "lucide-react"
 import { useState } from "react"
 import { moveItems, movePurchaseTo } from "@/app/actions"
+import { fitsBinder } from "@/lib/collection"
 import { roleLabel, type DirectoryNode } from "@/lib/directory"
 import { purchaseDate } from "@/components/purchase-list"
 import type { LocatedItem } from "@/lib/queries"
@@ -173,8 +174,10 @@ function MoveForm({
       <Listbox aria-label="Move to" value={destination} onValueChange={setDestination} className="tui-move-list">
         {places.map(({ node, guide }) => {
           const here = items.every((item) => item.portfolioId === node.portfolio.id)
+          // Binders hold raw singles only.
+          const noFit = node.role === "binder" && items.some((item) => !fitsBinder(item.kind))
           return (
-            <ListboxItem key={node.portfolio.id} value={node.portfolio.id} disabled={here}>
+            <ListboxItem key={node.portfolio.id} value={node.portfolio.id} disabled={here || noFit}>
               <span className="tui-tree-guide">{guide}</span>
               <span className="min-w-0 flex-1 truncate">{node.portfolio.name}</span>
               <span className="tui-dim">{roleLabel(node.role)}</span>

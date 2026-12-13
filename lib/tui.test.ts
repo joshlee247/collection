@@ -2,6 +2,8 @@ import { expect, test } from "vitest"
 import { withPurchases } from "./lots"
 import type { Item } from "./types"
 import {
+  inSection,
+  sectionFrom,
   eraOf,
   figuresOf,
   filterLedger,
@@ -104,7 +106,11 @@ test("the ledger filter and search narrow real items", () => {
     item({ id: "slab", kind: "graded", name: "Charizard", set: "151", grader: "PSA", grade: "10", purchasePrice: 700, marketValue: 750 }),
     item({ id: "dip", kind: "card", name: "Mew", set: "151", purchasePrice: 80, marketValue: 20 }),
   ]
-  expect(filterLedger(items, "graded", "").map((entry) => entry.id)).toEqual(["slab"])
+  expect(items.filter((entry) => inSection(entry, "graded")).map((entry) => entry.id)).toEqual(["slab"])
+  expect(items.filter((entry) => inSection(entry, "sealed")).map((entry) => entry.id)).toEqual(["box"])
+  expect(items.filter((entry) => inSection(entry, "all"))).toHaveLength(items.length)
+  expect(sectionFrom("graded")).toBe("graded")
+  expect(sectionFrom("bogus")).toBe("all")
   expect(filterLedger(items, "dipping", "").map((entry) => entry.id)).toEqual(["dip"])
   expect(filterLedger(items, "all", "prism").map((entry) => entry.id)).toEqual(["box"])
   expect(filterLedger(items, "all", "psa 10").map((entry) => entry.id)).toEqual(["slab"])
