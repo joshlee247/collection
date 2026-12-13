@@ -140,11 +140,12 @@ test("a range slices the series and reports market gain, not new cash", () => {
   expect(rangeGain(series)).toEqual({ amount: 50, percent: (50 / 150) * 100 })
 })
 
-test("a portfolio page opens on the vault view unless the url names another one", () => {
-  expect(viewFrom(undefined, "vault")).toBe("vault")
-  expect(viewFrom("not-a-view", "vault")).toBe("vault")
-  expect(viewFrom("sets", "vault")).toBe("sets")
-  expect(viewFrom("portfolios", "vault")).toBe("portfolios")
+test("a collection page opens on its overview unless the url names another view", () => {
+  expect(viewFrom(undefined, "overview")).toBe("overview")
+  expect(viewFrom("not-a-view", "overview")).toBe("overview")
+  expect(viewFrom("sets", "overview")).toBe("sets")
+  expect(viewFrom("collections", "overview")).toBe("collections")
+  expect(viewFrom("portfolios", "overview")).toBe("collections")
 })
 
 test("braille encodes the top-left dot and a filled column", () => {

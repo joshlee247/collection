@@ -22,7 +22,7 @@ import { toast } from "@ui-sdk/react/toast"
 import { MinusIcon, PlusIcon } from "lucide-react"
 import { useState } from "react"
 import { moveItems, movePurchaseTo } from "@/app/actions"
-import type { DirectoryNode } from "@/lib/directory"
+import { roleLabel, type DirectoryNode } from "@/lib/directory"
 import { purchaseDate } from "@/components/purchase-list"
 import type { LocatedItem } from "@/lib/queries"
 import type { Purchase } from "@/lib/types"
@@ -120,10 +120,10 @@ function MoveForm({
       <DialogTitle>move</DialogTitle>
       <DialogDescription>
         {purchase && single
-          ? `Move the ${when} purchase of ${single.name} into a portfolio, folder, or bin.`
+          ? `Move the ${when} purchase of ${single.name} into a collection, folder, or bin.`
           : single
-            ? `Move ${single.name} into a portfolio, folder, or bin.`
-            : `Move ${items.length} items into a portfolio, folder, or bin.`}
+            ? `Move ${single.name} into a collection, folder, or bin.`
+            : `Move ${items.length} items into a collection, folder, or bin.`}
       </DialogDescription>
       {purchase && purchase.quantity > 1 ? (
         <Field>
@@ -177,12 +177,12 @@ function MoveForm({
             <ListboxItem key={node.portfolio.id} value={node.portfolio.id} disabled={here}>
               <span className="tui-tree-guide">{guide}</span>
               <span className="min-w-0 flex-1 truncate">{node.portfolio.name}</span>
-              <span className="tui-dim">{node.role}</span>
+              <span className="tui-dim">{roleLabel(node.role)}</span>
             </ListboxItem>
           )
         })}
       </Listbox>
-      {places.length === 0 && <p className="tui-empty">Make a portfolio or bin first.</p>}
+      {places.length === 0 && <p className="tui-empty">Make a collection, folder, or bin first.</p>}
       <div className="tui-sale-actions">
         <DialogClose>Cancel</DialogClose>
         <Button data-variant="solid" aria-label="Confirm move" disabled={!destination || pending} onClick={() => commit()}>

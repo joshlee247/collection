@@ -9,6 +9,23 @@ export function placeRole(depth: number, childCount: number): PlaceRole {
   return "bin"
 }
 
+export function roleLabel(role: PlaceRole) {
+  return role === "portfolio" ? "collection" : role
+}
+
+export function countPlaces(node: DirectoryNode): { folders: number; bins: number } {
+  return node.children.reduce(
+    (sum, child) => {
+      const nested = countPlaces(child)
+      return {
+        folders: sum.folders + (child.role === "folder" ? 1 : 0) + nested.folders,
+        bins: sum.bins + (child.role === "bin" ? 1 : 0) + nested.bins,
+      }
+    },
+    { folders: 0, bins: 0 },
+  )
+}
+
 export type DirectoryNode = {
   portfolio: Portfolio
   depth: number

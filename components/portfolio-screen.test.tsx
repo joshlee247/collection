@@ -146,7 +146,7 @@ test("an agent can find every control on a bin's page", () => {
     "Filter ledger",
     "Ledger filter",
     "Vault ledger",
-    "Include items in sub-portfolios",
+    "Include items in folders and bins",
     "Edit Evolving Skies",
     "Log sale of Evolving Skies",
     "Inspect Evolving Skies",
@@ -158,7 +158,7 @@ test("an agent can find every control on a bin's page", () => {
   }
 })
 
-test("search, kind filter and the sub-portfolio switch narrow the ledger", async () => {
+test("search, kind filter and the nested switch narrow the ledger", async () => {
   renderScreen()
 
   const search = await agent.act({ steps: [{ ref: "Filter ledger", action: "setValue", args: ["zenith"] }] })
@@ -173,7 +173,7 @@ test("search, kind filter and the sub-portfolio switch narrow the ledger", async
 
   await agent.act({ steps: [{ ref: "Ledger filter", action: "setValue", args: ["all"] }] })
   const nested = await agent.act({
-    steps: [{ ref: "Include items in sub-portfolios", action: "toggle" }],
+    steps: [{ ref: "Include items in folders and bins", action: "toggle" }],
   })
   expect(nested.ok, nested.error?.message).toBe(true)
   expect(screen.getByText("Nothing here yet.")).toBeTruthy()
@@ -275,10 +275,11 @@ test("a product shows once at its average cost, and its card lists every purchas
   expect(data).toMatchObject({ quantity: "1", price: "100" })
 })
 
-test("the vault view can switch to the portfolio chart", async () => {
+test("the vault view can switch to the collection chart", async () => {
   renderScreen()
   const result = await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["overview"] }] })
   expect(result.ok, result.error?.message).toBe(true)
-  expect(screen.getByRole("heading", { name: "portfolio.value" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: "sealed.value" })).toBeTruthy()
+  expect(screen.getByText(/0 folders · 0 bins/)).toBeTruthy()
   expect(screen.getByRole("radiogroup", { name: "Range" })).toBeTruthy()
 })

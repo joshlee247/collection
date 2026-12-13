@@ -117,7 +117,7 @@ export function VaultView({
               <Switch checked={includeNested} onCheckedChange={onIncludeNested}>
                 <SwitchThumb />
               </Switch>
-              <FieldLabel>Include items in sub-portfolios</FieldLabel>
+              <FieldLabel>Include items in folders and bins</FieldLabel>
             </Field>
           )}
         </div>
@@ -316,7 +316,7 @@ function InspectBody({
           <dd>{figures.gain === null ? "—" : formatSignedMoney(figures.gain)}</dd>
         </div>
         <div>
-          <dt>portfolio</dt>
+          <dt>collection</dt>
           <dd>{item.location || "collection"}</dd>
         </div>
         <div>

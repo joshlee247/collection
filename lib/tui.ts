@@ -3,11 +3,12 @@ import { costOf } from "./lots"
 import type { PerformancePoint } from "./performance"
 import type { Item } from "./types"
 
-export const VIEWS = ["overview", "vault", "sets", "portfolios"] as const
+export const VIEWS = ["overview", "vault", "sets", "collections"] as const
 export type ViewId = (typeof VIEWS)[number]
 
 export function viewFrom(value: string | undefined, fallback: ViewId): ViewId {
-  return (VIEWS as readonly string[]).includes(value ?? "") ? (value as ViewId) : fallback
+  const named = value === "portfolios" ? "collections" : value
+  return (VIEWS as readonly string[]).includes(named ?? "") ? (named as ViewId) : fallback
 }
 
 export type Figures = {

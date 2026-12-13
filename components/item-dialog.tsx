@@ -413,7 +413,7 @@ export function ItemForm({
             name="portfolioId"
             options={options}
             defaultValue={item?.portfolioId ?? portfolioId}
-            description="Portfolio, folder, or bin. The whole stack moves, and joins the same product if it's already there."
+            description="Collection, folder, or bin. The whole stack moves, and joins the same product if it's already there."
             required
           />
 

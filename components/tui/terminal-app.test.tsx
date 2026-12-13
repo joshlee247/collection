@@ -91,7 +91,7 @@ test("an agent can run the terminal views, range, and command palette", async ()
   for (const label of ["Views", "Range", "Add item", "Search the vault", "Inspect Charizard V", "Open Charizard V"]) {
     expect(labels, `${label} is missing from the snapshot`).toContain(label)
   }
-  expect(screen.getByText("portfolio.value")).toBeTruthy()
+  expect(screen.getByText("collection.value")).toBeTruthy()
   expect(screen.getByText(/all time/)).toBeTruthy()
 
   const range = await agent.act({ steps: [{ ref: "Range", action: "setValue", args: ["1m"] }] })
@@ -117,14 +117,14 @@ test("an agent can run the terminal views, range, and command palette", async ()
   expect(screen.getByRole("option", { name: /Mew ex/ })).toBeTruthy()
 })
 
-test("the portfolios tab lists folders, bins, and their qr codes", async () => {
+test("the collections tab lists folders, bins, and their qr codes", async () => {
   const now = "2026-01-01T00:00:00.000Z"
   render(
     <DialogsProvider>
       <TerminalApp
         items={items}
         pricing={pricing}
-        initialView="portfolios"
+        initialView="collections"
         crumb="tui"
         scopeLabel="collection"
         directory={[
@@ -152,7 +152,9 @@ test("the portfolios tab lists folders, bins, and their qr codes", async () => {
       <OverlayHost />
     </DialogsProvider>
   )
-  expect(screen.getByRole("tree", { name: "Portfolios" })).toBeTruthy()
+  expect(screen.getByRole("tree", { name: "Collections" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "New collection" })).toBeTruthy()
+  expect(screen.getByText("collection")).toBeTruthy()
   expect(screen.getByRole("link", { name: /^Bin 1$/ }).getAttribute("href")).toBe("/p/bin-1")
   expect(screen.getByRole("link", { name: /^Sealed$/ }).getAttribute("href")).toBe("/p/sealed")
   expect(screen.getByRole("button", { name: "QR code for Bin 1" })).toBeTruthy()
@@ -214,6 +216,40 @@ test("part of a stack and several rows can move into a bin", async () => {
   expect(batch.ok, batch.error?.message).toBe(true)
   expect(screen.getByRole("dialog", { name: "move" })).toBeTruthy()
   expect(screen.getByText(/Move 2 items/)).toBeTruthy()
+  expect(screen.getByRole("option", { name: /Sealed/ })).toBeTruthy()
+  expect(screen.getByRole("option", { name: /collection/ })).toBeTruthy()
+  expect(screen.getByRole("option", { name: /Bin 1/ })).toBeTruthy()
+})
+
+test("a collection opens on its own overview and can move a highlight", async () => {
+  render(
+    <DialogsProvider>
+      <TerminalApp
+        items={items}
+        pricing={pricing}
+        initialView="overview"
+        crumb="sealed"
+        scopeLabel="sealed"
+        portfolio={{
+          portfolio: places[0].portfolio,
+          trail: [],
+          children: [],
+          nestedIds: ["bin-1"],
+          path: "Sealed",
+        }}
+        directory={places}
+      />
+      <OverlayHost />
+    </DialogsProvider>
+  )
+  expect(screen.getByRole("heading", { name: "sealed.value" })).toBeTruthy()
+  expect(screen.getByText("0 folders · 1 bin")).toBeTruthy()
+  expect(screen.getByRole("link", { name: /^Sealed$/ }).getAttribute("href")).toBe("/p/sealed")
+  expect(screen.getByRole("link", { name: /^Bin 1$/ }).getAttribute("href")).toBe("/p/bin-1")
+  const opened = await agent.act({ steps: [{ ref: "Move Charizard V", action: "press" }] })
+  expect(opened.ok, opened.error?.message).toBe(true)
+  expect(screen.getByRole("dialog", { name: "move" })).toBeTruthy()
+  expect(screen.getByRole("option", { name: /collection/ })).toBeTruthy()
 })
 
 test("one purchase of a stack can move into a bin", async () => {

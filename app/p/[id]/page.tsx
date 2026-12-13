@@ -16,7 +16,7 @@ async function Portfolio({
   const { view: viewParam } = await searchParams
   const view = await getPortfolioView(id)
   if (!view) notFound()
-  return <PortfolioScreen view={view} initialView={viewFrom(viewParam, "vault")} />
+  return <PortfolioScreen view={view} initialView={viewFrom(viewParam, "overview")} />
 }
 
 export default function Page({ params, searchParams }: PageProps<"/p/[id]">) {

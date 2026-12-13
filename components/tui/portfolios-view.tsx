@@ -3,36 +3,40 @@
 import { Button } from "@ui-sdk/react/button"
 import { Tree, TreeGroup, TreeItem, TreeItemLabel } from "@ui-sdk/react/tree"
 import Link from "next/link"
+import { roleLabel, type DirectoryNode, type PlaceRole } from "@/lib/directory"
 import { formatMoney } from "@/lib/format"
-import type { DirectoryNode, PlaceRole } from "@/lib/directory"
 
 export function PortfoliosView({
   directory,
   currentId,
   onQr,
   onCreate,
+  embedded = false,
 }: {
   directory: DirectoryNode[]
   currentId?: string
   onQr: (node: DirectoryNode) => void
   onCreate: (place: PlaceRole, parentId: string | null) => void
+  embedded?: boolean
 }) {
   const branches = branchIds(directory)
   return (
-    <section className="tui-panel tui-places" aria-labelledby="portfolios-heading">
+    <section className="tui-panel tui-places" aria-labelledby={embedded ? "inside-heading" : "collections-heading"}>
       <header className="tui-panel-head">
         <div>
-          <h2 id="portfolios-heading">portfolios</h2>
-          <p className="tui-dim">portfolio → folder → bin · qr labels stick on every bin</p>
+          <h2 id={embedded ? "inside-heading" : "collections-heading"}>{embedded ? "inside" : "collections"}</h2>
+          <p className="tui-dim">collection → folder → bin · qr labels stick on every place</p>
         </div>
-        <Button className="tui-text-btn" aria-label="New portfolio" onClick={() => onCreate("portfolio", null)}>
-          + portfolio
-        </Button>
+        {!embedded && (
+          <Button className="tui-text-btn" aria-label="New collection" onClick={() => onCreate("portfolio", null)}>
+            [+ collection]
+          </Button>
+        )}
       </header>
       {directory.length === 0 ? (
-        <p className="tui-empty">No portfolios yet. Make one for each closet, shelf, or case.</p>
+        <p className="tui-empty">No collections yet. Make one for each closet, shelf, or case.</p>
       ) : (
-        <Tree aria-label="Portfolios" defaultExpanded={branches} current={currentId ?? null}>
+        <Tree aria-label="Collections" defaultExpanded={branches} current={currentId ?? null}>
           <Rows nodes={directory} prefix="" onQr={onQr} onCreate={onCreate} />
         </Tree>
       )}
@@ -63,7 +67,7 @@ function Rows({
           <Link href={`/p/${node.portfolio.id}`} className="tui-tree-name truncate">
             {name}
           </Link>
-          <span className="tui-dim tui-tree-role">{node.role}</span>
+          <span className="tui-dim tui-tree-role">{roleLabel(node.role)}</span>
           <span className="tui-tree-count">{node.count}</span>
           <span className="tui-tree-value">{formatMoney(node.value, { compact: true })}</span>
           <span className="tui-tree-actions">

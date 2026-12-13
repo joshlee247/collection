@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { deletePortfolio, refreshPrices } from "@/app/actions"
 import { totalsOf } from "@/lib/collection"
-import { findDirectoryNode, flattenDirectory, type DirectoryNode, type PlaceRole } from "@/lib/directory"
+import { countPlaces, findDirectoryNode, flattenDirectory, type DirectoryNode, type PlaceRole } from "@/lib/directory"
 import { formatCount, formatMoney } from "@/lib/format"
 import { performanceSeries } from "@/lib/performance"
 import { isStale, today } from "@/lib/pricing"
@@ -150,6 +150,7 @@ export function TerminalApp({
   const series = useMemo(() => performanceSeries(shown, today()), [shown])
   const rows = useMemo(() => filterLedger(shown, filter, query), [shown, filter, query])
   const selected = rows.find((item) => item.id === picked) ?? rows[0] ?? null
+  const scopeNode = portfolio ? findDirectoryNode(directory, portfolio.portfolio.id) : null
 
   const bag = useRef({ view, selected, portfolio, checked, shown })
 
@@ -223,7 +224,7 @@ export function TerminalApp({
 
   useShortcut("a", () => actions.current.addItem(), { description: "Add item" })
   useShortcut("r", () => actions.current.refresh(), { description: "Refresh prices" })
-  useShortcut("n", () => actions.current.newPortfolio(), { description: "New portfolio" })
+  useShortcut("n", () => actions.current.newPortfolio(), { description: "New collection" })
   useShortcut("/", () => actions.current.focusFilter(), { description: "Filter the ledger" })
   useShortcut("mod+arrowright", () => actions.current.cycle(1), { description: "Next view" })
   useShortcut("mod+arrowleft", () => actions.current.cycle(-1), { description: "Previous view" })
@@ -271,7 +272,7 @@ export function TerminalApp({
     const agreed = await confirm({
       title: `Delete ${portfolio.portfolio.name}?`,
       description: `This deletes ${formatCount(totals.count, "item")}${
-        nestedCount ? ` and ${formatCount(nestedCount, "sub-portfolio")}` : ""
+        nestedCount ? ` and ${formatCount(nestedCount, "nested place")}` : ""
       } inside it. Printed QR codes for it will stop working.`,
       confirmLabel: "Delete forever",
       cancelLabel: "Keep it",
@@ -292,7 +293,7 @@ export function TerminalApp({
         <Tabs
           value={view}
           onValueChange={(value) => {
-            if (value === "overview" || value === "vault" || value === "sets" || value === "portfolios") {
+            if (value === "overview" || value === "vault" || value === "sets" || value === "collections") {
               chooseView(value)
               const scroller = document.querySelector(".tui-body")
               if (scroller && typeof scroller.scrollTo === "function") scroller.scrollTo(0, 0)
@@ -327,7 +328,7 @@ export function TerminalApp({
               <TabsTab value="overview">overview</TabsTab>
               <TabsTab value="vault">vault</TabsTab>
               <TabsTab value="sets">sets</TabsTab>
-              <TabsTab value="portfolios">portfolios</TabsTab>
+              <TabsTab value="collections">collections</TabsTab>
             </TabsList>
             <div className="tui-title-actions">
               <span className="tui-scope">
@@ -455,8 +456,31 @@ export function TerminalApp({
                 series={series}
                 nested={portfolio?.children ?? []}
                 directory={directory}
-                onBrowse={() => chooseView("portfolios")}
+                onBrowse={() => chooseView("collections")}
                 onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+                scopeName={portfolio?.portfolio.name}
+                placeCounts={
+                  portfolio
+                    ? countPlaces(
+                        scopeNode ?? {
+                          portfolio: portfolio.portfolio,
+                          depth: portfolio.trail.length,
+                          role: portfolio.trail.length === 0 ? "portfolio" : "bin",
+                          count: 0,
+                          value: 0,
+                          path: portfolio.path,
+                          children: [],
+                        },
+                      )
+                    : undefined
+                }
+                subtree={scopeNode ? [scopeNode] : undefined}
+                onQr={setQr}
+                onCreate={createPlace}
+                onMove={(item) => {
+                  setMovingPurchase(null)
+                  setMoving([item])
+                }}
               />
             </TabsPanel>
             <TabsPanel value="vault">
@@ -499,7 +523,7 @@ export function TerminalApp({
             <TabsPanel value="sets">
               <SetsView items={shown} />
             </TabsPanel>
-            <TabsPanel value="portfolios">
+            <TabsPanel value="collections">
               <PortfoliosView
                 directory={directory}
                 currentId={portfolio?.portfolio.id}

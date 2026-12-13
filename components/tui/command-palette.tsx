@@ -20,7 +20,7 @@ import {
   DialogTrigger,
 } from "@ui-sdk/react/dialog"
 import { useState } from "react"
-import type { DirectoryNode } from "@/lib/directory"
+import { roleLabel, type DirectoryNode } from "@/lib/directory"
 import { formatMoney } from "@/lib/format"
 import type { LocatedItem } from "@/lib/queries"
 import { figuresOf, formatPercent, paceColor, paceOf } from "@/lib/tui"
@@ -106,9 +106,9 @@ export function CommandPalette({
                   <span className="tui-key">r</span>
                   refresh tcgplayer prices
                 </CommandItem>
-                <CommandItem value="portfolio" keywords={["bin", "binder", "folder", "new"]}>
+                <CommandItem value="portfolio" keywords={["bin", "binder", "folder", "new", "collection", "portfolio"]}>
                   <span className="tui-key">n</span>
-                  new portfolio
+                  new collection
                 </CommandItem>
                 {onFolder && (
                   <CommandItem value="folder" keywords={["inside", "group"]}>
@@ -125,7 +125,7 @@ export function CommandPalette({
                 {onQr && (
                   <CommandItem value="qr" keywords={["code", "scan"]}>
                     <span className="tui-key">qr</span>
-                    qr code for this bin
+                    qr code for this place
                   </CommandItem>
                 )}
                 {onLabel && (
@@ -135,7 +135,7 @@ export function CommandPalette({
                   </CommandItem>
                 )}
                 {onMove && (
-                  <CommandItem value="move" keywords={["bin", "folder", "transfer"]}>
+                  <CommandItem value="move" keywords={["bin", "folder", "collection", "transfer"]}>
                     <span className="tui-key">m</span>
                     move
                   </CommandItem>
@@ -149,14 +149,14 @@ export function CommandPalette({
                 <>
                   <CommandSeparator />
                   <CommandGroup>
-                    <CommandGroupLabel>portfolios · folders · bins</CommandGroupLabel>
+                    <CommandGroupLabel>collections · folders · bins</CommandGroupLabel>
                     {places.map((place) => (
                       <CommandItem
                         key={place.portfolio.id}
                         value={`place:${place.portfolio.id}`}
                         keywords={[place.role, place.path, place.portfolio.name]}
                       >
-                        <span className="tui-key">{place.role}</span>
+                        <span className="tui-key">{roleLabel(place.role)}</span>
                         <span className="truncate">{place.path}</span>
                         <span className="tui-dim">{formatMoney(place.value, { compact: true })}</span>
                         <span className="tui-dim">{place.count}</span>

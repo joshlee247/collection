@@ -4,8 +4,8 @@ import { Button } from "@ui-sdk/react/button"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import Link from "next/link"
 import { useState } from "react"
-import type { DirectoryNode } from "@/lib/directory"
-import { formatMoney } from "@/lib/format"
+import type { DirectoryNode, PlaceRole } from "@/lib/directory"
+import { formatCount, formatMoney } from "@/lib/format"
 import type { PerformancePoint } from "@/lib/performance"
 import type { LocatedItem } from "@/lib/queries"
 import type { PortfolioSummary, Totals } from "@/lib/types"
@@ -27,6 +27,9 @@ import {
 import { BlockBar } from "./blocks"
 import { BrailleChart } from "./braille-chart"
 import { Holding } from "./holding"
+import { PortfoliosView } from "./portfolios-view"
+
+const PLACE_COLORS = ["#3d9eff", "#c084fc", "#fb923c", "#4ade80", "#facc15", "#f472b6"]
 
 export function Overview({
   items,
@@ -36,6 +39,12 @@ export function Overview({
   directory,
   onBrowse,
   onInspect,
+  scopeName,
+  placeCounts,
+  subtree,
+  onQr,
+  onCreate,
+  onMove,
 }: {
   items: LocatedItem[]
   totals: Totals
@@ -44,6 +53,12 @@ export function Overview({
   directory: DirectoryNode[]
   onBrowse: () => void
   onInspect: (id: string) => void
+  scopeName?: string
+  placeCounts?: { folders: number; bins: number }
+  subtree?: DirectoryNode[]
+  onQr?: (node: DirectoryNode) => void
+  onCreate?: (place: PlaceRole, parentId: string | null) => void
+  onMove?: (item: LocatedItem) => void
 }) {
   const [range, setRange] = useState<RangeId>("all")
   const spec = RANGES.find((entry) => entry.value === range) ?? RANGES.at(-1)!
@@ -66,15 +81,20 @@ export function Overview({
   const singleCount = totals.count - sealedCount
   const groupMax = Math.max(...allocation.groups.map((row) => row.value), 1)
   const setMax = Math.max(...allocation.sets.map((row) => row.value), 1)
+  const inside = (scopeName ? nested.map((child) => ({ id: child.id, label: child.name, value: child.totals.value })) : directory.map((node) => ({ id: node.portfolio.id, label: node.portfolio.name, value: node.value }))).filter((row) => row.value > 0)
+  const insideMax = Math.max(...inside.map((row) => row.value), 1)
   const counts: Record<string, number> = { sealed: sealedCount, singles: singleCount }
+  const title = scopeName ? `${scopeName.toLowerCase()}.value` : "collection.value"
+  const kicker = scopeName ? `market value · ${scopeName.toLowerCase()}` : "market value · all collections"
+  const returnPercent = totals.cost > 0 ? (unrealized / totals.cost) * 100 : null
 
   return (
     <div className="tui-overview">
-      <section className="tui-panel tui-value" aria-labelledby="portfolio-value">
+      <section className="tui-panel tui-value" aria-labelledby="collection-value">
         <div className="tui-value-top">
           <div>
-            <h2 id="portfolio-value">portfolio.value</h2>
-            <p className="tui-kicker">market value · all portfolios</p>
+            <h2 id="collection-value">{title}</h2>
+            <p className="tui-kicker">{kicker}</p>
             <p className="tui-hero">
               {formatMoney(totals.value)}
               <span className="tui-cursor" aria-hidden="true" />
@@ -115,6 +135,18 @@ export function Overview({
                 <dd>{formatMultiple(multiple)}</dd>
               </div>
               <div>
+                <dt>return</dt>
+                <dd className={unrealized < 0 ? "tui-loss" : "tui-gain"}>{formatPercent(returnPercent)}</dd>
+              </div>
+              {placeCounts && (
+                <div>
+                  <dt>places</dt>
+                  <dd>
+                    {formatCount(placeCounts.folders, "folder")} · {formatCount(placeCounts.bins, "bin")}
+                  </dd>
+                </div>
+              )}
+              <div>
                 <dt>items</dt>
                 <dd>
                   {totals.count.toLocaleString("en-US")}
@@ -132,9 +164,9 @@ export function Overview({
         ) : (
           <BrailleChart series={points.length > 0 ? points : series} />
         )}
-        {(directory.length > 0 || nested.length > 0) && (
+        {!subtree && (directory.length > 0 || nested.length > 0) && (
           <p className="tui-inside">
-            <span className="tui-dim">portfolios</span>
+            <span className="tui-dim">{scopeName ? "inside" : "collections"}</span>
             {(nested.length > 0 ? nested.map((child) => ({ id: child.id, name: child.name, value: child.totals.value })) : directory.map((node) => ({ id: node.portfolio.id, name: node.portfolio.name, value: node.value }))).map(
               (place) => (
                 <Link key={place.id} href={`/p/${place.id}`}>
@@ -143,7 +175,7 @@ export function Overview({
                 </Link>
               ),
             )}
-            <Button className="tui-text-btn" aria-label="Browse portfolios" onClick={onBrowse}>
+            <Button className="tui-text-btn" aria-label="Browse collections" onClick={onBrowse}>
               tree
             </Button>
           </p>
@@ -203,6 +235,20 @@ export function Overview({
               </div>
             ))}
           </div>
+          {inside.length > 0 && (
+            <>
+              <p className="tui-kicker">{scopeName ? "folders and bins" : "collections"}</p>
+              <div className="tui-alloc">
+                {inside.map((row, index) => (
+                  <div key={row.id} className="tui-alloc-row">
+                    <span className="truncate">{row.label}</span>
+                    <BlockBar ratio={row.value / insideMax} color={PLACE_COLORS[index % PLACE_COLORS.length]} width={14} />
+                    <span>{formatMoney(row.value, { compact: true })}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
           <p className="tui-kicker">top sets</p>
           <div className="tui-alloc">
             {allocation.sets.length === 0 ? (
@@ -260,6 +306,11 @@ export function Overview({
                 <Button className="tui-text-btn" aria-label={`Inspect ${grail.name}`} onClick={() => onInspect(grail.id)}>
                   inspect
                 </Button>
+                {onMove && (
+                  <Button className="tui-text-btn" aria-label={`Move ${grail.name}`} onClick={() => onMove(grail)}>
+                    [m] move
+                  </Button>
+                )}
               </div>
             </>
           ) : (
@@ -307,6 +358,17 @@ export function Overview({
           </ul>
         </section>
       </aside>
+      {subtree && subtree.length > 0 && onQr && onCreate && (
+        <div className="tui-overview-tree">
+          <PortfoliosView
+            directory={subtree}
+            embedded
+            currentId={subtree[0]?.portfolio.id}
+            onQr={onQr}
+            onCreate={onCreate}
+          />
+        </div>
+      )}
     </div>
   )
 }

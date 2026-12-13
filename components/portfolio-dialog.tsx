@@ -80,7 +80,8 @@ export function PortfolioForm({
   const [pending, startTransition] = useTransition()
   const editing = Boolean(portfolio)
   const noun = place ?? ((portfolio ? portfolio.parentId : parentId) ? "bin" : "portfolio")
-  const nounLabel = noun === "folder" ? "Folder" : noun === "bin" ? "Bin" : "Portfolio"
+  const kind = noun === "folder" ? "folder" : noun === "bin" ? "bin" : "collection"
+  const nounLabel = kind[0].toUpperCase() + kind.slice(1)
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -103,13 +104,13 @@ export function PortfolioForm({
     <>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <DialogTitle>{editing ? `Edit ${portfolio!.name}` : `New ${noun}`}</DialogTitle>
+          <DialogTitle>{editing ? `Edit ${portfolio!.name}` : `New ${kind}`}</DialogTitle>
           <DialogDescription>
-            {noun === "folder"
-              ? "A folder groups bins inside a portfolio."
-              : noun === "bin"
+            {kind === "folder"
+              ? "A folder groups bins inside a collection."
+              : kind === "bin"
                 ? "A bin is one spot. Print its QR code and tape the label on the bin."
-                : "A portfolio is a top-level place, like a closet. Put folders and bins inside it."}
+                : "A collection is a top-level place, like a closet. Put folders and bins inside it."}
           </DialogDescription>
         </div>
         <DialogClose aria-label="Close" className="shrink-0">
@@ -122,7 +123,7 @@ export function PortfolioForm({
           label={`${nounLabel} name`}
           name="name"
           defaultValue={portfolio?.name}
-          placeholder={noun === "portfolio" ? "Sealed" : noun === "folder" ? "Top shelf" : "Bin 1"}
+          placeholder={kind === "collection" ? "Sealed" : kind === "folder" ? "Top shelf" : "Bin 1"}
           required
         />
         <SelectField

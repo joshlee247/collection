@@ -1015,6 +1015,11 @@ a[data-slot="button"] {
   padding: 12px;
 }
 
+.tui-overview-tree {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 .tui-lower {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);

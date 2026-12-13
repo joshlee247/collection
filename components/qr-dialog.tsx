@@ -60,7 +60,7 @@ export function QrDialog({
           <div className="flex flex-col gap-1">
             <DialogTitle>QR code for {portfolio.name}</DialogTitle>
             <DialogDescription>
-              Stick it on the bin. Scanning it opens this portfolio, ready to
+              Stick it on the place. Scanning it opens this collection, folder, or bin, ready to
               add or remove items.
             </DialogDescription>
           </div>
