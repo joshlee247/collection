@@ -2539,6 +2539,8 @@ a[data-slot="button"] {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  /* The photo is shot with the open end at the bottom; flipped, the opening is at the top. */
+  scale: 1 -1;
   pointer-events: none;
   user-select: none;
 }
