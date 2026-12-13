@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { act } from "react"
 import { OverlayHost } from "@ui-sdk/react/overlays"
 import { expect, test, vi } from "vitest"
+import * as actions from "@/app/actions"
 import type { LocatedItem } from "@/lib/queries"
 import { defaultBinder } from "@/lib/binder"
 import type { Portfolio } from "@/lib/types"
@@ -10,6 +11,11 @@ import { BinderReaderContext, Bookcase } from "./bookcase"
 
 vi.mock("@/app/actions", () => ({
   addCardsToBinder: vi.fn().mockResolvedValue({ ok: true, data: { filed: 1 } }),
+  moveItems: vi.fn().mockResolvedValue({ ok: true, data: { moved: 2, destination: "Singles" } }),
+  deleteItem: vi.fn().mockResolvedValue({ ok: true, data: {} }),
+  deleteItems: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  undoDeleteItem: vi.fn().mockResolvedValue({ ok: true }),
+  undoDeleteItems: vi.fn().mockResolvedValue({ ok: true }),
   savePortfolio: vi.fn().mockResolvedValue({ ok: true, data: { id: "vintage", name: "Vintage" } }),
 }))
 
@@ -165,4 +171,38 @@ test("a binder opened from the shelf can go back", async () => {
   render(<BinderView portfolio={portfolio} cards={[card("a", "Mew")]} singles={[]} onInspect={() => {}} onBack={back} />)
   act(() => screen.getByRole("button", { name: "Back to the bookcase" }).click())
   expect(back).toHaveBeenCalledTimes(1)
+})
+
+test("the table lists each pocket with quick edit, move, take out and remove", async () => {
+  const onEdit = vi.fn()
+  const onMove = vi.fn()
+  render(
+    <>
+      <BinderView portfolio={portfolio} cards={[card("a", "Mew"), card("b", "Pikachu"), card("c", "Eevee"), card("d", "Snorlax"), card("e", "Ditto")]} singles={[]} onInspect={() => {}} onEdit={onEdit} onMove={onMove} />
+      <OverlayHost />
+    </>
+  )
+  act(() => screen.getByRole("radio", { name: "table" }).click())
+  const list = await screen.findByRole("list", { name: "Cards in the binder" })
+  expect(list.querySelectorAll("li")).toHaveLength(5)
+  // A 2x2 binder: the fifth card is the first pocket of page 2.
+  expect(screen.getByText("p2 · 1")).toBeTruthy()
+
+  act(() => screen.getByRole("button", { name: "Edit Pikachu" }).click())
+  expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }))
+  act(() => screen.getByRole("button", { name: "Move Eevee" }).click())
+  expect(onMove).toHaveBeenCalledWith([expect.objectContaining({ id: "c" })])
+
+  act(() => screen.getByRole("checkbox", { name: "Select Mew" }).click())
+  act(() => screen.getByRole("checkbox", { name: "Select Ditto" }).click())
+  expect(screen.getByText("2 selected")).toBeTruthy()
+  await act(async () => screen.getByRole("button", { name: "Take selected cards out of the binder" }).click())
+  expect(actions.moveItems).toHaveBeenCalledWith([{ id: "a", quantity: 1 }, { id: "e", quantity: 1 }], "singles")
+
+  act(() => screen.getByRole("checkbox", { name: "Select every card" }).click())
+  await act(async () => screen.getByRole("button", { name: "Remove selected cards" }).click())
+  expect(actions.deleteItems).toHaveBeenCalledWith(["a", "b", "c", "d", "e"])
+  // Back to the book.
+  act(() => screen.getByRole("radio", { name: "book" }).click())
+  expect(screen.getByRole("button", { name: "Next page" })).toBeTruthy()
 })

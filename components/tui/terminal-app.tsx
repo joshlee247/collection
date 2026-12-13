@@ -193,6 +193,11 @@ export function TerminalApp({
         cards={items.filter((item) => item.portfolioId === binderId)}
         singles={singles}
         onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+        onEdit={(item) => dialogs.item.open({ payload: { item } })}
+        onMove={(chosen) => {
+          setMovingPurchase(null)
+          setMoving(chosen)
+        }}
         onBack={onBack}
         opening={mode === "open"}
         stickers={mode === "stickers"}
@@ -558,6 +563,11 @@ export function TerminalApp({
                   cards={shown}
                   singles={singles}
                   onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+                  onEdit={(item) => dialogs.item.open({ payload: { item } })}
+                  onMove={(chosen) => {
+                    setMovingPurchase(null)
+                    setMoving(chosen)
+                  }}
                   onBack={backToShelf}
                   customize={customizeCover}
                 />

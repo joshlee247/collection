@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/react/dialog"
 import { Field, FieldLabel } from "@ui-sdk/react/field"
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import { toast } from "@ui-sdk/react/toast"
 import { useEffect, useRef, useState } from "react"
 import { addCardsToBinder, savePortfolio } from "@/app/actions"
@@ -18,12 +19,18 @@ import type { LocatedItem } from "@/lib/queries"
 import type { BinderConfig, BinderSticker, Portfolio } from "@/lib/types"
 import { BinderCover, BinderLiner, StickerMark } from "./binder-cover"
 import { BookStage, type Leaf, type Opening, type Turn } from "./binder-book"
+import { BinderTable } from "./binder-table"
+
+type Layout = "book" | "table"
+const LAYOUT_KEY = "vault-binder-layout"
 
 export function BinderView({
   portfolio,
   cards,
   singles,
   onInspect,
+  onEdit,
+  onMove,
   onBack,
   opening = false,
   customize = false,
@@ -33,6 +40,9 @@ export function BinderView({
   cards: LocatedItem[]
   singles: LocatedItem[]
   onInspect: (id: string) => void
+  // In the table: edit a card, or move cards somewhere else.
+  onEdit?: (item: LocatedItem) => void
+  onMove?: (items: LocatedItem[]) => void
   // Back to the bookcase this binder was opened from: [bookcase] and Escape.
   onBack?: () => void
   // Opened from the shelf: the shut binder shows its cover for a moment, then opens.
@@ -52,6 +62,8 @@ export function BinderView({
       cards={cards}
       singles={singles}
       onInspect={onInspect}
+      onEdit={onEdit}
+      onMove={onMove}
       onBack={onBack}
       opening={opening && !customize && !stickers}
       customize={customize}
@@ -66,6 +78,8 @@ function BinderDesk({
   cards,
   singles,
   onInspect,
+  onEdit,
+  onMove,
   onBack,
   opening,
   customize,
@@ -76,6 +90,8 @@ function BinderDesk({
   cards: LocatedItem[]
   singles: LocatedItem[]
   onInspect: (id: string) => void
+  onEdit?: (item: LocatedItem) => void
+  onMove?: (items: LocatedItem[]) => void
   onBack?: () => void
   opening: boolean
   customize: boolean
@@ -92,6 +108,8 @@ function BinderDesk({
   // The stickers being placed on the shut cover, or null when not decorating.
   const [draft, setDraft] = useState<BinderSticker[] | null>(stickers ? binder.stickers : null)
   const [chosen, setChosen] = useState<string | null>(null)
+  // The pages as a book, or the pockets as a table for quick edits; remembered on this device.
+  const [layout, setLayout] = useState<Layout>("book")
   const desk = useRef<HTMLElement>(null)
   // Two pages side by side open out of the cover; a phone shows one page at a time.
   const maxIndex = narrow ? sheets : Math.floor(sheets / 2) + 1
@@ -104,6 +122,25 @@ function BinderDesk({
     media.addEventListener("change", apply)
     return () => media.removeEventListener("change", apply)
   }, [])
+
+  useEffect(() => {
+    if (opening || customize || stickers) return
+    let saved: string | null = null
+    try {
+      saved = window.localStorage.getItem(LAYOUT_KEY)
+    } catch {}
+    if (saved === "table") requestAnimationFrame(() => setLayout("table"))
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function chooseLayout(next: Layout) {
+    setLayout(next)
+    if (next === "table") setDraft(null)
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, next)
+    } catch {}
+  }
 
   // Opened from the shelf: the shut binder sits for a moment, so you see its cover, then opens.
   useEffect(() => {
@@ -189,6 +226,7 @@ function BinderDesk({
   const label = shown === 0 ? "Cover" : visible.length === 2 ? `Pages ${visible[0]}–${visible[1]} of ${sheets}` : `Page ${visible[0] ?? sheets} of ${sheets}`
 
   function decorate() {
+    if (layout === "table") chooseLayout("book")
     setDraft(binder.stickers)
     turnTo(0)
   }
@@ -210,6 +248,7 @@ function BinderDesk({
           }
           return
         }
+        if (layout === "table") return
         if (event.key === "ArrowRight") turnTo(shown + 1)
         if (event.key === "ArrowLeft") turnTo(shown - 1)
         if (event.key === "Escape" && onBack) {
@@ -226,6 +265,11 @@ function BinderDesk({
           </p>
         </div>
         <div className="binder-desk-actions">
+          <SegmentedControl aria-label="Binder layout" value={layout} onValueChange={(value) => value && chooseLayout(value as Layout)}>
+            <SegmentedControlIndicator />
+            <SegmentedControlItem value="book">book</SegmentedControlItem>
+            <SegmentedControlItem value="table">table</SegmentedControlItem>
+          </SegmentedControl>
           {onBack && (
             <Button className="tui-text-btn" aria-label="Back to the bookcase" onClick={onBack}>
               [bookcase]
@@ -245,6 +289,17 @@ function BinderDesk({
           </Button>
         </div>
       </header>
+      {layout === "table" ? (
+        <BinderTable
+          cards={ordered}
+          perPage={perPage}
+          homeId={portfolio.parentId}
+          onInspect={onInspect}
+          onEdit={onEdit}
+          onMove={onMove}
+        />
+      ) : (
+      <>
       <BookStage
         narrow={narrow}
         thick={binder.style === "toploader"}
@@ -284,6 +339,8 @@ function BinderDesk({
       <p className="sr-only" aria-live="polite">
         {label}
       </p>
+      </>
+      )}
       {adding && (
         <AddCards
           singles={singles}
