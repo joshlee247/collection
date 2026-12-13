@@ -2223,14 +2223,18 @@ a[data-slot="button"] {
 .binder-stage.is-narrow .binder-shadow { left: 0; }
 
 /* Each half is a board: the cover's soft lining, edged by the cover itself. */
+/* Inside, a binder is black nylon, edged by the cover. */
 .binder-half {
-  --board: color-mix(in oklab, var(--cover, #222) 26%, #0b0b0b);
+  --board: color-mix(in oklab, var(--cover, #222) 8%, #0c0c0c);
   position: absolute;
   top: 0;
   bottom: 0;
   width: 50%;
   min-width: 0;
   background-color: var(--board);
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.03) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px);
   box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 24px rgb(0 0 0 / 0.55);
 }
 
@@ -2286,7 +2290,7 @@ a[data-slot="button"] {
   right: 3.8%;
   bottom: 2.6%;
   left: 1.8%;
-  background: #090909;
+  background: #111;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 
@@ -2295,11 +2299,14 @@ a[data-slot="button"] {
 .binder-stage.is-narrow .binder-sheet,
 .binder-stage.is-narrow .binder-face.is-back .binder-sheet { right: 3.5%; left: 3.5%; }
 
+/* The back of a sheet: the same backing through the same plastic, its seams showing. */
 .binder-sheet.is-back {
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 1px), rgb(255 255 255 / 0.05) calc(33.3% - 1px) 33.3%),
-    repeating-linear-gradient(180deg, transparent 0 calc(33.3% - 1px), rgb(255 255 255 / 0.05) calc(33.3% - 1px) 33.3%),
-    #0c0c0c;
+    repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 2px), rgb(0 0 0 / 0.6) calc(33.3% - 2px) calc(33.3% - 1px), rgb(255 255 255 / 0.07) calc(33.3% - 1px) 33.3%),
+    repeating-linear-gradient(180deg, transparent 0 calc(33.3% - 1px), rgb(200 200 200 / 0.18) calc(33.3% - 1px) 33.3%),
+    radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0.42) 0 0.7px, transparent 1.1px) 0 0 / 3px 3px,
+    #222;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 0 0 2px rgb(0 0 0 / 0.55);
 }
 
 /* The pages not yet turned (and those already turned), seen edge-on past the sheet. */
@@ -2322,7 +2329,10 @@ a[data-slot="button"] {
   width: 3.4%;
   border-radius: 3px;
   transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--cover, #222) 55%, black) 18%, color-mix(in oklab, var(--cover, #222) 88%, white) 50%, color-mix(in oklab, var(--cover, #222) 55%, black) 82%, transparent);
+  /* The woven spine band the pages are sewn into. */
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 2px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.9), #1d1d1d 22%, #2a2a2a 50%, #1d1d1d 78%, rgb(0 0 0 / 0.9));
   pointer-events: none;
 }
 
@@ -2332,14 +2342,14 @@ a[data-slot="button"] {
   bottom: 1.5%;
   left: 30%;
   right: 30%;
-  border-right: 1px dashed rgb(255 255 255 / 0.25);
-  border-left: 1px dashed rgb(255 255 255 / 0.25);
+  border-right: 1px dashed rgb(255 255 255 / 0.14);
+  border-left: 1px dashed rgb(255 255 255 / 0.14);
   content: "";
 }
 
 /* The inside of a cover. */
 .binder-liner {
-  background-color: color-mix(in oklab, var(--cover, #222) 26%, #0b0b0b);
+  background-color: color-mix(in oklab, var(--cover, #222) 10%, #0d0d0d);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 90px 90px;
   background-blend-mode: soft-light;
@@ -2370,18 +2380,60 @@ a[data-slot="button"] {
 }
 .binder-liner-mark span:first-child { font-size: 16px; font-weight: 700; }
 
-/* Pockets: clear plastic welded into a black page, each catching the light. */
+/* Pocket pages, made like the real thing: a dark woven backing, a clear plastic sheet over it
+   welded into columns and stitched into rows, and the plastic catching the light in streaks. */
+.binder-sheet { container-type: size; }
+
 .binder-page {
+  /* A fine canvas: tight crosswise threads, broken up by noise so it never reads as a grid. */
+  --weave:
+    radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0.42) 0 0.7px, transparent 1.1px) 0 0 / 3px 3px,
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.06) 0 0.6px, transparent 1px) 1.5px 1.5px / 3px 3px;
+  position: relative;
   display: grid;
   grid-template-rows: repeat(var(--n, 3), minmax(0, 1fr));
-  gap: 3%;
+  gap: 0;
   height: 100%;
   min-width: 0;
-  padding: 4% 4.5%;
-  background: #080808;
+  padding: 2.4cqw 2.6cqw;
+  background:
+    var(--weave),
+    var(--noise-fine) 0 0 / 40px 40px,
+    #232323;
+  background-blend-mode: normal, normal, soft-light;
+  /* The plastic sheet's welded edge, then the page's own edge. */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 0 0 2px rgb(0 0 0 / 0.55),
+    inset 0 0 0 3px rgb(255 255 255 / 0.04),
+    0 1px 3px rgb(0 0 0 / 0.75);
 }
 
-.binder-page.is-blank { background: #0a0a0a; }
+/* Thread round the pocket area, where the sheet is stitched shut. */
+.binder-page::before {
+  position: absolute;
+  inset: 1.4cqw 1.5cqw;
+  border: 1px solid transparent;
+  border-image: repeating-linear-gradient(90deg, rgb(205 205 205 / 0.42) 0 3px, transparent 3px 6px) 1;
+  pointer-events: none;
+  content: "";
+}
+
+/* Light across the whole sheet: a broad sheen from the top left and long vertical streaks where
+   the plastic isn't quite flat. */
+.binder-page::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, transparent 0 18%, rgb(255 255 255 / 0.035) 24%, transparent 29%, transparent 61%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.015) 70%, transparent 73%),
+    radial-gradient(120% 70% at 12% 0%, rgb(255 255 255 / 0.07), transparent 60%),
+    linear-gradient(180deg, transparent 70%, rgb(0 0 0 / 0.14));
+  pointer-events: none;
+  content: "";
+}
+
+.binder-page.is-blank { display: block; }
 
 .binder-pocket {
   position: relative;
@@ -2391,61 +2443,97 @@ a[data-slot="button"] {
   place-items: center;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
+  border-radius: 0;
   padding: 0;
-  background: #030303;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  color: #666;
+  background: transparent;
+  /* The weld between columns: a dark seam with the plastic's lit edge beside it. */
+  box-shadow:
+    inset -1px 0 0 rgb(0 0 0 / 0.7),
+    inset -2px 0 0 rgb(255 255 255 / 0.09),
+    inset -4px 0 3px -2px rgb(0 0 0 / 0.35),
+    inset 1px 0 0 rgb(255 255 255 / 0.05);
+  color: rgb(255 255 255 / 0.16);
   font: inherit;
   text-align: center;
   cursor: pointer;
 }
 
-.binder-pocket::after {
+/* Stitched thread between rows, with the shadow the thread throws. */
+.binder-pocket::before {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(126deg, rgb(255 255 255 / 0.12) 0%, rgb(255 255 255 / 0.03) 24%, transparent 32%, transparent 60%, rgb(255 255 255 / 0.07) 68%, transparent 76%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.16);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, rgb(210 210 210 / 0.5) 0 3px, transparent 3px 6px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.55);
   pointer-events: none;
   content: "";
 }
 
-/* A side-loading sleeve has its opening down the outer edge. */
-.binder-page.is-sleeve .binder-pocket::before {
+/* The plastic over each pocket: a faint haze, the lit lip of its opening, the doubled edge
+   where the sleeve folds, and streaks of glare that differ pocket to pocket. */
+.binder-pocket::after {
+  --glare: 6%;
+  --glare-2: 88%;
+  --glare-a: 0.1;
   position: absolute;
-  top: 4%;
-  right: 2.5%;
-  bottom: 4%;
-  width: 1px;
-  background: rgb(255 255 255 / 0.12);
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, transparent calc(var(--glare) - 2%), rgb(255 255 255 / var(--glare-a)) var(--glare), rgb(255 255 255 / 0.02) calc(var(--glare) + 4%), transparent calc(var(--glare) + 8%)),
+    linear-gradient(90deg, transparent calc(var(--glare-2) - 3%), rgb(255 255 255 / 0.05) var(--glare-2), rgb(255 255 255 / 0.13) calc(var(--glare-2) + 3%), transparent calc(var(--glare-2) + 4.5%)),
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.015) 7%, transparent 14%, transparent 88%, rgb(255 255 255 / 0.03)),
+    linear-gradient(rgb(255 255 255 / 0.025), rgb(255 255 255 / 0.025));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  pointer-events: none;
   content: "";
 }
 
-.binder-page.is-toploader .binder-pocket { background: #050505; }
-.binder-page.is-toploader .binder-pocket::after {
-  background: linear-gradient(126deg, rgb(255 255 255 / 0.16) 0%, transparent 30%, transparent 62%, rgb(255 255 255 / 0.08) 70%, transparent 78%);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.18),
-    inset 0 0 0 3px rgb(255 255 255 / 0.06),
-    inset 0 0 0 4px rgb(0 0 0 / 0.55),
-    inset 0 5px 4px -3px rgb(255 255 255 / 0.15);
+.binder-pocket:nth-child(3n + 2)::after { --glare: 14%; --glare-2: 80%; --glare-a: 0.06; }
+.binder-pocket:nth-child(4n + 3)::after { --glare: 3%; --glare-2: 91%; --glare-a: 0.14; }
+.binder-pocket:nth-child(5n + 1)::after { --glare: 22%; --glare-a: 0.05; }
+/* Here and there the plastic has a crease. */
+.binder-pocket:nth-child(7n + 4)::after {
+  background:
+    linear-gradient(97deg, transparent 52%, rgb(255 255 255 / 0.07) 55%, rgb(0 0 0 / 0.12) 56%, transparent 59%),
+    linear-gradient(90deg, transparent calc(var(--glare) - 2%), rgb(255 255 255 / var(--glare-a)) var(--glare), transparent calc(var(--glare) + 8%)),
+    linear-gradient(90deg, transparent calc(var(--glare-2) - 3%), rgb(255 255 255 / 0.13) calc(var(--glare-2) + 3%), transparent calc(var(--glare-2) + 4.5%)),
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 14%),
+    linear-gradient(rgb(255 255 255 / 0.025), rgb(255 255 255 / 0.025));
 }
 
+/* A card in a sleeve sits flat on the backing, its edges just shadowed. */
 .binder-pocket img {
   position: absolute;
-  inset: 6%;
-  width: 88%;
-  height: 88%;
+  inset: 3.5% 4%;
+  width: 92%;
+  height: 93%;
   object-fit: contain;
   border-radius: 3.5% / 2.5%;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.85);
 }
 
+/* Toploaders: a rigid clear case in each pocket, with thick bevelled edges that catch the light. */
 .binder-page.is-toploader .binder-pocket img { inset: 9%; width: 82%; height: 82%; }
-.binder-pocket.is-empty { color: #444; }
+.binder-page.is-toploader .binder-pocket:not(.is-empty)::after {
+  inset: 4.5% 5%;
+  border-radius: 2.5% / 1.8%;
+  background:
+    linear-gradient(126deg, rgb(255 255 255 / 0.14), transparent 26%, transparent 64%, rgb(255 255 255 / 0.07) 72%, transparent 80%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 12%),
+    linear-gradient(rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.03));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    inset 0 0 0 0.9cqw rgb(255 255 255 / 0.05),
+    inset 0 0 0 calc(0.9cqw + 1px) rgb(0 0 0 / 0.45),
+    0 1px 2px rgb(0 0 0 / 0.7);
+}
+
+.binder-pocket.is-empty { color: rgb(255 255 255 / 0.14); font-size: 1.1em; }
 @media (hover: hover) {
-  .binder-pocket:hover::after { background-color: rgb(255 255 255 / 0.04); }
+  .binder-pocket:hover::after { background-color: rgb(255 255 255 / 0.05); }
 }
 .binder-pocket:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 
