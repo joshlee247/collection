@@ -1,7 +1,7 @@
 "use client"
 
 import { TerminalApp } from "@/components/tui/terminal-app"
-import { viewFrom, type ViewId } from "@/lib/tui"
+import type { ViewId } from "@/lib/tui"
 import type { PortfolioView } from "@/lib/queries"
 
 export function PortfolioScreen({ view, initialView = "vault" }: { view: PortfolioView; initialView?: ViewId }) {
@@ -23,8 +23,4 @@ export function PortfolioScreen({ view, initialView = "vault" }: { view: Portfol
       directory={view.directory}
     />
   )
-}
-
-export function portfolioViewFrom(value: string | undefined) {
-  return viewFrom(value, "vault")
 }

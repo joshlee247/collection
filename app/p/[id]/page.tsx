@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { PageSkeleton } from "@/components/page-skeleton"
-import { PortfolioScreen, portfolioViewFrom } from "@/components/portfolio-screen"
+import { PortfolioScreen } from "@/components/portfolio-screen"
 import { getPortfolioView } from "@/lib/queries"
+import { viewFrom } from "@/lib/tui"
 
 async function Portfolio({
   params,
@@ -15,7 +16,7 @@ async function Portfolio({
   const { view: viewParam } = await searchParams
   const view = await getPortfolioView(id)
   if (!view) notFound()
-  return <PortfolioScreen view={view} initialView={portfolioViewFrom(viewParam)} />
+  return <PortfolioScreen view={view} initialView={viewFrom(viewParam, "vault")} />
 }
 
 export default function Page({ params, searchParams }: PageProps<"/p/[id]">) {

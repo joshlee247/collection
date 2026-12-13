@@ -14,6 +14,7 @@ import {
   sliceSeries,
   toBraille,
   topPerformers,
+  viewFrom,
 } from "./tui"
 
 const now = "2026-01-01T00:00:00.000Z"
@@ -137,6 +138,13 @@ test("a range slices the series and reports market gain, not new cash", () => {
   ]
   expect(sliceSeries(series, "1w")).toEqual(series)
   expect(rangeGain(series)).toEqual({ amount: 50, percent: (50 / 150) * 100 })
+})
+
+test("a portfolio page opens on the vault view unless the url names another one", () => {
+  expect(viewFrom(undefined, "vault")).toBe("vault")
+  expect(viewFrom("not-a-view", "vault")).toBe("vault")
+  expect(viewFrom("sets", "vault")).toBe("sets")
+  expect(viewFrom("portfolios", "vault")).toBe("portfolios")
 })
 
 test("braille encodes the top-left dot and a filled column", () => {

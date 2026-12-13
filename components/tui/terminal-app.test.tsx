@@ -150,9 +150,11 @@ test("the portfolios tab lists folders, bins, and their qr codes", async () => {
     </DialogsProvider>
   )
   expect(screen.getByRole("tree", { name: "Portfolios" })).toBeTruthy()
-  expect(screen.getByRole("link", { name: "Bin 1" })).toBeTruthy()
+  expect(screen.getByRole("link", { name: /^Bin 1$/ }).getAttribute("href")).toBe("/p/bin-1")
+  expect(screen.getByRole("link", { name: /^Sealed$/ }).getAttribute("href")).toBe("/p/sealed")
   expect(screen.getByRole("button", { name: "QR code for Bin 1" })).toBeTruthy()
-  expect(screen.getByRole("link", { name: "Print label for Bin 1" })).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Print label for Bin 1" }).getAttribute("href")).toBe("/p/bin-1/label")
+  expect(screen.getByRole("link", { name: "Print label for Sealed" }).getAttribute("href")).toBe("/p/sealed/label")
   expect(screen.getByRole("button", { name: "New folder inside Sealed" })).toBeTruthy()
   expect(screen.getByRole("button", { name: "New bin inside Bin 1" })).toBeTruthy()
   const open = await agent.act({ steps: [{ ref: "QR code for Sealed", action: "press" }] })
