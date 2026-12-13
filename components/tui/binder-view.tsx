@@ -16,7 +16,8 @@ import { addCardsToBinder, savePortfolio } from "@/app/actions"
 import { STICKER_PRESETS, orderedCards, pageCards, pocketPages, pocketsOf } from "@/lib/binder"
 import type { LocatedItem } from "@/lib/queries"
 import type { BinderConfig, BinderSticker, Portfolio } from "@/lib/types"
-import { BinderCover, StickerMark } from "./binder-cover"
+import { BinderCover, BinderLiner, StickerMark } from "./binder-cover"
+import { BookStage, type Leaf, type Opening, type Turn } from "./binder-book"
 
 export function BinderView({
   portfolio,
@@ -26,6 +27,7 @@ export function BinderView({
   onBack,
   opening = false,
   customize = false,
+  stickers = false,
 }: {
   portfolio: Portfolio
   cards: LocatedItem[]
@@ -33,10 +35,12 @@ export function BinderView({
   onInspect: (id: string) => void
   // Back to the bookcase this binder was opened from: [bookcase] and Escape.
   onBack?: () => void
-  // Opened from the shelf: the cover turns open onto the first spread.
+  // Opened from the shelf: the shut binder shows its cover for a moment, then opens.
   opening?: boolean
   // Start with the cover customizer open.
   customize?: boolean
+  // Start shut, decorating the cover with stickers.
+  stickers?: boolean
 }) {
   const binder = portfolio.binder
   if (!binder) return null
@@ -49,13 +53,12 @@ export function BinderView({
       singles={singles}
       onInspect={onInspect}
       onBack={onBack}
-      opening={opening && !customize}
+      opening={opening && !customize && !stickers}
       customize={customize}
+      stickers={stickers && !customize}
     />
   )
 }
-
-type Turn = { from: number; to: number; p: number; dragging: boolean }
 
 function BinderDesk({
   portfolio,
@@ -66,6 +69,7 @@ function BinderDesk({
   onBack,
   opening,
   customize,
+  stickers,
 }: {
   portfolio: Portfolio
   binder: BinderConfig
@@ -75,6 +79,7 @@ function BinderDesk({
   onBack?: () => void
   opening: boolean
   customize: boolean
+  stickers: boolean
 }) {
   const ordered = orderedCards(cards, binder.slots)
   const perPage = pocketsOf(binder.grid)
@@ -84,9 +89,12 @@ function BinderDesk({
   const [narrow, setNarrow] = useState(false)
   const [adding, setAdding] = useState(false)
   const [customizing, setCustomizing] = useState(customize)
+  // The stickers being placed on the shut cover, or null when not decorating.
+  const [draft, setDraft] = useState<BinderSticker[] | null>(stickers ? binder.stickers : null)
+  const [chosen, setChosen] = useState<string | null>(null)
   const desk = useRef<HTMLElement>(null)
-  const spread = narrow ? 1 : 2
-  const maxIndex = Math.max(1, Math.ceil(sheets / spread))
+  // Two pages side by side open out of the cover; a phone shows one page at a time.
+  const maxIndex = narrow ? sheets : Math.floor(sheets / 2) + 1
 
   useEffect(() => {
     const media = window.matchMedia?.("(max-width: 720px)")
@@ -97,11 +105,11 @@ function BinderDesk({
     return () => media.removeEventListener("change", apply)
   }, [])
 
-  // Opened from the shelf: show the closed cover for a beat, then turn it.
+  // Opened from the shelf: the shut binder sits for a moment, so you see its cover, then opens.
   useEffect(() => {
-    if (!opening) return
     desk.current?.focus({ preventScroll: true })
-    const timer = setTimeout(() => turnTo(1), 160)
+    if (!opening) return
+    const timer = setTimeout(() => turnTo(1), 550)
     return () => clearTimeout(timer)
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,7 +118,7 @@ function BinderDesk({
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
 
   function turnTo(next: number) {
-    if (turn?.dragging) return
+    if (turn?.drag) return
     // A turn still in the air lands at once, and the next starts from where it was going.
     const from = turn ? turn.to : index
     const to = Math.min(maxIndex, Math.max(0, next))
@@ -121,52 +129,87 @@ function BinderDesk({
       return
     }
     if (turn) setIndex(from)
-    setTurn({ from, to, p: 0, dragging: false })
-    // Next frame, so the leaf starts flat and the transition runs.
-    requestAnimationFrame(() => requestAnimationFrame(() => setTurn((t) => (t ? { ...t, p: 1 } : t))))
+    setTurn({ from, to, drag: false })
   }
 
-  // transitionend is the cue, but it never comes when the leaf is already where it was let go (or in tests).
+  function settle(done: boolean) {
+    if (turn && done) setIndex(turn.to)
+    setTurn(null)
+  }
+
+  // Animation frames don't run in every environment (tests, a tab in the background); a turn
+  // still lands after it should have finished.
   useEffect(() => {
-    if (!turn || turn.dragging) return
-    const timer = window.setTimeout(settle, 750)
+    if (!turn || turn.drag) return
+    const timer = window.setTimeout(() => settle(true), 1600)
     return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn])
 
-  function settle() {
-    setTurn((t) => {
-      if (!t || t.dragging) return t
-      if (t.p >= 1) setIndex(t.to)
-      return null
-    })
-  }
-
-  const page = (sheet: number) =>
-    sheet >= 0 && sheet < sheets ? (
-      <PocketPage binder={binder} cards={pageCards(ordered, perPage, sheet)} page={sheet} onInspect={onInspect} onAdd={() => setAdding(true)} />
+  const sheet = (n: number) =>
+    n >= 0 && n < sheets ? (
+      <div className="binder-sheet">
+        <PocketPage binder={binder} cards={pageCards(ordered, perPage, n)} page={n} onInspect={onInspect} onAdd={() => setAdding(true)} />
+      </div>
     ) : (
-      <div className="binder-page is-blank" />
+      <div className="binder-sheet">
+        <div className={`binder-page is-blank ${binder.style === "toploader" ? "is-toploader" : "is-sleeve"}`} />
+      </div>
     )
-  const cover = <BinderCover name={portfolio.name} binder={binder} />
-  // What lies open at a given index: the cover alone at 0, then two pockets pages (one on a phone).
-  const halves = (at: number): { left: React.ReactNode; right: React.ReactNode } => {
-    if (at === 0) return { left: null, right: cover }
-    const first = (at - 1) * spread
-    return narrow ? { left: null, right: page(first) } : { left: page(first), right: page(first + 1) }
+  const liner = (side: "front" | "back") => <BinderLiner name={portfolio.name} binder={binder} side={side} />
+  const cover = (live: boolean) =>
+    live && draft ? (
+      <StickerBoard portfolio={portfolio} binder={binder} draft={draft} chosen={chosen} onChoose={setChosen} onChange={setDraft} />
+    ) : live ? (
+      <button type="button" className="binder-cover-btn" aria-label={`Open ${portfolio.name}`} onClick={() => turnTo(1)}>
+        <BinderCover name={portfolio.name} binder={binder} />
+      </button>
+    ) : (
+      <BinderCover name={portfolio.name} binder={binder} />
+    )
+  // Wide, the inside reads: front liner, page 1, page 2 … then the back liner.
+  const leafSide = (k: number) => (k === 0 ? liner("front") : k <= sheets ? sheet(k - 1) : liner("back"))
+  const opening_ = (at: number): Opening => {
+    if (at === 0) return { left: null, right: cover(true) }
+    if (narrow) return { left: null, right: sheet(at - 1) }
+    return { left: leafSide(2 * at - 2), right: leafSide(2 * at - 1) }
+  }
+  const leaf = (at: number): Leaf => {
+    if (narrow) return { front: at === 0 ? cover(false) : sheet(at - 1), back: at === 0 ? liner("front") : <div className="binder-sheet is-back" />, stiff: at === 0 }
+    return { front: at === 0 ? cover(false) : leafSide(2 * at - 1), back: leafSide(2 * at), stiff: at === 0 }
   }
 
   const shown = turn ? turn.to : index
-  const label = shown === 0 ? "Cover" : `Page ${(shown - 1) * spread + 1} of ${sheets}`
+  const pagesAt = (at: number) => {
+    if (at === 0) return []
+    if (narrow) return [at]
+    return [2 * at - 2, 2 * at - 1].filter((k) => k >= 1 && k <= sheets)
+  }
+  const visible = pagesAt(shown)
+  const label = shown === 0 ? "Cover" : visible.length === 2 ? `Pages ${visible[0]}–${visible[1]} of ${sheets}` : `Page ${visible[0] ?? sheets} of ${sheets}`
+
+  function decorate() {
+    setDraft(binder.stickers)
+    turnTo(0)
+  }
 
   return (
     <section
       ref={desk}
       tabIndex={-1}
-      className="binder-desk"
+      className={`binder-desk ${draft ? "is-decorating" : ""}`}
       aria-label={`${portfolio.name} binder`}
+      style={{ ["--cover" as string]: binder.coverColor }}
       onKeyDown={(event) => {
         // Keys pressed in its dialogs (rendered elsewhere in the page) aren't for the pages.
         if (!event.currentTarget.contains(event.target as Node) || adding || customizing) return
+        if (draft) {
+          if (event.key === "Escape") {
+            event.preventDefault()
+            setDraft(null)
+          }
+          return
+        }
         if (event.key === "ArrowRight") turnTo(shown + 1)
         if (event.key === "ArrowLeft") turnTo(shown - 1)
         if (event.key === "Escape" && onBack) {
@@ -188,11 +231,14 @@ function BinderDesk({
               [bookcase]
             </Button>
           )}
-          <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0}>
+          <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0 || Boolean(draft)}>
             [← prev]
           </Button>
-          <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex}>
+          <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex || Boolean(draft)}>
             [next →]
+          </Button>
+          <Button className="tui-text-btn" aria-label="Decorate the cover with stickers" onClick={decorate} disabled={Boolean(draft)}>
+            [stickers]
           </Button>
           <Button className="tui-text-btn" aria-label="Customize cover" onClick={() => setCustomizing(true)}>
             [cover]
@@ -205,16 +251,33 @@ function BinderDesk({
           </Button>
         </div>
       </header>
-      <FlipStage
-        binder={binder}
+      <BookStage
         narrow={narrow}
+        thick={binder.style === "toploader"}
         index={index}
         maxIndex={maxIndex}
         turn={turn}
-        halves={halves}
-        onDrag={setTurn}
+        opening={opening_}
+        leaf={leaf}
+        locked={Boolean(draft)}
+        onBegin={setTurn}
         onSettle={settle}
       />
+      {draft ? (
+        <StickerTray
+          portfolio={portfolio}
+          binder={binder}
+          draft={draft}
+          chosen={chosen}
+          onChoose={setChosen}
+          onChange={setDraft}
+          onDone={() => setDraft(null)}
+        />
+      ) : (
+        <p className="binder-hint tui-dim">
+          {shown === 0 ? "tap the cover to open it · [stickers] to decorate it" : "drag a page to turn it · ← → keys"}
+        </p>
+      )}
       <p className="sr-only" aria-live="polite">
         {label}
       </p>
@@ -236,6 +299,205 @@ function BinderDesk({
         />
       )}
     </section>
+  )
+}
+
+// Saves a binder's look (everything but which cards are in it, which the slots carry as they are).
+async function saveBinder(portfolio: Portfolio, binder: BinderConfig) {
+  const data = new FormData()
+  data.set("id", portfolio.id)
+  data.set("name", portfolio.name)
+  data.set("description", portfolio.description)
+  data.set("parentId", portfolio.parentId ?? "root")
+  data.set("place", "binder")
+  data.set("grid", binder.grid)
+  data.set("style", binder.style)
+  data.set("texture", binder.texture)
+  data.set("coverColor", binder.coverColor)
+  data.set("spine", binder.spine)
+  data.set("stickers", JSON.stringify(binder.stickers))
+  data.set("slots", JSON.stringify(binder.slots))
+  return savePortfolio(data)
+}
+
+// A new sticker goes on the clearest bit of the cover, away from the title and the others.
+function newSticker(preset: (typeof STICKER_PRESETS)[number], existing: BinderSticker[]): BinderSticker {
+  const n = existing.length
+  const spots = [0.3, 0.5, 0.7].flatMap((x) => [0.38, 0.52, 0.66, 0.8].map((y) => ({ x, y })))
+  const room = (spot: { x: number; y: number }) => Math.min(1, ...existing.map((sticker) => Math.hypot(sticker.x - spot.x, (sticker.y - spot.y) * 1.35)))
+  const spot = spots.reduce((best, candidate) => (room(candidate) > room(best) + 0.001 ? candidate : best))
+  return {
+    id: `s${Date.now().toString(36)}-${preset.id}`,
+    stickerId: preset.id,
+    label: preset.label,
+    x: spot.x,
+    y: spot.y,
+    scale: 1,
+    rotation: preset.id.startsWith("tape") ? -8 : ((n * 37) % 21) - 10,
+  }
+}
+
+// The shut cover, with its stickers loose to drag about. Arrow keys nudge the one in focus.
+function StickerBoard({
+  portfolio,
+  binder,
+  draft,
+  chosen,
+  onChoose,
+  onChange,
+}: {
+  portfolio: Portfolio
+  binder: BinderConfig
+  draft: BinderSticker[]
+  chosen: string | null
+  onChoose: (id: string) => void
+  onChange: (next: BinderSticker[]) => void
+}) {
+  const board = useRef<HTMLDivElement>(null)
+
+  function place(id: string, clientX: number, clientY: number) {
+    const bounds = board.current?.getBoundingClientRect()
+    if (!bounds) return
+    const x = Math.min(0.97, Math.max(0.03, (clientX - bounds.left) / bounds.width))
+    const y = Math.min(0.97, Math.max(0.03, (clientY - bounds.top) / bounds.height))
+    onChange(draft.map((sticker) => (sticker.id === id ? { ...sticker, x, y } : sticker)))
+  }
+
+  return (
+    <div ref={board} className="binder-sticker-board">
+      <BinderCover name={portfolio.name} binder={{ ...binder, stickers: [] }}>
+        {draft.map((sticker) => (
+          <button
+            key={sticker.id}
+            type="button"
+            className={`binder-drag ${sticker.id === chosen ? "is-chosen" : ""}`}
+            style={{ left: `${sticker.x * 100}%`, top: `${sticker.y * 100}%` }}
+            aria-pressed={sticker.id === chosen}
+            onFocus={() => onChoose(sticker.id)}
+            aria-label={`Move ${sticker.label || sticker.stickerId}`}
+            onPointerDown={(event) => {
+              event.stopPropagation()
+              event.currentTarget.setPointerCapture(event.pointerId)
+              event.currentTarget.focus()
+            }}
+            onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && place(sticker.id, event.clientX, event.clientY)}
+            onKeyDown={(event) => {
+              const step = event.shiftKey ? 0.08 : 0.02
+              const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+              const move = moves[event.key]
+              if (!move) return
+              event.preventDefault()
+              event.stopPropagation()
+              onChange(
+                draft.map((entry) =>
+                  entry.id === sticker.id
+                    ? { ...entry, x: Math.min(0.97, Math.max(0.03, entry.x + move[0])), y: Math.min(0.97, Math.max(0.03, entry.y + move[1])) }
+                    : entry,
+                ),
+              )
+            }}
+          >
+            <StickerMark sticker={{ ...sticker, x: 0.5, y: 0.5 }} />
+          </button>
+        ))}
+      </BinderCover>
+    </div>
+  )
+}
+
+// Under the shut cover while decorating: the sticker sheet to peel from, and the last sticker's tools.
+function StickerTray({
+  portfolio,
+  binder,
+  draft,
+  chosen,
+  onChoose,
+  onChange,
+  onDone,
+}: {
+  portfolio: Portfolio
+  binder: BinderConfig
+  draft: BinderSticker[]
+  chosen: string | null
+  onChoose: (id: string | null) => void
+  onChange: (next: BinderSticker[]) => void
+  onDone: () => void
+}) {
+  const [pending, setPending] = useState(false)
+  // The sticker the tools work on: the one last touched, or the newest.
+  const last = draft.find((sticker) => sticker.id === chosen) ?? draft.at(-1) ?? null
+  const patch = (next: Partial<BinderSticker>) => last && onChange(draft.map((sticker) => (sticker.id === last.id ? { ...sticker, ...next } : sticker)))
+  const name = last ? last.label || last.stickerId : ""
+
+  async function save() {
+    setPending(true)
+    const result = await saveBinder(portfolio, { ...binder, stickers: draft })
+    setPending(false)
+    if (!result.ok) {
+      toast.error("Couldn't save the stickers", { description: result.error })
+      return
+    }
+    toast("Stickers saved")
+    onDone()
+  }
+
+  return (
+    <div className="binder-tray" role="group" aria-label="Stickers">
+      <p className="tui-dim">tap a sticker to stick it on, then drag it where you want it</p>
+      <ul className="binder-tray-sheet">
+        {STICKER_PRESETS.map((preset) => (
+          <li key={preset.id}>
+            <button
+              type="button"
+              className={`binder-tray-item ${preset.id.startsWith("tape") ? "is-tape" : ""}`}
+              aria-label={`Add ${preset.label} sticker`}
+              disabled={draft.length >= 24}
+              onClick={() => {
+                const sticker = newSticker(preset, draft)
+                onChange([...draft, sticker])
+                onChoose(sticker.id)
+              }}
+            >
+              <span className="binder-tray-art">
+                <StickerMark sticker={{ id: preset.id, stickerId: preset.id, label: preset.label, x: 0.5, y: 0.5, scale: 1, rotation: 0 }} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="binder-tray-tools">
+        {last && (
+          <>
+            <span className="tui-dim">{name}</span>
+            <Button className="tui-text-btn" aria-label={`Shrink ${name}`} onClick={() => patch({ scale: Math.max(0.4, last.scale - 0.15) })}>
+              [−]
+            </Button>
+            <Button className="tui-text-btn" aria-label={`Enlarge ${name}`} onClick={() => patch({ scale: Math.min(2.4, last.scale + 0.15) })}>
+              [+]
+            </Button>
+            <Button className="tui-text-btn" aria-label={`Turn ${name} left`} onClick={() => patch({ rotation: Math.max(-180, last.rotation - 15) })}>
+              [↺]
+            </Button>
+            <Button className="tui-text-btn" aria-label={`Turn ${name} right`} onClick={() => patch({ rotation: Math.min(180, last.rotation + 15) })}>
+              [↻]
+            </Button>
+            <Button className="tui-text-btn" aria-label={`Peel off ${name}`} onClick={() => {
+                onChange(draft.filter((sticker) => sticker.id !== last.id))
+                onChoose(null)
+              }}>
+              [peel off]
+            </Button>
+          </>
+        )}
+        <span className="binder-tray-spacer" />
+        <Button className="tui-text-btn" aria-label="Cancel stickers" onClick={onDone}>
+          [cancel]
+        </Button>
+        <Button data-variant="solid" aria-label="Save stickers" disabled={pending} onClick={() => save()}>
+          {pending ? "saving…" : "done"}
+        </Button>
+      </div>
+    </div>
   )
 }
 
@@ -268,7 +530,7 @@ function PocketPage({
   const side = Number(binder.grid[0])
   const slots = Array.from({ length: side * side }, (_, index) => cards[index] ?? null)
   return (
-    <div className={`binder-page ${binder.style === "toploader" ? "is-toploader" : "is-sleeve"}`} style={{ gridTemplateColumns: `repeat(${side}, minmax(0, 1fr))` }}>
+    <div className={`binder-page ${binder.style === "toploader" ? "is-toploader" : "is-sleeve"}`} style={{ gridTemplateColumns: `repeat(${side}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${side}, minmax(0, 1fr))` }}>
       {slots.map((card, index) =>
         card ? (
           <button key={card.id} type="button" className="binder-pocket" aria-label={`Open ${card.name}`} onClick={() => onInspect(card.id)}>
@@ -280,121 +542,6 @@ function PocketPage({
           </button>
         ),
       )}
-    </div>
-  )
-}
-
-// The open binder. A page turns on the spine: forward, the right-hand page lifts and lays over
-// to the left, showing the next spread's left page on its back; back, the reverse. On a phone,
-// one page shows and turns away to the left. Drag a page to turn it by hand.
-function FlipStage({
-  binder,
-  narrow,
-  index,
-  maxIndex,
-  turn,
-  halves,
-  onDrag,
-  onSettle,
-}: {
-  binder: BinderConfig
-  narrow: boolean
-  index: number
-  maxIndex: number
-  turn: Turn | null
-  halves: (at: number) => { left: React.ReactNode; right: React.ReactNode }
-  onDrag: (turn: Turn | null) => void
-  onSettle: () => void
-}) {
-  const origin = useRef<{ x: number; t: number; width: number; forward: boolean } | null>(null)
-
-  // A drag only becomes a page turn once it has moved, so a tap on a pocket still opens the card.
-  function pointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (turn) return
-    const bounds = event.currentTarget.getBoundingClientRect()
-    const forward = narrow || event.clientX > bounds.left + bounds.width / 2
-    origin.current = { x: event.clientX, t: performance.now(), width: narrow ? bounds.width : bounds.width / 2, forward }
-  }
-
-  function pointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    const start = origin.current
-    if (!start) return
-    const dx = event.clientX - start.x
-    if (!turn) {
-      if (Math.abs(dx) < 10) return
-      const forward = narrow ? dx < 0 : start.forward
-      const to = index + (forward ? 1 : -1)
-      if (to < 0 || to > maxIndex) {
-        origin.current = null
-        return
-      }
-      event.currentTarget.setPointerCapture(event.pointerId)
-      onDrag({ from: index, to, p: 0, dragging: true })
-      return
-    }
-    if (!turn.dragging) return
-    const delta = dx / start.width / (narrow ? 1 : 2)
-    const p = Math.min(1, Math.max(0, turn.to > turn.from ? -delta : delta))
-    onDrag({ ...turn, p })
-  }
-
-  function pointerUp() {
-    const start = origin.current
-    origin.current = null
-    if (!start || !turn?.dragging) return
-    const dt = Math.max(1, performance.now() - start.t)
-    const done = turn.p > 0.4 || turn.p / dt > 0.0012
-    if (turn.p === 0) {
-      onDrag(null)
-      return
-    }
-    onDrag({ ...turn, dragging: false, p: done ? 1 : 0 })
-  }
-
-  const forward = turn ? turn.to > turn.from : true
-  // Forward from i: the left page stays, the next spread's right page lies under the turning
-  // page, which shows this right page on its front and the next left page on its back. Back from
-  // i is the mirror image.
-  const earlier = halves(turn ? Math.min(turn.from, turn.to) : index)
-  const later = turn ? halves(Math.max(turn.from, turn.to)) : earlier
-  // On a phone, the page turning forward uncovers the next; turning back, the earlier page swings in over this one.
-  const under = turn && narrow ? halves(forward ? turn.to : turn.from).right : null
-  const leafFront = turn ? (narrow ? (forward ? halves(turn.from).right : halves(turn.to).right) : forward ? earlier.right : later.left) : null
-  const leafBack = turn && !narrow ? (forward ? later.left : earlier.right) : null
-  const angle = turn ? (narrow ? -180 * (forward ? turn.p : 1 - turn.p) : (forward ? -180 : 180) * turn.p) : 0
-
-  return (
-    <div
-      className={`binder-stage ${binder.style === "toploader" ? "is-toploader" : ""} ${narrow ? "is-narrow" : ""}`}
-      style={{ ["--n" as string]: binder.grid[0] }}
-      onPointerDown={pointerDown}
-      onPointerMove={pointerMove}
-      onPointerUp={pointerUp}
-      onPointerCancel={() => turn?.dragging && onDrag({ ...turn, dragging: false, p: 0 })}
-    >
-      <div className={`binder-book ${index === 0 && !turn ? "is-closed" : ""}`}>
-        {!narrow && (
-          <>
-            <div className={`binder-stack is-left ${binder.style === "toploader" ? "is-thick" : ""}`} />
-            <div className={`binder-stack is-right ${binder.style === "toploader" ? "is-thick" : ""}`} />
-          </>
-        )}
-        {!narrow && <div className="binder-half is-left">{earlier.left}</div>}
-        <div className="binder-half is-right">{narrow ? (turn ? under : earlier.right) : later.right}</div>
-        {!narrow && (earlier.left || turn) && <div className="binder-gutter" />}
-        {turn && (
-          <div
-            className={`binder-leaf ${narrow ? "is-whole" : forward ? "is-right" : "is-left"} ${turn.dragging ? "is-dragging" : ""}`}
-            style={{ transform: `rotateY(${angle}deg)`, ["--turn" as string]: String(turn.p) }}
-            onTransitionEnd={(event) => {
-              if (event.target === event.currentTarget && event.propertyName === "transform") onSettle()
-            }}
-          >
-            <div className="binder-face">{leafFront}</div>
-            <div className="binder-face is-back">{leafBack}</div>
-          </div>
-        )}
-      </div>
     </div>
   )
 }
@@ -468,21 +615,8 @@ function CustomizeCover({ portfolio, binder, onClose }: { portfolio: Portfolio; 
   }
 
   async function save() {
-    const data = new FormData()
-    data.set("id", portfolio.id)
-    data.set("name", portfolio.name)
-    data.set("description", portfolio.description)
-    data.set("parentId", portfolio.parentId ?? "root")
-    data.set("place", "binder")
-    data.set("grid", draft.grid)
-    data.set("style", draft.style)
-    data.set("texture", draft.texture)
-    data.set("coverColor", draft.coverColor)
-    data.set("spine", draft.spine)
-    data.set("stickers", JSON.stringify(draft.stickers))
-    data.set("slots", JSON.stringify(draft.slots))
     setPending(true)
-    const result = await savePortfolio(data)
+    const result = await saveBinder(portfolio, draft)
     setPending(false)
     if (!result.ok) {
       toast.error("Couldn't save the cover", { description: result.error })

@@ -1897,15 +1897,299 @@ a[data-slot="button"] {
   min-width: 0;
 }
 
+/* --- The binder on the desk: a real one, open or shut, turning its pages. --- */
+
+/* Grain for the materials, as tiles of SVG noise that blend into the cover colour. --g is one
+   grain unit: a pixel on the shelf, and scaled with the cover everywhere else. */
+:root {
+  --noise-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  --noise-pebble: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.24' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.6' intercept='-0.8'/%3E%3CfeFuncG type='linear' slope='2.6' intercept='-0.8'/%3E%3CfeFuncB type='linear' slope='2.6' intercept='-0.8'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+
+.binder-tex { --g: 1px; }
+
+/* Tile sizes snap to whole pixels, or the tiles show seams. */
+.binder-tex-leather {
+  background-image: var(--noise-pebble), var(--noise-fine);
+  background-size: round(calc(var(--g) * 120), 1px) round(calc(var(--g) * 120), 1px), round(calc(var(--g) * 70), 1px) round(calc(var(--g) * 70), 1px);
+  background-blend-mode: soft-light, overlay;
+}
+.binder-tex-vinyl {
+  background-image: var(--noise-fine);
+  background-size: round(calc(var(--g) * 60), 1px) round(calc(var(--g) * 60), 1px);
+  background-blend-mode: soft-light;
+}
+.binder-tex-nylon {
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.13) 0 var(--g), rgb(0 0 0 / 0.22) var(--g) calc(var(--g) * 2.4)),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 calc(var(--g) * 1.2), rgb(0 0 0 / 0.2) calc(var(--g) * 1.2) calc(var(--g) * 2.8)),
+    var(--noise-fine);
+  background-size: auto, auto, round(calc(var(--g) * 70), 1px) round(calc(var(--g) * 70), 1px);
+  background-blend-mode: overlay, overlay, overlay;
+}
+.binder-tex-carbon {
+  background-image:
+    linear-gradient(45deg, rgb(0 0 0 / 0.5) 25%, transparent 25% 75%, rgb(0 0 0 / 0.5) 75%),
+    linear-gradient(-45deg, rgb(255 255 255 / 0.14) 25%, transparent 25% 75%, rgb(255 255 255 / 0.14) 75%),
+    var(--noise-fine);
+  background-size: round(calc(var(--g) * 7), 1px) round(calc(var(--g) * 7), 1px), round(calc(var(--g) * 7), 1px) round(calc(var(--g) * 7), 1px), round(calc(var(--g) * 70), 1px) round(calc(var(--g) * 70), 1px);
+  background-blend-mode: normal, overlay, overlay;
+}
+.binder-tex-linen {
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.08) 0 calc(var(--g) * 0.8), transparent calc(var(--g) * 0.8) calc(var(--g) * 2.2)),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.2) 0 calc(var(--g) * 0.8), transparent calc(var(--g) * 0.8) calc(var(--g) * 2.6)),
+    var(--noise-fine);
+  background-size: auto, auto, round(calc(var(--g) * 90), 1px) round(calc(var(--g) * 90), 1px);
+  background-blend-mode: overlay, overlay, soft-light;
+}
+.binder-tex-holo {
+  background-image: var(--noise-fine), linear-gradient(115deg, #ffb3ec, #a5ecff 22%, #fff6a8 44%, #b7ffc4 64%, #d2b8ff 82%, #ffb3ec);
+  background-size: round(calc(var(--g) * 50), 1px) round(calc(var(--g) * 50), 1px), 100% 100%;
+  background-blend-mode: overlay, normal;
+}
+
+/* The cover. */
+.binder-cover {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 0.74;
+  overflow: hidden;
+  border-radius: 1.4% 3.4% 3.4% 1.4% / 1% 2.5% 2.5% 1%;
+  color: #f5f5f5;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.65);
+}
+
+/* (cqw inside the cover means the cover's width; on the cover itself it would mean the page's.) */
+.cover-skin {
+  --g: 0.42cqw;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* Padded board: lit along the top, rounding off into shadow at the bottom and sides. */
+  box-shadow:
+    inset 0 0.7cqw 0.6cqw -0.3cqw rgb(255 255 255 / 0.2),
+    inset 0 -1.2cqw 1.6cqw -0.4cqw rgb(0 0 0 / 0.55),
+    inset 1cqw 0 1.2cqw -0.7cqw rgb(0 0 0 / 0.45),
+    inset -1cqw 0 1.2cqw -0.7cqw rgb(0 0 0 / 0.5);
+}
+
+.binder-spine-face {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  color: #f5f5f5;
+}
+
+/* Where the board meets the spine, the cover is creased so it can open. */
+.cover-hinge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5.5cqw;
+  width: 3cqw;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.08) 32%, rgb(255 255 255 / 0.13) 52%, rgb(0 0 0 / 0.28) 78%, transparent);
+  pointer-events: none;
+}
+
+.cover-stitch {
+  position: absolute;
+  inset: 3.4cqw 3.4cqw 3.4cqw 11cqw;
+  border: 0.45cqw dashed color-mix(in oklab, var(--cover, #222) 40%, #efe6d2);
+  border-radius: 2.2cqw;
+  opacity: 0.7;
+  filter: drop-shadow(0 0.28cqw 0 rgb(0 0 0 / 0.5));
+  pointer-events: none;
+}
+
+/* A toploader binder zips shut round its three open sides. */
+.cover-zip {
+  --tape: color-mix(in oklab, var(--cover, #222) 25%, #0b0b0b);
+  --teeth: repeating-linear-gradient(90deg, #d9d9d9 0 0.5cqw, #7a7a7a 0.5cqw 0.68cqw, transparent 0.68cqw 1.15cqw);
+  --teeth-v: repeating-linear-gradient(180deg, #d9d9d9 0 0.5cqw, #7a7a7a 0.5cqw 0.68cqw, transparent 0.68cqw 1.15cqw);
+  position: absolute;
+  inset: 1.8cqw 1.8cqw 1.8cqw 9.5cqw;
+  overflow: hidden;
+  border-radius: 2.6cqw;
+  pointer-events: none;
+}
+
+.cover-zip::before,
+.cover-zip::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.cover-zip::before {
+  background:
+    var(--teeth) 0 1.05cqw / 100% 1.3cqw no-repeat,
+    var(--teeth) 0 calc(100% - 1.05cqw) / 100% 1.3cqw no-repeat,
+    linear-gradient(var(--tape), var(--tape)) 0 0 / 100% 3.4cqw no-repeat,
+    linear-gradient(var(--tape), var(--tape)) 0 100% / 100% 3.4cqw no-repeat;
+  filter: drop-shadow(0 0.3cqw 0.3cqw rgb(0 0 0 / 0.5));
+}
+
+.cover-zip::after {
+  background:
+    var(--teeth-v) calc(100% - 1.05cqw) 0 / 1.3cqw 100% no-repeat,
+    linear-gradient(var(--tape), var(--tape)) 100% 0 / 3.4cqw 100% no-repeat;
+  filter: drop-shadow(-0.3cqw 0 0.3cqw rgb(0 0 0 / 0.45));
+}
+
+.cover-zip-pull {
+  position: absolute;
+  z-index: 1;
+  top: 0.6cqw;
+  right: 14cqw;
+  width: 3.4cqw;
+  height: 8.5cqw;
+  border-radius: 1.1cqw 1.1cqw 1.7cqw 1.7cqw;
+  background:
+    radial-gradient(circle at 50% 72%, #111 0 0.7cqw, transparent 0.8cqw),
+    linear-gradient(90deg, #6d6d6d, #f2f2f2 35%, #a8a8a8 60%, #5a5a5a);
+  box-shadow: 0 0.6cqw 0.8cqw rgb(0 0 0 / 0.6);
+}
+
+/* The elastic strap that keeps a portfolio shut. */
+.cover-strap {
+  position: absolute;
+  top: 0;
+  right: 6.5cqw;
+  bottom: 0;
+  width: 6.2cqw;
+  background:
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.07) 0 0.35cqw, transparent 0.35cqw 0.8cqw),
+    linear-gradient(90deg, #070707, #262626 32%, #1b1b1b 62%, #050505);
+  box-shadow: -0.9cqw 0 1.3cqw rgb(0 0 0 / 0.5), 0.7cqw 0 1.1cqw rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+.binder-cover-title {
+  position: absolute;
+  top: 13%;
+  right: 15cqw;
+  left: 14cqw;
+  color: transparent;
+  background: linear-gradient(100deg, #8a8a8a, #f6f6f6 28%, #9c9c9c 48%, #ffffff 64%, #7c7c7c);
+  background-clip: text;
+  -webkit-background-clip: text;
+  filter: drop-shadow(0 0.3cqw 0.15cqw rgb(0 0 0 / 0.6));
+  font-size: 7.6cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.binder-cover.is-toploader .binder-cover-title { right: 9cqw; top: 15%; }
+
+.binder-grid-badge {
+  position: absolute;
+  right: 15cqw;
+  bottom: 6cqw;
+  border: 0.3cqw solid rgb(236 236 236 / 0.75);
+  border-radius: 0.6cqw;
+  padding: 0.2cqw 1.4cqw;
+  color: rgb(236 236 236 / 0.85);
+  box-shadow: inset 0 0.3cqw 0.4cqw rgb(0 0 0 / 0.45);
+  font-size: max(8px, 3.6cqw);
+  text-shadow: 0 0.2cqw 0.2cqw rgb(0 0 0 / 0.6);
+}
+
+.binder-cover.is-toploader .binder-grid-badge { right: 9cqw; bottom: 8cqw; }
+
+/* Light from up and to the left, over everything on the cover, stickers included. */
+.cover-light {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(130% 90% at 16% -6%, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.05) 38%, transparent 60%),
+    linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 0.26)),
+    radial-gradient(150% 115% at 50% 45%, transparent 58%, rgb(0 0 0 / 0.38));
+  pointer-events: none;
+}
+
+.cover-vinyl .cover-light,
+.cover-holo .cover-light {
+  background:
+    linear-gradient(118deg, transparent 28%, rgb(255 255 255 / 0.18) 36%, rgb(255 255 255 / 0.05) 44%, transparent 50%),
+    radial-gradient(130% 90% at 16% -6%, rgb(255 255 255 / 0.22), transparent 55%),
+    linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 0.24)),
+    radial-gradient(150% 115% at 50% 45%, transparent 58%, rgb(0 0 0 / 0.34));
+}
+
+/* Stickers: printed vinyl, die-cut with a white border, lying a hair off the cover. */
+.binder-sticker,
+.binder-drag {
+  position: absolute;
+}
+
+.binder-sticker { display: grid; width: 13.75cqw; height: 13.75cqw; place-items: center; }
+.binder-sticker svg { width: 100%; height: 100%; overflow: visible; }
+.binder-sticker.is-die-cut {
+  filter:
+    drop-shadow(0.42cqw 0 0 #fafafa) drop-shadow(-0.42cqw 0 0 #fafafa) drop-shadow(0 0.42cqw 0 #fafafa) drop-shadow(0 -0.42cqw 0 #fafafa)
+    drop-shadow(0 0.6cqw 0.6cqw rgb(0 0 0 / 0.55));
+}
+
+.binder-sticker.is-tape {
+  width: auto;
+  height: auto;
+  filter: drop-shadow(0 0.4cqw 0.5cqw rgb(0 0 0 / 0.5));
+}
+
+/* A strip of label tape, torn at both ends. */
+.binder-tape-text {
+  display: block;
+  padding: 0.9cqw 3cqw;
+  background-color: #efe2bb;
+  background-image: var(--noise-fine, none), linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 40%, rgb(0 0 0 / 0.08));
+  background-size: 30cqw 30cqw, 100% 100%;
+  background-blend-mode: soft-light, normal;
+  clip-path: polygon(0 6%, 2.5% 0, 97% 3%, 100% 18%, 98.5% 52%, 100% 86%, 97.5% 100%, 3% 96%, 0 80%, 1.5% 48%);
+  color: #1c1c1c;
+  font-size: 3.9cqw;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  opacity: 0.95;
+  white-space: nowrap;
+}
+
+/* Decorating: the stickers come loose to drag about. */
+.binder-drag {
+  z-index: 2;
+  width: 13.75cqw;
+  height: 13.75cqw;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.binder-drag:active { cursor: grabbing; }
+.binder-drag .binder-sticker { pointer-events: none; }
+.binder-drag.is-chosen { outline: 1px dashed rgb(255 255 255 / 0.75); outline-offset: 1cqw; }
+.binder-drag:focus-visible { outline: 2px solid #fff; outline-offset: 1cqw; }
+
+/* The desk the binder lies on: lit from above, so its shadow shows. */
 .binder-stage {
-  --page-ar: 0.72; /* a page of pockets, width / height */
-  --book-h: min(66vh, 640px);
+  --page-ar: 0.74; /* one side of the open binder, width / height */
+  --book-h: min(68vh, 660px);
+  position: relative;
   display: grid;
   min-width: 0;
   max-width: 100%;
   place-items: center;
-  padding: 14px 0 6px;
-  perspective: 2200px;
+  overflow: clip;
+  padding: 24px 0 34px;
+  background: radial-gradient(ellipse 62% 72% at 50% 44%, #171717, #080808 62%, #000 86%);
+  perspective: 2600px;
   touch-action: pan-y;
   user-select: none;
 }
@@ -1917,145 +2201,187 @@ a[data-slot="button"] {
   transform-style: preserve-3d;
 }
 
-.binder-stage.is-narrow { --book-h: min(70vh, 560px); }
-.binder-stage.is-narrow .binder-book { width: min(100%, calc(var(--book-h) * var(--page-ar))); aspect-ratio: var(--page-ar); }
+/* Shut, the cover (on the right half) sits in the middle of the desk. */
+.binder-book.is-closed { transform: translateX(-25%); }
 
+.binder-stage.is-narrow { --book-h: min(66vh, 560px); padding: 16px 0 24px; }
+.binder-stage.is-narrow .binder-book { width: min(100%, calc(var(--book-h) * var(--page-ar))); aspect-ratio: var(--page-ar); }
+.binder-stage.is-narrow .binder-book.is-closed { transform: none; }
+
+.binder-shadow {
+  position: absolute;
+  top: 3%;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3%;
+  box-shadow: 0 3vh 6vh rgb(0 0 0 / 0.9), 0 0.8vh 1.6vh rgb(0 0 0 / 0.75);
+  pointer-events: none;
+}
+
+.binder-book.is-closed .binder-shadow { left: 50%; }
+.binder-stage.is-narrow .binder-shadow { left: 0; }
+
+/* Each half is a board: the cover's soft lining, edged by the cover itself. */
 .binder-half {
+  --board: color-mix(in oklab, var(--cover, #222) 26%, #0b0b0b);
   position: absolute;
   top: 0;
   bottom: 0;
   width: 50%;
   min-width: 0;
+  background-color: var(--board);
+  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 24px rgb(0 0 0 / 0.55);
 }
 
-.binder-half.is-left { left: 0; }
-.binder-half.is-right { right: 0; }
-.binder-stage.is-narrow .binder-half { width: 100%; }
+.binder-half.is-left { left: 0; border-radius: 1.6% 0 0 1.6% / 1.1% 0 0 1.1%; }
+.binder-half.is-right { right: 0; border-radius: 0 1.6% 1.6% 0 / 0 1.1% 1.1% 0; }
+.binder-stage.is-narrow .binder-half { width: 100%; border-radius: 1.6% / 1.1%; }
+.binder-book.is-closed .binder-half.is-right { background: none; box-shadow: none; }
 
-.binder-half > *,
-.binder-face > * {
+/* Pages curve down into the spine. */
+.binder-half::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  content: "";
+}
+.binder-half.is-left::after { background: linear-gradient(90deg, transparent 78%, rgb(0 0 0 / 0.18) 92%, rgb(0 0 0 / 0.5)); }
+.binder-half.is-right::after { background: linear-gradient(270deg, transparent 78%, rgb(0 0 0 / 0.18) 92%, rgb(0 0 0 / 0.5)); }
+.binder-book.is-closed .binder-half::after,
+.binder-stage.is-narrow .binder-half::after { display: none; }
+
+.binder-half > .binder-cover-btn,
+.binder-half > .binder-sticker-board,
+.binder-half > .binder-liner,
+.binder-slice > .binder-cover,
+.binder-slice > .binder-liner {
+  position: absolute;
+  inset: 0;
+}
+
+.binder-cover-btn {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 1.4% 3.4% 3.4% 1.4% / 1% 2.5% 2.5% 1%;
+  background: none;
+  cursor: pointer;
+}
+.binder-cover-btn:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+.binder-cover-btn > .binder-cover,
+.binder-sticker-board > .binder-cover,
+.binder-half > .binder-cover,
+.binder-slice > .binder-cover {
   width: 100%;
   height: 100%;
 }
 
-/* Closed, the cover lies on the right; the empty left shows the desk. */
-.binder-book.is-closed .binder-half.is-right { box-shadow: 0 24px 60px rgb(0 0 0 / 0.7); }
-
-.binder-leaf {
+/* A sheet of pockets, a little inside the board, with the spine side the narrower margin. */
+.binder-sheet {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 50%;
-  transform-style: preserve-3d;
-  transition: transform 0.62s cubic-bezier(0.45, 0.05, 0.2, 1);
-  pointer-events: none;
-  z-index: 2;
+  top: 2.6%;
+  right: 3.8%;
+  bottom: 2.6%;
+  left: 1.8%;
+  background: #090909;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 
-.binder-leaf.is-right { left: 50%; transform-origin: left center; }
-.binder-leaf.is-left { left: 0; transform-origin: right center; }
-.binder-leaf.is-whole { left: 0; width: 100%; transform-origin: left center; }
-.binder-leaf.is-dragging { transition: none; }
+.binder-half.is-left > .binder-sheet,
+.binder-face.is-back .binder-sheet { right: 1.8%; left: 3.8%; }
+.binder-stage.is-narrow .binder-sheet,
+.binder-stage.is-narrow .binder-face.is-back .binder-sheet { right: 3.5%; left: 3.5%; }
 
-.binder-face {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  backface-visibility: hidden;
-  background: #0a0a0a;
+.binder-sheet.is-back {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 1px), rgb(255 255 255 / 0.05) calc(33.3% - 1px) 33.3%),
+    repeating-linear-gradient(180deg, transparent 0 calc(33.3% - 1px), rgb(255 255 255 / 0.05) calc(33.3% - 1px) 33.3%),
+    #0c0c0c;
 }
 
-/* The page darkens as it lifts, like light falling off a curling sheet. */
-.binder-face::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgb(0 0 0 / calc(var(--turn, 0) * 0.35)), transparent 60%);
-  pointer-events: none;
-  content: "";
-}
-
-.binder-face.is-back { transform: rotateY(180deg); }
-.binder-face.is-back::after { background: linear-gradient(270deg, rgb(0 0 0 / calc((1 - var(--turn, 0)) * 0.45)), transparent 60%); }
-
+/* The pages not yet turned (and those already turned), seen edge-on past the sheet. */
 .binder-stack {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 7px;
-  background: repeating-linear-gradient(#2a2a2a 0 1px, #0a0a0a 1px 3px);
+  top: 3%;
+  bottom: 3%;
+  background: repeating-linear-gradient(90deg, #2f2f2f 0 1px, #0b0b0b 1px 2px);
 }
-
-.binder-stack.is-left { left: -7px; }
-.binder-stack.is-right { right: -7px; }
-.binder-stack.is-thick { width: 11px; }
-.binder-stack.is-thick.is-left { left: -11px; }
-.binder-stack.is-thick.is-right { right: -11px; }
+.binder-stack.is-right { right: calc(3.8% - var(--stack-r, 0px)); width: var(--stack-r, 0px); border-radius: 0 2px 2px 0; }
+.binder-stack.is-left { left: calc(3.8% - var(--stack-l, 0px)); width: var(--stack-l, 0px); border-radius: 2px 0 0 2px; }
+.binder-stage.is-narrow .binder-stack { display: none; }
 
 .binder-gutter {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -0.4%;
+  bottom: -0.4%;
   left: 50%;
   z-index: 1;
-  width: 18px;
+  width: 3.4%;
+  border-radius: 3px;
   transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.7) 40%, #2e2e2e 50%, rgb(0 0 0 / 0.7) 60%, transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--cover, #222) 55%, black) 18%, color-mix(in oklab, var(--cover, #222) 88%, white) 50%, color-mix(in oklab, var(--cover, #222) 55%, black) 82%, transparent);
   pointer-events: none;
 }
 
-.binder-cover,
-.binder-spine-face {
-  position: relative;
-  display: block;
-  min-height: 16rem;
-  overflow: hidden;
-  border: 1px solid #3a3a3a;
-  color: #f5f5f5;
-}
-
-/* Everything on a cover is sized against the cover's width, so stickers and type keep their place at any size. */
-.binder-cover { container-type: inline-size; }
-
-.binder-cover.is-toploader { box-shadow: inset 0 0 0 6px rgb(255 255 255 / 0.18), inset 0 0 0 8px rgb(0 0 0 / 0.45); }
-
-.binder-cover-title {
+.binder-gutter::before {
   position: absolute;
-  top: 12%;
-  right: 8%;
-  left: 8%;
-  font-size: 8.75cqw;
-  line-height: 1.1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  top: 1.5%;
+  bottom: 1.5%;
+  left: 30%;
+  right: 30%;
+  border-right: 1px dashed rgb(255 255 255 / 0.25);
+  border-left: 1px dashed rgb(255 255 255 / 0.25);
+  content: "";
 }
 
-.binder-grid-badge {
+/* The inside of a cover. */
+.binder-liner {
+  background-color: color-mix(in oklab, var(--cover, #222) 26%, #0b0b0b);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 90px 90px;
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 30px rgb(0 0 0 / 0.6);
+}
+.binder-liner.is-front { border-radius: 1.6% 0 0 1.6% / 1.1% 0 0 1.1%; }
+.binder-liner.is-back { border-radius: 0 1.6% 1.6% 0 / 0 1.1% 1.1% 0; }
+
+.binder-liner-stitch {
   position: absolute;
-  right: 3.1cqw;
-  bottom: 3.1cqw;
-  border: 1px solid currentColor;
-  padding: 0 1.6cqw;
-  font-size: max(9px, 3.9cqw);
+  inset: 4.5%;
+  border: 1px dashed rgb(255 255 255 / 0.16);
+  border-radius: 2%;
 }
 
-.binder-tex-leather { background-image: radial-gradient(circle at 20% 20%, rgb(255 255 255 / 0.08) 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, rgb(0 0 0 / 0.25) 0 1px, transparent 1.6px); background-size: 7px 7px, 9px 9px; }
-.binder-tex-vinyl { background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), transparent 30%, rgb(0 0 0 / 0.25)); }
-.binder-tex-nylon { background-image: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 4px), repeating-linear-gradient(0deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 4px); }
-.binder-tex-carbon { background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.08) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.35) 0 2px, transparent 2px 6px); }
-.binder-tex-linen { background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(0 0 0 / 0.18) 0 1px, transparent 1px 3px); }
-.binder-tex-holo { background-image: conic-gradient(from 20deg, #7dd3fc, #f0abfc, #fde68a, #86efac, #7dd3fc); }
+.binder-liner-mark {
+  position: absolute;
+  right: 0;
+  bottom: 9%;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  color: rgb(255 255 255 / 0.2);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.binder-liner-mark span:first-child { font-size: 16px; font-weight: 700; }
 
+/* Pockets: clear plastic welded into a black page, each catching the light. */
 .binder-page {
   display: grid;
   grid-template-rows: repeat(var(--n, 3), minmax(0, 1fr));
-  gap: 6px;
+  gap: 3%;
+  height: 100%;
   min-width: 0;
-  padding: 8px;
-  background: #0a0a0a;
-  border: 1px solid #2a2a2a;
+  padding: 4% 4.5%;
+  background: #080808;
 }
 
-.binder-page.is-blank { background: #0c0c0c; }
+.binder-page.is-blank { background: #0a0a0a; }
 
 .binder-pocket {
   position: relative;
@@ -2064,27 +2390,171 @@ a[data-slot="button"] {
   min-height: 0;
   place-items: center;
   overflow: hidden;
-  border: 1px solid #5a5a5a;
-  background: #111;
-  color: #eee;
+  border: 0;
+  border-radius: 2px;
+  padding: 0;
+  background: #030303;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  color: #666;
   font: inherit;
   text-align: center;
+  cursor: pointer;
 }
 
-.binder-page.is-sleeve .binder-pocket { box-shadow: inset 8px 0 0 rgb(255 255 255 / 0.04); }
-.binder-page.is-toploader .binder-pocket {
-  border-width: 3px;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35), inset 0 7px 0 rgb(255 255 255 / 0.12);
+.binder-pocket::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(126deg, rgb(255 255 255 / 0.12) 0%, rgb(255 255 255 / 0.03) 24%, transparent 32%, transparent 60%, rgb(255 255 255 / 0.07) 68%, transparent 76%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.16);
+  pointer-events: none;
+  content: "";
+}
+
+/* A side-loading sleeve has its opening down the outer edge. */
+.binder-page.is-sleeve .binder-pocket::before {
+  position: absolute;
+  top: 4%;
+  right: 2.5%;
+  bottom: 4%;
+  width: 1px;
+  background: rgb(255 255 255 / 0.12);
+  content: "";
+}
+
+.binder-page.is-toploader .binder-pocket { background: #050505; }
+.binder-page.is-toploader .binder-pocket::after {
+  background: linear-gradient(126deg, rgb(255 255 255 / 0.16) 0%, transparent 30%, transparent 62%, rgb(255 255 255 / 0.08) 70%, transparent 78%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.18),
+    inset 0 0 0 3px rgb(255 255 255 / 0.06),
+    inset 0 0 0 4px rgb(0 0 0 / 0.55),
+    inset 0 5px 4px -3px rgb(255 255 255 / 0.15);
 }
 
 .binder-pocket img {
   position: absolute;
-  inset: 4px;
-  width: calc(100% - 8px);
-  height: calc(100% - 8px);
+  inset: 6%;
+  width: 88%;
+  height: 88%;
   object-fit: contain;
+  border-radius: 3.5% / 2.5%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
 }
-.binder-pocket.is-empty { color: #777; }
+
+.binder-page.is-toploader .binder-pocket img { inset: 9%; width: 82%; height: 82%; }
+.binder-pocket.is-empty { color: #444; }
+@media (hover: hover) {
+  .binder-pocket:hover::after { background-color: rgb(255 255 255 / 0.04); }
+}
+.binder-pocket:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* The turning leaf: slices hinged one to the next, each lit by how far it faces away. */
+.binder-cast {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.binder-leaf-root {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.binder-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+
+.binder-strip.binder-leaf { left: 50%; }
+.binder-stage.is-narrow .binder-strip.binder-leaf { left: 0; }
+.binder-strip:not(.binder-leaf) { left: 100%; width: 100%; }
+
+.binder-face {
+  position: absolute;
+  top: 0;
+  right: -0.6px;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.binder-face.is-back { transform: rotateY(180deg); }
+
+.binder-slice {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.binder-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The board's edge, seen as the cover stands up. */
+.binder-board-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 5px;
+  transform: rotateY(-90deg);
+  transform-origin: left center;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--cover, #222) 70%, black), color-mix(in oklab, var(--cover, #222) 42%, black));
+}
+
+.binder-hint { margin: 0; text-align: center; }
+
+/* Decorating the cover: the sheet of stickers to peel from. */
+.binder-sticker-board { container-type: normal; }
+.binder-tray { display: grid; gap: 10px; justify-items: center; min-width: 0; }
+.binder-tray p { margin: 0; }
+.binder-tray-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #262626;
+  background: #0b0b0b;
+  list-style: none;
+}
+.binder-tray-item {
+  position: relative;
+  display: block;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid #1f1f1f;
+  background: #111;
+  cursor: pointer;
+}
+.binder-tray-item.is-tape { width: 84px; }
+.binder-tray-item:hover:not(:disabled) { border-color: #555; }
+.binder-tray-art { position: absolute; inset: 0; container-type: size; }
+.binder-tray-art .binder-sticker { width: 66cqh; height: 66cqh; }
+.binder-tray-art .binder-sticker.is-die-cut {
+  filter: drop-shadow(1.5px 0 0 #fafafa) drop-shadow(-1.5px 0 0 #fafafa) drop-shadow(0 1.5px 0 #fafafa) drop-shadow(0 -1.5px 0 #fafafa) drop-shadow(0 2px 2px rgb(0 0 0 / 0.6));
+}
+.binder-tray-art .binder-sticker.is-tape { width: auto; height: auto; }
+.binder-tray-art .binder-tape-text { padding: 3px 8px; font-size: 10px; }
+.binder-tray-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.binder-tray-spacer { width: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .binder-book { transition: none; }
+}
 
 /* --- Bookcase: binders stand on a shelf by their spines; picking one turns it to face you. --- */
 
@@ -2425,29 +2895,8 @@ a[data-slot="button"] {
   .book-floor { transition-duration: 0.01s !important; transition-delay: 0s !important; }
 }
 
-.binder-sticker,
-.binder-drag {
-  position: absolute;
-}
-
-.binder-sticker { width: 13.75cqw; height: 13.75cqw; display: grid; place-items: center; }
-.binder-sticker svg { width: 100%; height: 100%; }
-.binder-sticker.is-tape {
-  width: auto;
-  height: auto;
-  padding: 0.8cqw 2.4cqw;
-  background: #f4e1a4;
-  color: #1a1a1a;
-  font-size: 3.9cqw;
-  white-space: nowrap;
-  letter-spacing: 0.04em;
-}
-.binder-glyph { font-size: 8.1cqw; color: #f6d36b; }
-.binder-type { width: 8.75cqw; height: 8.75cqw; border: 2px solid #111; border-radius: 50%; }
-
 .binder-customize { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 12px; min-width: 0; }
 .binder-customize-cover { position: relative; min-width: 0; container-type: inline-size; }
-.binder-drag { width: 13.75cqw; height: 13.75cqw; padding: 0; border: 0; background: transparent; transform: translate(-50%, -50%); }
 .binder-sticker-list { margin: 0; padding: 0; list-style: none; }
 .binder-pick { margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
 .binder-pick label { display: flex; gap: 8px; padding: 4px 0; }
@@ -2461,7 +2910,6 @@ a[data-slot="button"] {
 
 @media (max-width: 720px) {
   .binder-customize { grid-template-columns: 1fr; }
-  .binder-gutter { display: none; }
 }
 
 @media (pointer: coarse) {

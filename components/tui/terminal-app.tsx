@@ -161,7 +161,7 @@ export function TerminalApp({
   const bag = useRef({ view, selected, portfolio, checked, shown })
 
   // A binder picked on a shelf opens right there; its own page (/p/id) is still the QR target.
-  const readBinder: BinderReader = (binderId, onBack) => {
+  const readBinder: BinderReader = (binderId, onBack, mode) => {
     const node = findDirectoryNode(directory, binderId)
     if (!node) return null
     return (
@@ -172,7 +172,8 @@ export function TerminalApp({
         singles={singles}
         onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
         onBack={onBack}
-        opening
+        opening={mode === "open"}
+        stickers={mode === "stickers"}
       />
     )
   }

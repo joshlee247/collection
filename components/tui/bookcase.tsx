@@ -10,7 +10,9 @@ import { BinderCover } from "./binder-cover"
 
 // The page-flip reader for a binder, when the page can show one in place (the terminal app
 // provides it). Without it, opening a binder goes to its own page.
-export type BinderReader = (binderId: string, onBack: () => void) => React.ReactNode
+// How a binder taken off the shelf is shown: opened to its pages, or shut, to decorate its cover.
+export type ReaderMode = "open" | "stickers"
+export type BinderReader = (binderId: string, onBack: () => void, mode: ReaderMode) => React.ReactNode
 export const BinderReaderContext = createContext<BinderReader | null>(null)
 
 // Sizes, in px. A binder stands on the shelf showing its spine; picked, it turns to face you and
@@ -35,7 +37,7 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
   const binders = nodes.filter((node): node is DirectoryNode & { portfolio: { binder: BinderConfig } } => Boolean(node.portfolio.binder))
   const reader = useContext(BinderReaderContext)
   const [picked, setPicked] = useState<string | null>(null)
-  const [reading, setReading] = useState<string | null>(null)
+  const [reading, setReading] = useState<{ id: string; mode: ReaderMode } | null>(null)
   const [metrics, setMetrics] = useState<Metrics>(() => metricsFor(1280))
   const [scroll, setScroll] = useState({ left: 0, width: 1, client: 1 })
   const scroller = useRef<HTMLDivElement>(null)
@@ -101,7 +103,7 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
     centre(id)
   }
 
-  function open(id: string) {
+  function open(id: string, mode: ReaderMode = "open") {
     if (!reader) {
       // Only outside the terminal app (no reader to show it in): go to the binder's own page.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -109,7 +111,7 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
       return
     }
     setPicked(id)
-    setReading(id)
+    setReading({ id, mode })
   }
 
   function back() {
@@ -127,7 +129,7 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
   if (reading && reader) {
     return (
       <section ref={section} className="tui-panel bookcase is-reading" aria-label={`${title}: reading`}>
-        <ReaderSlot reader={reader} id={reading} onBack={back} />
+        <ReaderSlot reader={reader} id={reading.id} mode={reading.mode} onBack={back} />
       </section>
     )
   }
@@ -257,9 +259,15 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
                             [open binder]
                           </Button>
                         )}
-                        <Button className="tui-text-btn" aria-label={`Customize the cover of ${name}`} render={<Link href={`/p/${node.portfolio.id}?cover=1`} />}>
-                          [cover]
-                        </Button>
+                        {reader ? (
+                          <Button className="tui-text-btn" aria-label={`Decorate the cover of ${name}`} onClick={() => open(node.portfolio.id, "stickers")}>
+                            [cover]
+                          </Button>
+                        ) : (
+                          <Button className="tui-text-btn" aria-label={`Customize the cover of ${name}`} render={<Link href={`/p/${node.portfolio.id}?cover=1`} />}>
+                            [cover]
+                          </Button>
+                        )}
                       </div>
                     </>
                   )}
@@ -288,6 +296,6 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
   )
 }
 
-function ReaderSlot({ reader, id, onBack }: { reader: BinderReader; id: string; onBack: () => void }) {
-  return reader(id, onBack)
+function ReaderSlot({ reader, id, mode, onBack }: { reader: BinderReader; id: string; mode: ReaderMode; onBack: () => void }) {
+  return reader(id, onBack, mode)
 }

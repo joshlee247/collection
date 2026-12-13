@@ -64,13 +64,38 @@ test("a binder pages through pockets and keeps its cover", async () => {
   )
   expect(screen.getByText("Cover")).toBeTruthy()
   expect(screen.getByText("Vintage")).toBeTruthy()
+  // Opening it shows the inside of the cover and the first page.
   screen.getByRole("button", { name: "Next page" }).click()
   expect(await screen.findByText("Page 1 of 2")).toBeTruthy()
   expect(screen.getByRole("button", { name: "Open Mew" })).toBeTruthy()
-  expect(screen.getByRole("button", { name: "Open Ditto" })).toBeTruthy()
+  screen.getByRole("button", { name: "Next page" }).click()
+  expect(await screen.findByText("Page 2 of 2")).toBeTruthy()
+  // It shows once the page has landed on the left.
+  expect(await screen.findByRole("button", { name: "Open Ditto" }, { timeout: 3000 })).toBeTruthy()
   expect(screen.getByRole("button", { name: "Add a card to pocket 6" })).toBeTruthy()
-  screen.getByRole("button", { name: "Previous page" }).click()
+  act(() => screen.getByRole("button", { name: "Previous page" }).click())
+  act(() => screen.getByRole("button", { name: "Previous page" }).click())
   expect(await screen.findByText("Cover")).toBeTruthy()
+})
+
+test("the shut cover takes stickers and saves them", async () => {
+  const { savePortfolio } = await import("@/app/actions")
+  render(
+    <>
+      <BinderView portfolio={portfolio} cards={[card("a", "Mew")]} singles={[]} onInspect={() => {}} stickers />
+      <OverlayHost />
+    </>
+  )
+  act(() => screen.getByRole("button", { name: "Add Pokéball sticker" }).click())
+  expect(screen.getByRole("button", { name: "Move Pokéball" })).toBeTruthy()
+  act(() => screen.getByRole("button", { name: "Enlarge Pokéball" }).click())
+  await act(async () => screen.getByRole("button", { name: "Save stickers" }).click())
+  const sent = vi.mocked(savePortfolio).mock.calls.at(-1)?.[0] as FormData
+  const stickers = JSON.parse(String(sent.get("stickers")))
+  expect(stickers.map((sticker: { stickerId: string }) => sticker.stickerId)).toEqual(["star", "pokeball"])
+  expect(stickers[1].scale).toBeCloseTo(1.15)
+  // Saved, the cover opens again.
+  expect(await screen.findByRole("button", { name: "Open Vintage" })).toBeTruthy()
 })
 
 const shelf = [
