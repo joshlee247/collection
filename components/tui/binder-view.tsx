@@ -23,16 +23,39 @@ export function BinderView({
   cards,
   singles,
   onInspect,
+  onBack,
+  opening = false,
+  customize = false,
 }: {
   portfolio: Portfolio
   cards: LocatedItem[]
   singles: LocatedItem[]
   onInspect: (id: string) => void
+  // Back to the bookcase this binder was opened from: [bookcase] and Escape.
+  onBack?: () => void
+  // Opened from the shelf: the cover turns open onto the first spread.
+  opening?: boolean
+  // Start with the cover customizer open.
+  customize?: boolean
 }) {
   const binder = portfolio.binder
   if (!binder) return null
-  return <BinderDesk key={portfolio.id} portfolio={portfolio} binder={binder} cards={cards} singles={singles} onInspect={onInspect} />
+  return (
+    <BinderDesk
+      key={portfolio.id}
+      portfolio={portfolio}
+      binder={binder}
+      cards={cards}
+      singles={singles}
+      onInspect={onInspect}
+      onBack={onBack}
+      opening={opening && !customize}
+      customize={customize}
+    />
+  )
 }
+
+type Turn = { from: number; to: number; p: number; dragging: boolean }
 
 function BinderDesk({
   portfolio,
@@ -40,20 +63,28 @@ function BinderDesk({
   cards,
   singles,
   onInspect,
+  onBack,
+  opening,
+  customize,
 }: {
   portfolio: Portfolio
   binder: BinderConfig
   cards: LocatedItem[]
   singles: LocatedItem[]
   onInspect: (id: string) => void
+  onBack?: () => void
+  opening: boolean
+  customize: boolean
 }) {
   const ordered = orderedCards(cards, binder.slots)
   const perPage = pocketsOf(binder.grid)
   const sheets = pocketPages(ordered.length, perPage)
   const [index, setIndex] = useState(0)
+  const [turn, setTurn] = useState<Turn | null>(null)
   const [narrow, setNarrow] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [customizing, setCustomizing] = useState(false)
+  const [customizing, setCustomizing] = useState(customize)
+  const desk = useRef<HTMLElement>(null)
   const spread = narrow ? 1 : 2
   const maxIndex = Math.max(1, Math.ceil(sheets / spread))
 
@@ -66,31 +97,101 @@ function BinderDesk({
     return () => media.removeEventListener("change", apply)
   }, [])
 
-  function go(next: number) {
-    setIndex(Math.min(maxIndex, Math.max(0, next)))
+  // Opened from the shelf: show the closed cover for a beat, then turn it.
+  useEffect(() => {
+    if (!opening) return
+    desk.current?.focus({ preventScroll: true })
+    const timer = setTimeout(() => turnTo(1), 160)
+    return () => clearTimeout(timer)
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+
+  function turnTo(next: number) {
+    if (turn?.dragging) return
+    // A turn still in the air lands at once, and the next starts from where it was going.
+    const from = turn ? turn.to : index
+    const to = Math.min(maxIndex, Math.max(0, next))
+    if (to === from) return
+    if (reduced() || typeof window.requestAnimationFrame !== "function") {
+      setTurn(null)
+      setIndex(to)
+      return
+    }
+    if (turn) setIndex(from)
+    setTurn({ from, to, p: 0, dragging: false })
+    // Next frame, so the leaf starts flat and the transition runs.
+    requestAnimationFrame(() => requestAnimationFrame(() => setTurn((t) => (t ? { ...t, p: 1 } : t))))
   }
 
-  const leftSheet = index === 0 ? -1 : (index - 1) * spread
-  const rightSheet = index === 0 ? -1 : leftSheet + (narrow ? 0 : 1)
+  // transitionend is the cue, but it never comes when the leaf is already where it was let go (or in tests).
+  useEffect(() => {
+    if (!turn || turn.dragging) return
+    const timer = window.setTimeout(settle, 750)
+    return () => window.clearTimeout(timer)
+  }, [turn])
+
+  function settle() {
+    setTurn((t) => {
+      if (!t || t.dragging) return t
+      if (t.p >= 1) setIndex(t.to)
+      return null
+    })
+  }
+
+  const page = (sheet: number) =>
+    sheet >= 0 && sheet < sheets ? (
+      <PocketPage binder={binder} cards={pageCards(ordered, perPage, sheet)} page={sheet} onInspect={onInspect} onAdd={() => setAdding(true)} />
+    ) : (
+      <div className="binder-page is-blank" />
+    )
+  const cover = <BinderCover name={portfolio.name} binder={binder} />
+  // What lies open at a given index: the cover alone at 0, then two pockets pages (one on a phone).
+  const halves = (at: number): { left: React.ReactNode; right: React.ReactNode } => {
+    if (at === 0) return { left: null, right: cover }
+    const first = (at - 1) * spread
+    return narrow ? { left: null, right: page(first) } : { left: page(first), right: page(first + 1) }
+  }
+
+  const shown = turn ? turn.to : index
+  const label = shown === 0 ? "Cover" : `Page ${(shown - 1) * spread + 1} of ${sheets}`
 
   return (
-    <section className="binder-desk" aria-label={`${portfolio.name} binder`} onKeyDown={(event) => {
-      if (event.key === "ArrowRight") go(index + 1)
-      if (event.key === "ArrowLeft") go(index - 1)
-    }}>
+    <section
+      ref={desk}
+      tabIndex={-1}
+      className="binder-desk"
+      aria-label={`${portfolio.name} binder`}
+      onKeyDown={(event) => {
+        // Keys pressed in its dialogs (rendered elsewhere in the page) aren't for the pages.
+        if (!event.currentTarget.contains(event.target as Node) || adding || customizing) return
+        if (event.key === "ArrowRight") turnTo(shown + 1)
+        if (event.key === "ArrowLeft") turnTo(shown - 1)
+        if (event.key === "Escape" && onBack) {
+          event.preventDefault()
+          onBack()
+        }
+      }}
+    >
       <header className="tui-panel-head binder-desk-bar">
         <div>
           <h2>{portfolio.name.toLowerCase()}</h2>
           <p className="tui-dim">
-            {binder.style} · {binder.grid} · {ordered.length} cards
-            {index === 0 ? " · cover" : ` · page ${leftSheet + 1}`}
+            {binder.style} · {binder.grid.replace("x", "×")} · {ordered.length} cards · {label.toLowerCase()}
           </p>
         </div>
         <div className="binder-desk-actions">
-          <Button className="tui-text-btn" aria-label="Previous page" onClick={() => go(index - 1)} disabled={index === 0}>
+          {onBack && (
+            <Button className="tui-text-btn" aria-label="Back to the bookcase" onClick={onBack}>
+              [bookcase]
+            </Button>
+          )}
+          <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0}>
             [← prev]
           </Button>
-          <Button className="tui-text-btn" aria-label="Next page" onClick={() => go(index + 1)} disabled={index >= maxIndex}>
+          <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex}>
             [next →]
           </Button>
           <Button className="tui-text-btn" aria-label="Customize cover" onClick={() => setCustomizing(true)}>
@@ -105,17 +206,17 @@ function BinderDesk({
         </div>
       </header>
       <FlipStage
+        binder={binder}
+        narrow={narrow}
         index={index}
         maxIndex={maxIndex}
-        onIndex={go}
-        binder={binder}
-        name={portfolio.name}
-        showCover={index === 0}
-        left={leftSheet >= 0 ? <PocketPage binder={binder} cards={pageCards(ordered, perPage, leftSheet)} page={leftSheet} onInspect={onInspect} onAdd={() => setAdding(true)} /> : null}
-        right={!narrow && rightSheet >= 0 && rightSheet < sheets && rightSheet !== leftSheet ? <PocketPage binder={binder} cards={pageCards(ordered, perPage, rightSheet)} page={rightSheet} onInspect={onInspect} onAdd={() => setAdding(true)} /> : null}
+        turn={turn}
+        halves={halves}
+        onDrag={setTurn}
+        onSettle={settle}
       />
       <p className="sr-only" aria-live="polite">
-        {index === 0 ? "Cover" : `Page ${leftSheet + 1} of ${sheets}`}
+        {label}
       </p>
       {adding && (
         <AddCards
@@ -183,86 +284,114 @@ function PocketPage({
   )
 }
 
+// The open binder. A page turns on the spine: forward, the right-hand page lifts and lays over
+// to the left, showing the next spread's left page on its back; back, the reverse. On a phone,
+// one page shows and turns away to the left. Drag a page to turn it by hand.
 function FlipStage({
+  binder,
+  narrow,
   index,
   maxIndex,
-  onIndex,
-  binder,
-  name,
-  showCover,
-  left,
-  right,
+  turn,
+  halves,
+  onDrag,
+  onSettle,
 }: {
+  binder: BinderConfig
+  narrow: boolean
   index: number
   maxIndex: number
-  onIndex: (index: number) => void
-  binder: BinderConfig
-  name: string
-  showCover: boolean
-  left: React.ReactNode
-  right: React.ReactNode
+  turn: Turn | null
+  halves: (at: number) => { left: React.ReactNode; right: React.ReactNode }
+  onDrag: (turn: Turn | null) => void
+  onSettle: () => void
 }) {
-  const [drag, setDrag] = useState(0)
-  const [dir, setDir] = useState<1 | -1>(1)
-  const [live, setLive] = useState(false)
-  const origin = useRef({ x: 0, t: 0 })
+  const origin = useRef<{ x: number; t: number; width: number; forward: boolean } | null>(null)
 
+  // A drag only becomes a page turn once it has moved, so a tap on a pocket still opens the card.
   function pointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (turn) return
     const bounds = event.currentTarget.getBoundingClientRect()
-    const forward = event.clientX > bounds.left + bounds.width / 2
-    if (forward && index >= maxIndex) return
-    if (!forward && index <= 0) return
-    origin.current = { x: event.clientX, t: performance.now() }
-    setDir(forward ? 1 : -1)
-    setDrag(0)
-    setLive(true)
-    event.currentTarget.setPointerCapture(event.pointerId)
+    const forward = narrow || event.clientX > bounds.left + bounds.width / 2
+    origin.current = { x: event.clientX, t: performance.now(), width: narrow ? bounds.width : bounds.width / 2, forward }
   }
 
   function pointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!live) return
-    const width = event.currentTarget.getBoundingClientRect().width || 1
-    const delta = (event.clientX - origin.current.x) / width
-    const amount = dir === 1 ? Math.min(1, Math.max(0, -delta)) : Math.min(1, Math.max(0, delta))
-    setDrag(amount)
+    const start = origin.current
+    if (!start) return
+    const dx = event.clientX - start.x
+    if (!turn) {
+      if (Math.abs(dx) < 10) return
+      const forward = narrow ? dx < 0 : start.forward
+      const to = index + (forward ? 1 : -1)
+      if (to < 0 || to > maxIndex) {
+        origin.current = null
+        return
+      }
+      event.currentTarget.setPointerCapture(event.pointerId)
+      onDrag({ from: index, to, p: 0, dragging: true })
+      return
+    }
+    if (!turn.dragging) return
+    const delta = dx / start.width / (narrow ? 1 : 2)
+    const p = Math.min(1, Math.max(0, turn.to > turn.from ? -delta : delta))
+    onDrag({ ...turn, p })
   }
 
-  function pointerUp(event: React.PointerEvent<HTMLDivElement>) {
-    if (!live) return
-    const dt = Math.max(1, performance.now() - origin.current.t)
-    const velocity = drag / dt
-    setLive(false)
-    if (drag > 0.42 || velocity > 0.0015) onIndex(index + dir)
-    setDrag(0)
+  function pointerUp() {
+    const start = origin.current
+    origin.current = null
+    if (!start || !turn?.dragging) return
+    const dt = Math.max(1, performance.now() - start.t)
+    const done = turn.p > 0.4 || turn.p / dt > 0.0012
+    if (turn.p === 0) {
+      onDrag(null)
+      return
+    }
+    onDrag({ ...turn, dragging: false, p: done ? 1 : 0 })
   }
 
-  const angle = dir * -180 * drag
+  const forward = turn ? turn.to > turn.from : true
+  // Forward from i: the left page stays, the next spread's right page lies under the turning
+  // page, which shows this right page on its front and the next left page on its back. Back from
+  // i is the mirror image.
+  const earlier = halves(turn ? Math.min(turn.from, turn.to) : index)
+  const later = turn ? halves(Math.max(turn.from, turn.to)) : earlier
+  // On a phone, the page turning forward uncovers the next; turning back, the earlier page swings in over this one.
+  const under = turn && narrow ? halves(forward ? turn.to : turn.from).right : null
+  const leafFront = turn ? (narrow ? (forward ? halves(turn.from).right : halves(turn.to).right) : forward ? earlier.right : later.left) : null
+  const leafBack = turn && !narrow ? (forward ? later.left : earlier.right) : null
+  const angle = turn ? (narrow ? -180 * (forward ? turn.p : 1 - turn.p) : (forward ? -180 : 180) * turn.p) : 0
+
   return (
     <div
-      className={`binder-stage ${binder.style === "toploader" ? "is-toploader" : ""}`}
+      className={`binder-stage ${binder.style === "toploader" ? "is-toploader" : ""} ${narrow ? "is-narrow" : ""}`}
+      style={{ ["--n" as string]: binder.grid[0] }}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={pointerUp}
-      onPointerCancel={() => { setLive(false); setDrag(0) }}
+      onPointerCancel={() => turn?.dragging && onDrag({ ...turn, dragging: false, p: 0 })}
     >
-      <div className="binder-book">
-        <div className={`binder-stack is-left ${binder.style === "toploader" ? "is-thick" : ""}`} />
-        <div className="binder-gutter" />
-        <div className={`binder-stack is-right ${binder.style === "toploader" ? "is-thick" : ""}`} />
-        {showCover ? (
-          <div className="binder-open-cover">
-            <BinderCover name={name} binder={binder} />
-          </div>
-        ) : (
-          <div className={`binder-spread ${right ? "" : "is-single"}`}>
-            <div className="binder-leaf-static">{left}</div>
-            <div className="binder-leaf-static">{right}</div>
-          </div>
+      <div className={`binder-book ${index === 0 && !turn ? "is-closed" : ""}`}>
+        {!narrow && (
+          <>
+            <div className={`binder-stack is-left ${binder.style === "toploader" ? "is-thick" : ""}`} />
+            <div className={`binder-stack is-right ${binder.style === "toploader" ? "is-thick" : ""}`} />
+          </>
         )}
-        {live && (
-          <div className="binder-leaf" style={{ transform: `rotateY(${angle}deg)`, ["--turn" as string]: String(drag) }}>
-            <div className="binder-face">{dir === 1 ? (showCover ? <BinderCover name={name} binder={binder} /> : right) : left}</div>
-            <div className="binder-face is-back binder-shade" />
+        {!narrow && <div className="binder-half is-left">{earlier.left}</div>}
+        <div className="binder-half is-right">{narrow ? (turn ? under : earlier.right) : later.right}</div>
+        {!narrow && (earlier.left || turn) && <div className="binder-gutter" />}
+        {turn && (
+          <div
+            className={`binder-leaf ${narrow ? "is-whole" : forward ? "is-right" : "is-left"} ${turn.dragging ? "is-dragging" : ""}`}
+            style={{ transform: `rotateY(${angle}deg)`, ["--turn" as string]: String(turn.p) }}
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget && event.propertyName === "transform") onSettle()
+            }}
+          >
+            <div className="binder-face">{leafFront}</div>
+            <div className="binder-face is-back">{leafBack}</div>
           </div>
         )}
       </div>

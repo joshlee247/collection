@@ -29,6 +29,7 @@ import { MoveDialog } from "./move-dialog"
 import { SaleDialog } from "./sale-dialog"
 import { SetsView } from "./sets-view"
 import { BinderView } from "./binder-view"
+import { BinderReaderContext, type BinderReader } from "./bookcase"
 import { VaultView } from "./vault-view"
 
 export type TerminalPortfolio = {
@@ -120,6 +121,7 @@ export function TerminalApp({
   portfolio = null,
   directory = [],
   singles = [],
+  customizeCover = false,
 }: {
   items: LocatedItem[]
   pricing: PricingState
@@ -129,6 +131,7 @@ export function TerminalApp({
   portfolio?: TerminalPortfolio | null
   directory?: DirectoryNode[]
   singles?: LocatedItem[]
+  customizeCover?: boolean
 }) {
   const dialogs = useDialogs()
   const router = useRouter()
@@ -156,6 +159,30 @@ export function TerminalApp({
   const scopeNode = portfolio ? findDirectoryNode(directory, portfolio.portfolio.id) : null
 
   const bag = useRef({ view, selected, portfolio, checked, shown })
+
+  // A binder picked on a shelf opens right there; its own page (/p/id) is still the QR target.
+  const readBinder: BinderReader = (binderId, onBack) => {
+    const node = findDirectoryNode(directory, binderId)
+    if (!node) return null
+    return (
+      <BinderView
+        key={binderId}
+        portfolio={node.portfolio}
+        cards={items.filter((item) => item.portfolioId === binderId)}
+        singles={singles}
+        onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+        onBack={onBack}
+        opening
+      />
+    )
+  }
+
+  // From a binder's own page, [bookcase] goes to the shelf it sits on, with it still pulled out.
+  function backToShelf() {
+    if (!portfolio) return
+    const parent = portfolio.trail.at(-1)
+    router.push(parent ? `/p/${parent.id}?binder=${portfolio.portfolio.id}` : `/?binder=${portfolio.portfolio.id}`)
+  }
 
   async function refresh(automatic = false) {
     const result = await refreshPrices()
@@ -469,6 +496,7 @@ export function TerminalApp({
             </div>
           </header>
 
+          <BinderReaderContext.Provider value={readBinder}>
           <div className="tui-body">
             <TabsPanel value="overview">
               {scopeNode?.role === "binder" && portfolio ? (
@@ -477,6 +505,8 @@ export function TerminalApp({
                   cards={shown}
                   singles={singles}
                   onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+                  onBack={backToShelf}
+                  customize={customizeCover}
                 />
               ) : (
               <Overview
@@ -562,6 +592,7 @@ export function TerminalApp({
               />
             </TabsPanel>
           </div>
+          </BinderReaderContext.Provider>
         </Tabs>
 
         <StatusBar pricing={pricing} value={totals.value} />

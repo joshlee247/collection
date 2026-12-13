@@ -6,7 +6,7 @@ import type { LocatedItem } from "@/lib/queries"
 import { defaultBinder } from "@/lib/binder"
 import type { Portfolio } from "@/lib/types"
 import { BinderView } from "./binder-view"
-import { Bookcase } from "./bookcase"
+import { BinderReaderContext, Bookcase } from "./bookcase"
 
 vi.mock("@/app/actions", () => ({
   addCardsToBinder: vi.fn().mockResolvedValue({ ok: true, data: { filed: 1 } }),
@@ -73,23 +73,71 @@ test("a binder pages through pockets and keeps its cover", async () => {
   expect(await screen.findByText("Cover")).toBeTruthy()
 })
 
-test("the bookcase pulls a binder out by its spine", () => {
+const shelf = [
+  { portfolio, depth: 1, role: "binder" as const, count: 5, value: 100, path: "Singles / Vintage", children: [] },
+  {
+    portfolio: { ...portfolio, id: "grails", name: "Grails", binder: { ...defaultBinder("Grails"), style: "toploader" as const } },
+    depth: 1,
+    role: "binder" as const,
+    count: 9,
+    value: 900,
+    path: "Singles / Grails",
+    children: [],
+  },
+]
+
+test("the bookcase turns a spine to its cover and offers to open it", () => {
+  render(<Bookcase binders={shelf} />)
+  const spine = screen.getByRole("button", { name: "Vintage, 5 cards" })
+  expect(spine.getAttribute("aria-expanded")).toBe("false")
+  act(() => spine.click())
+  expect(screen.getByRole("button", { name: "Open Vintage" }).getAttribute("aria-expanded")).toBe("true")
+  expect(screen.getByText("2×2 · regular · 5 cards")).toBeTruthy()
+  expect(screen.getByRole("link", { name: "[open binder]" }).getAttribute("href")).toBe("/p/vintage")
+  expect(screen.getByRole("link", { name: "Customize the cover of Vintage" }).getAttribute("href")).toBe("/p/vintage?cover=1")
+
+  // Picking another binder puts the first back on the shelf.
+  act(() => screen.getByRole("button", { name: "Grails, 9 cards" }).click())
+  expect(screen.getByRole("button", { name: "Vintage, 5 cards" })).toBeTruthy()
+  expect(screen.getByText("3×3 · toploader · 9 cards")).toBeTruthy()
+
+  // Escape puts it back too.
+  act(() => {
+    screen.getByRole("button", { name: "Open Grails" }).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+  })
+  expect(screen.getByRole("button", { name: "Grails, 9 cards" }).getAttribute("aria-expanded")).toBe("false")
+})
+
+test("an open binder reads in place and goes back to the shelf", () => {
   render(
-    <Bookcase
-      binders={[
-        {
-          portfolio,
-          depth: 1,
-          role: "binder",
-          count: 5,
-          value: 100,
-          path: "Singles / Vintage",
-          children: [],
-        },
-      ]}
-    />
+    <BinderReaderContext.Provider
+      value={(id, back) => (
+        <div>
+          <p>reading {id}</p>
+          <button type="button" onClick={back}>
+            back
+          </button>
+        </div>
+      )}
+    >
+      <Bookcase binders={shelf} />
+    </BinderReaderContext.Provider>
   )
-  const pull = screen.getByRole("button", { name: "Pull out Vintage" })
-  act(() => pull.click())
-  expect(screen.getByRole("link", { name: "Open Vintage" }).getAttribute("href")).toBe("/p/vintage")
+  act(() => screen.getByRole("button", { name: "Vintage, 5 cards" }).click())
+  act(() => {
+    screen.getByRole("button", { name: "Open Vintage" }).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+  })
+  expect(screen.getByText("reading vintage")).toBeTruthy()
+  act(() => screen.getByRole("button", { name: "back" }).click())
+  // Back on the shelf with the same binder still showing its cover.
+  expect(screen.getByRole("button", { name: "Open Vintage" })).toBeTruthy()
+  act(() => screen.getByRole("button", { name: "[open binder]" }).click())
+  expect(screen.getByText("reading vintage")).toBeTruthy()
+})
+
+test("a binder opened from the shelf can go back", async () => {
+  const back = vi.fn()
+  render(<BinderView portfolio={portfolio} cards={[card("a", "Mew")]} singles={[]} onInspect={() => {}} onBack={back} />)
+  act(() => screen.getByRole("button", { name: "Back to the bookcase" }).click())
+  expect(back).toHaveBeenCalledTimes(1)
 })

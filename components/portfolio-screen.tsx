@@ -4,7 +4,15 @@ import { TerminalApp } from "@/components/tui/terminal-app"
 import type { ViewId } from "@/lib/tui"
 import type { PortfolioView } from "@/lib/queries"
 
-export function PortfolioScreen({ view, initialView = "vault" }: { view: PortfolioView; initialView?: ViewId }) {
+export function PortfolioScreen({
+  view,
+  initialView = "vault",
+  customizeCover = false,
+}: {
+  view: PortfolioView
+  initialView?: ViewId
+  customizeCover?: boolean
+}) {
   const path = [...view.trail.map((portfolio) => portfolio.name), view.portfolio.name].join(" / ")
   return (
     <TerminalApp
@@ -22,6 +30,7 @@ export function PortfolioScreen({ view, initialView = "vault" }: { view: Portfol
       }}
       directory={view.directory}
       singles={view.singles}
+      customizeCover={customizeCover}
     />
   )
 }

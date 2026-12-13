@@ -1888,7 +1888,6 @@ a[data-slot="button"] {
 
 .binder-desk-bar,
 .binder-desk-actions,
-.binder-pulled-actions,
 .binder-sticker-tools,
 .binder-sticker-list li {
   display: flex;
@@ -1899,74 +1898,109 @@ a[data-slot="button"] {
 }
 
 .binder-stage {
+  --page-ar: 0.72; /* a page of pockets, width / height */
+  --book-h: min(66vh, 640px);
+  display: grid;
   min-width: 0;
   max-width: 100%;
-  perspective: 1600px;
+  place-items: center;
+  padding: 14px 0 6px;
+  perspective: 2200px;
   touch-action: pan-y;
+  user-select: none;
 }
 
 .binder-book {
   position: relative;
-  display: grid;
-  min-height: 18rem;
+  width: min(100%, calc(var(--book-h) * var(--page-ar) * 2));
+  aspect-ratio: calc(var(--page-ar) * 2);
   transform-style: preserve-3d;
 }
 
-.binder-open-cover,
-.binder-spread,
-.binder-leaf {
-  grid-area: 1 / 1;
-}
+.binder-stage.is-narrow { --book-h: min(70vh, 560px); }
+.binder-stage.is-narrow .binder-book { width: min(100%, calc(var(--book-h) * var(--page-ar))); aspect-ratio: var(--page-ar); }
 
-.binder-spread {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.binder-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
   min-width: 0;
 }
 
-.binder-spread.is-single { grid-template-columns: 1fr; }
+.binder-half.is-left { left: 0; }
+.binder-half.is-right { right: 0; }
+.binder-stage.is-narrow .binder-half { width: 100%; }
+
+.binder-half > *,
+.binder-face > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* Closed, the cover lies on the right; the empty left shows the desk. */
+.binder-book.is-closed .binder-half.is-right { box-shadow: 0 24px 60px rgb(0 0 0 / 0.7); }
 
 .binder-leaf {
-  transform-origin: left center;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
   transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.45, 0.05, 0.2, 1);
   pointer-events: none;
+  z-index: 2;
 }
+
+.binder-leaf.is-right { left: 50%; transform-origin: left center; }
+.binder-leaf.is-left { left: 0; transform-origin: right center; }
+.binder-leaf.is-whole { left: 0; width: 100%; transform-origin: left center; }
+.binder-leaf.is-dragging { transition: none; }
 
 .binder-face {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   backface-visibility: hidden;
-  background: #111;
+  background: #0a0a0a;
 }
 
-.binder-face.is-back {
-  transform: rotateY(180deg);
-  background:
-    linear-gradient(90deg, rgb(0 0 0 / calc(var(--turn, 0) * 0.45)), transparent 42%),
-    #1a1a1a;
+/* The page darkens as it lifts, like light falling off a curling sheet. */
+.binder-face::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / calc(var(--turn, 0) * 0.35)), transparent 60%);
+  pointer-events: none;
+  content: "";
 }
+
+.binder-face.is-back { transform: rotateY(180deg); }
+.binder-face.is-back::after { background: linear-gradient(270deg, rgb(0 0 0 / calc((1 - var(--turn, 0)) * 0.45)), transparent 60%); }
 
 .binder-stack {
   position: absolute;
-  top: 8px;
-  bottom: 8px;
-  width: 10px;
+  top: 6px;
+  bottom: 6px;
+  width: 7px;
   background: repeating-linear-gradient(#2a2a2a 0 1px, #0a0a0a 1px 3px);
 }
 
-.binder-stack.is-left { left: 0; }
-.binder-stack.is-right { right: 0; }
-.binder-stack.is-thick { width: 16px; }
+.binder-stack.is-left { left: -7px; }
+.binder-stack.is-right { right: -7px; }
+.binder-stack.is-thick { width: 11px; }
+.binder-stack.is-thick.is-left { left: -11px; }
+.binder-stack.is-thick.is-right { right: -11px; }
 
 .binder-gutter {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 50%;
-  width: 10px;
+  z-index: 1;
+  width: 18px;
   transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, #000 40%, #3a3a3a 50%, #000 60%, transparent);
+  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.7) 40%, #2e2e2e 50%, rgb(0 0 0 / 0.7) 60%, transparent);
+  pointer-events: none;
 }
 
 .binder-cover,
@@ -1979,6 +2013,9 @@ a[data-slot="button"] {
   color: #f5f5f5;
 }
 
+/* Everything on a cover is sized against the cover's width, so stickers and type keep their place at any size. */
+.binder-cover { container-type: inline-size; }
+
 .binder-cover.is-toploader { box-shadow: inset 0 0 0 6px rgb(255 255 255 / 0.18), inset 0 0 0 8px rgb(0 0 0 / 0.45); }
 
 .binder-cover-title {
@@ -1986,18 +2023,19 @@ a[data-slot="button"] {
   top: 12%;
   right: 8%;
   left: 8%;
-  font-size: 1.4rem;
+  font-size: 8.75cqw;
+  line-height: 1.1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .binder-grid-badge {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 3.1cqw;
+  bottom: 3.1cqw;
   border: 1px solid currentColor;
-  padding: 0 4px;
-  font-size: 10px;
+  padding: 0 1.6cqw;
+  font-size: max(9px, 3.9cqw);
 }
 
 .binder-tex-leather { background-image: radial-gradient(circle at 20% 20%, rgb(255 255 255 / 0.08) 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, rgb(0 0 0 / 0.25) 0 1px, transparent 1.6px); background-size: 7px 7px, 9px 9px; }
@@ -2009,6 +2047,7 @@ a[data-slot="button"] {
 
 .binder-page {
   display: grid;
+  grid-template-rows: repeat(var(--n, 3), minmax(0, 1fr));
   gap: 6px;
   min-width: 0;
   padding: 8px;
@@ -2016,11 +2055,13 @@ a[data-slot="button"] {
   border: 1px solid #2a2a2a;
 }
 
+.binder-page.is-blank { background: #0c0c0c; }
+
 .binder-pocket {
   position: relative;
   display: grid;
   min-width: 0;
-  aspect-ratio: 63 / 88;
+  min-height: 0;
   place-items: center;
   overflow: hidden;
   border: 1px solid #5a5a5a;
@@ -2045,51 +2086,343 @@ a[data-slot="button"] {
 }
 .binder-pocket.is-empty { color: #777; }
 
-.binder-shelf {
+/* --- Bookcase: binders stand on a shelf by their spines; picking one turns it to face you. --- */
+
+.bookcase.tui-panel {
+  position: relative;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
   max-width: 100%;
-  align-items: flex-end;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 18px 8px 8px;
-  border-bottom: 8px solid #2a2a2a;
-  background: linear-gradient(#000, #111 70%, #1c1c1c);
+  overflow: hidden;
+  padding: 12px 0 14px;
+  background: #000;
 }
 
-.binder-spine-btn {
+.bookcase-head {
   display: flex;
-  width: 4.2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+}
+
+.bookcase-head h2 .tui-dim { margin-inline-start: 6px; font-weight: 400; }
+.bookcase-arrows { display: flex; gap: 4px; }
+
+.bookcase-scroller {
   min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.bookcase-scroller::-webkit-scrollbar { display: none; }
+
+.bookcase-row {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 0 var(--pad);
+  list-style: none;
+  gap: var(--gap);
+}
+
+/* The shelf the books stand on. */
+.bookcase-row::after {
+  position: absolute;
+  top: var(--stage-h);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #2c2c2c 6%, #2c2c2c 94%, transparent);
+  content: "";
+}
+
+.book {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t: 0.5s;
+  position: relative;
   flex: none;
-  flex-direction: column;
-  gap: 4px;
+  width: var(--spine-w);
+  transition: width var(--t) var(--ease);
+}
+
+.book.is-open { width: var(--open-w); }
+
+.book-stage {
+  position: relative;
+  height: var(--stage-h);
+}
+
+.book-btn {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--spine-w);
+  height: var(--spine-h);
   padding: 0;
   border: 0;
-  background: transparent;
+  background: none;
   color: inherit;
-  font: inherit;
-  transition: transform 0.45s cubic-bezier(.2, .8, .2, 1);
+  cursor: pointer;
+  translate: -50% 0;
+  perspective: 1100px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-x pan-y;
 }
 
-.binder-spine-btn.is-thick { width: 5.4rem; }
-.binder-spine-btn.is-pulled { transform: translateY(-18px) rotateY(-18deg); }
+.book-btn:focus-visible { outline: none; }
 
-.binder-spine-face {
-  min-height: 9rem;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  padding: 8px 4px;
+.book.is-open .book-btn {
+  width: calc(var(--cover-w) * var(--lift));
+  height: calc(var(--spine-h) * var(--lift));
 }
 
-.binder-spine-meta { display: flex; justify-content: space-between; color: #9a9a9a; font-size: 10px; }
+/* Lifts on hover, and grows from the shelf when picked. */
+.book-lift {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: var(--spine-h);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  transition: transform var(--t) var(--ease);
+}
 
-.binder-pulled {
-  display: grid;
-  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
-  gap: 12px;
+.book:not(.is-open) .book-btn:hover .book-lift,
+.book:not(.is-open) .book-btn:focus-visible .book-lift {
+  transform: translateY(-8px);
+  transition-duration: 0.28s;
+}
+
+.book.is-open .book-lift { transform: scale(var(--lift)); }
+
+/* The book itself: the spine faces you, the front cover is its right-hand side. Turning it a
+   quarter turn shows the cover. */
+.book-body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform var(--t) var(--ease);
+}
+
+.book.is-open .book-body { transform: rotateY(-90deg); }
+
+.book-face {
+  position: absolute;
+  bottom: 0;
+  height: var(--spine-h);
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+.book-spine {
+  left: calc(var(--spine-w) / -2);
+  display: flex;
+  width: var(--spine-w);
+  flex-direction: column;
   align-items: center;
-  margin-top: 12px;
+  justify-content: space-between;
+  padding: 12px 0 9px;
+  color: #f4f4f4;
+  transform: translateZ(calc(var(--cover-w) / 2));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Lit like a rounded spine: brighter down the middle, falling off to both edges, with the two
+   ribs a binder's spine has near its ends. */
+.book-spine::before,
+.book-spine::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.book-spine::before {
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.12) 22%, rgb(255 255 255 / 0.16) 48%, rgb(0 0 0 / 0.08) 72%, rgb(0 0 0 / 0.6));
+}
+
+.book-spine::after {
+  background:
+    linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)) 0 7px / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12)) 0 8px / 100% 1px no-repeat,
+    linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)) 0 calc(100% - 7px) / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12)) 0 calc(100% - 8px) / 100% 1px no-repeat;
+}
+
+.book-spine-title {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+  text-transform: uppercase;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.book-spine-badge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-top: 8px;
+  padding: 1px 2px;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  font-size: 7.5px;
+  line-height: 1.1;
+}
+
+.book.is-thick .book-spine-title { font-size: 12px; }
+.book.is-thick .book-spine-badge { font-size: 8.5px; }
+
+.book-front {
+  left: calc(var(--cover-w) / -2);
+  width: var(--cover-w);
+  transform: rotateY(90deg) translateZ(calc(var(--spine-w) / 2));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+.book-front-art {
+  position: absolute;
+  inset: 0;
+}
+
+.book-front-art .binder-cover {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+/* Soft light on the floor under a lifted or picked book (shadows don't show on black). */
+.book-floor {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: calc(var(--spine-w) * 1.6);
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.16), transparent);
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity 0.3s, width var(--t) var(--ease);
+  pointer-events: none;
+}
+
+.book:has(.book-btn:hover) .book-floor,
+.book:has(.book-btn:focus-visible) .book-floor { opacity: 1; }
+
+.book.is-open .book-floor {
+  width: calc(var(--cover-w) * var(--lift) * 1.25);
+  height: 22px;
+  bottom: -11px;
+  opacity: 1;
+}
+
+.book.is-open .book-face.book-front {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Its full name, over the spine you're pointing at. */
+.book-tip {
+  position: absolute;
+  bottom: calc(var(--spine-h) + 18px);
+  left: 50%;
+  z-index: 3;
+  max-width: 14rem;
+  padding: 4px 8px;
+  background: #fff;
+  color: #000;
+  font-size: 11px;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% 4px;
+  transition: opacity 0.18s, translate 0.18s;
+  white-space: nowrap;
+}
+
+.book-tip::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 5px solid transparent;
+  border-top-color: #fff;
+  translate: -50% 0;
+  content: "";
+}
+
+.book:not(.is-open):has(.book-btn:hover) .book-tip,
+.book:not(.is-open):has(.book-btn:focus-visible) .book-tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* The picked binder's name, size and actions, under it. */
+.book-info {
+  display: flex;
+  height: var(--info-h);
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 14px;
+  overflow: hidden;
+  text-align: center;
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity 0.2s, translate 0.2s;
+}
+
+.book.is-open .book-info {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 0.3s 0.22s, translate 0.35s 0.22s var(--ease);
+}
+
+.book-info p { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-info-title { color: #fff; font-weight: 700; }
+.book-info-actions { display: flex; gap: 6px; margin-top: 4px; }
+
+/* A thin track with a white handle, when the shelf is wider than the screen. */
+.bookcase-track {
+  position: relative;
+  height: 4px;
+  margin: 0 14px;
+  border-radius: 2px;
+  background: #161616;
+}
+
+.bookcase-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 24px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.bookcase.is-reading { padding: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book-lift,
+  .book-body,
+  .book-info,
+  .book-floor { transition-duration: 0.01s !important; transition-delay: 0s !important; }
 }
 
 .binder-sticker,
@@ -2097,23 +2430,24 @@ a[data-slot="button"] {
   position: absolute;
 }
 
-.binder-sticker { width: 2.2rem; height: 2.2rem; display: grid; place-items: center; }
+.binder-sticker { width: 13.75cqw; height: 13.75cqw; display: grid; place-items: center; }
 .binder-sticker svg { width: 100%; height: 100%; }
 .binder-sticker.is-tape {
   width: auto;
   height: auto;
-  padding: 2px 6px;
+  padding: 0.8cqw 2.4cqw;
   background: #f4e1a4;
   color: #1a1a1a;
-  font-size: 10px;
+  font-size: 3.9cqw;
+  white-space: nowrap;
   letter-spacing: 0.04em;
 }
-.binder-glyph { font-size: 1.3rem; color: #f6d36b; }
-.binder-type { width: 1.4rem; height: 1.4rem; border: 2px solid #111; border-radius: 50%; }
+.binder-glyph { font-size: 8.1cqw; color: #f6d36b; }
+.binder-type { width: 8.75cqw; height: 8.75cqw; border: 2px solid #111; border-radius: 50%; }
 
 .binder-customize { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 12px; min-width: 0; }
-.binder-customize-cover { position: relative; min-width: 0; }
-.binder-drag { width: 2.4rem; height: 2.4rem; padding: 0; border: 0; background: transparent; transform: translate(-50%, -50%); }
+.binder-customize-cover { position: relative; min-width: 0; container-type: inline-size; }
+.binder-drag { width: 13.75cqw; height: 13.75cqw; padding: 0; border: 0; background: transparent; transform: translate(-50%, -50%); }
 .binder-sticker-list { margin: 0; padding: 0; list-style: none; }
 .binder-pick { margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
 .binder-pick label { display: flex; gap: 8px; padding: 4px 0; }
@@ -2126,7 +2460,6 @@ a[data-slot="button"] {
 }
 
 @media (max-width: 720px) {
-  .binder-pulled,
   .binder-customize { grid-template-columns: 1fr; }
   .binder-gutter { display: none; }
 }

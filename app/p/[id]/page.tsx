@@ -10,13 +10,13 @@ async function Portfolio({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ view?: string }>
+  searchParams: Promise<{ view?: string; cover?: string }>
 }) {
   const { id } = await params
-  const { view: viewParam } = await searchParams
+  const { view: viewParam, cover } = await searchParams
   const view = await getPortfolioView(id)
   if (!view) notFound()
-  return <PortfolioScreen view={view} initialView={viewFrom(viewParam, "overview")} />
+  return <PortfolioScreen view={view} initialView={viewFrom(viewParam, "overview")} customizeCover={cover === "1"} />
 }
 
 export default function Page({ params, searchParams }: PageProps<"/p/[id]">) {
