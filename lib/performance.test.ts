@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest"
 import { performanceSeries } from "./performance"
 import type { Item } from "./types"
+import { withPurchases } from "./lots"
 
 function item(fields: Partial<Item>): Item {
-  return {
+  return withPurchases({
     id: "x",
     portfolioId: "p",
     kind: "card",
@@ -29,7 +30,7 @@ function item(fields: Partial<Item>): Item {
     createdAt: "2026-03-01T10:00:00.000Z",
     updatedAt: "2026-03-01T10:00:00.000Z",
     ...fields,
-  }
+  })
 }
 
 describe("performanceSeries", () => {

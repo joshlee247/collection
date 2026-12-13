@@ -24,6 +24,14 @@ Open http://localhost:3000.
 - **Portfolios**: create one with "New portfolio" on the Collection page (or the folder icon in the top bar). Choose "Inside" to nest it
   under another. A parent's page totals everything in its sub-portfolios, and
   can list their items too.
+- **Purchases**: each product shows once in a spot, and every time you bought
+  it is a purchase with its own date, quantity and price, like Collectr. The
+  list and grid show the average paid ("Avg cost $90.00" for one ETB at $85
+  and one at $95); open the item to see, add, edit or remove each purchase.
+  Adding a product that's already in that spot adds a purchase to it. The
+  quantity stepper adds at the last price paid (dated today) and takes from
+  the newest purchase first. Slabs are each their own item. Older data with a
+  product listed more than once gets a "Combine duplicates" button on `/import`.
 - **Images**: paste a card, slab or product image URL (or a path under
   `public/`, like `/images/slabs/…`) into an item. Raw cards show in a
   toploader, slabs and sealed product show as their photo. Click any card to
@@ -163,15 +171,18 @@ and **Paid (each)** columns (Set and Notes are optional, and summary lines
 above the header row are skipped). "Check file" shows what will change; nothing
 is saved until you press Import.
 
-- Each purchase becomes its own item with its price and date, so lots bought
-  at different prices stay separate, and the performance chart counts each
-  from the day it was bought. Same-day purchases at the same price are merged.
+- Each product becomes one item with every purchase listed on it at its own
+  price and date; the row shows the average paid, and the performance chart
+  counts each purchase from the day it was bought. Same-day purchases at the
+  same price are one purchase.
 - Products are found by name: Collectr's products first, then TCGplayer's
   sealed catalog. Found products are linked for live prices.
-- A product already on the site (from the Collectr import, or linked to the
-  same TCGplayer product) is split into its purchases, in the bin it was in.
-- Importing the file again updates its purchases instead of adding them twice.
-  A purchase you've since given a price or date replaces the one without.
+- A product already on the site (from the Collectr import, an earlier import
+  that made one row per purchase, or linked to the same TCGplayer product)
+  takes the file's purchases and stays in the bin it was in.
+- Importing the file again replaces the file's purchases instead of adding them
+  twice, and keeps purchases you've added on the site since. A purchase you've
+  since given a price or date in the file replaces the one without.
 - After this, the Collectr import leaves those products alone.
 
 Keep the CSV out of this repository (it's public). From the command line:

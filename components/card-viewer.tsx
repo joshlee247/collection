@@ -12,13 +12,15 @@ import {
 import { ArrowUpRightIcon, PencilIcon, Trash2Icon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { formatMoney, itemDetail, unitValue } from "@/lib/format"
+import { costOf } from "@/lib/lots"
 import type { LocatedItem } from "@/lib/queries"
 import { followsMarket, variantLabel } from "@/lib/pricing"
 import { KIND_LABELS, type Item } from "@/lib/types"
 import { Change, cx } from "./card"
 import { useDialogs, type ViewerPayload } from "./dialogs-context"
-import { removeWithUndo, QuantityStepper } from "./item-row"
+import { removeWithUndo } from "./item-row"
 import { HoloCard } from "./item-visuals"
+import { PurchaseList } from "./purchase-list"
 import { Slab3D } from "./slab-3d"
 import { Sparkline } from "./sparkline"
 
@@ -85,7 +87,7 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
           }
           const unit = unitValue(item)
           const total = unit * item.quantity
-          const cost = item.purchasePrice === null ? null : item.purchasePrice * item.quantity
+          const cost = item.purchasePrice === null ? null : costOf(item)
           const gain = cost === null ? null : total - cost
           return (
             <div
@@ -139,7 +141,9 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
 
                 <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-5 sm:grid-cols-3">
                   <Figure label="Market (each)">{item.marketValue === null ? "—" : formatMoney(item.marketValue)}</Figure>
-                  <Figure label="Paid (each)">{item.purchasePrice === null ? "—" : formatMoney(item.purchasePrice)}</Figure>
+                  <Figure label={item.quantity > 1 ? "Avg cost" : "Paid"}>
+                    {item.purchasePrice === null ? "—" : formatMoney(item.purchasePrice)}
+                  </Figure>
                   <Figure label="Cost basis">{cost === null ? "—" : formatMoney(cost)}</Figure>
                   {item.kind === "graded" && (
                     <Figure label="Grade">{[item.grader, item.grade].filter(Boolean).join(" ") || "—"}</Figure>
@@ -149,12 +153,13 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
                   <Figure label="Language">{item.language || "English"}</Figure>
                 </dl>
 
+                <PurchaseList key={item.id} item={item} />
+
                 {item.market && <MarketPanel item={item} />}
 
                 {item.notes && <p className="m-0 text-sm text-muted-fg">{item.notes}</p>}
 
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                  <QuantityStepper item={item} inViewer />
+                <div className="mt-auto flex flex-wrap items-center justify-end gap-3">
                   <div className="flex gap-2">
                     <Button
                       onClick={() => {

@@ -60,7 +60,7 @@ const STEP_REASONS = new Set([
   "imperative",
 ])
 
-export function QuantityStepper({ item, inViewer = false }: { item: Item; inViewer?: boolean }) {
+export function QuantityStepper({ item }: { item: Item }) {
   const [value, setValue] = useState<number | null>(item.quantity)
   const [synced, setSynced] = useState(item.quantity)
   const saved = useRef(item.quantity)
@@ -132,15 +132,25 @@ export function QuantityStepper({ item, inViewer = false }: { item: Item; inView
       max={99999}
     >
       <NumberInputGroup className="qty">
-        <NumberInputDecrement aria-label={inViewer ? `Remove a copy of ${item.name}` : `Remove one ${item.name}`}>
+        <NumberInputDecrement aria-label={`Remove one ${item.name}`}>
           <MinusIcon aria-hidden="true" />
         </NumberInputDecrement>
-        <NumberInputControl aria-label={inViewer ? `Copies of ${item.name}` : `Quantity of ${item.name}`} />
-        <NumberInputIncrement aria-label={inViewer ? `Add a copy of ${item.name}` : `Add one ${item.name}`}>
+        <NumberInputControl aria-label={`Quantity of ${item.name}`} />
+        <NumberInputIncrement aria-label={`Add one ${item.name}`}>
           <PlusIcon aria-hidden="true" />
         </NumberInputIncrement>
       </NumberInputGroup>
     </NumberInput>
+  )
+}
+
+// What was paid: the average across its purchases once there's more than one.
+export function PaidLine({ item, className }: { item: Item; className?: string }) {
+  if (item.purchasePrice === null) return null
+  return (
+    <div className={`tabular-nums ${className ?? ""}`}>
+      {item.quantity > 1 ? "Avg cost" : "Cost"} {formatMoney(item.purchasePrice)}
+    </div>
   )
 }
 
@@ -220,6 +230,7 @@ export function ItemRow({ item, select }: { item: LocatedItem; select?: RowSelec
           {item.quantity > 1 && value > 0 && <span className="tabular-nums">{formatMoney(value)} ea</span>}
           <Change percent={change} />
         </div>
+        <PaidLine item={item} className="text-xs text-muted-fg" />
       </div>
 
       {!select && (

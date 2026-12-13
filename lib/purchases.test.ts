@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { importCollectrSealed } from "./collectr"
-import { emptyCollection, totalsOf } from "./collection"
+import { addPurchase, emptyCollection, totalsOf } from "./collection"
 import { importPurchases, parsePurchases, productMatcher, PurchaseFileError } from "./purchases"
 import type { CatalogGroup } from "./sealed"
 
@@ -76,18 +76,35 @@ describe("importPurchases", () => {
     return collection
   }
 
-  test("splits a product into its purchases, each with its price and date, in the same bin", () => {
+  test("lists a product's purchases on its one item, each with its price and date, in the same bin", () => {
     const collection = imported()
     const report = importPurchases(collection, parsePurchases(CSV), options)
     const etbs = collection.items.filter((item) => item.cardId === "tcgplayer-1.503313")
-    expect(etbs.map((item) => [item.quantity, item.purchasePrice, item.createdAt.slice(0, 10), item.portfolioId])).toEqual([
-      [2, 50, "2025-05-15", "bin"],
-      [2, 1050, "2025-06-01", "bin"],
+    expect(etbs).toHaveLength(1)
+    expect(etbs[0]).toMatchObject({ id: "collectr-503313", portfolioId: "bin", quantity: 4, purchasePrice: 550 })
+    expect(etbs[0].createdAt.slice(0, 10)).toBe("2025-05-15")
+    expect(etbs[0].purchases.map((p) => [p.date, p.quantity, p.price])).toEqual([
+      ["2025-05-15", 2, 50],
+      ["2025-06-01", 2, 1050],
     ])
     expect(etbs[0].priceHistory).toEqual([{ date: "2026-12-01", market: 480 }])
-    expect(collection.items.some((item) => item.id === "collectr-503313")).toBe(false)
-    expect(report).toMatchObject({ purchases: 5, quantity: 9, cost: 2313.46, added: 5, removed: 1 })
+    expect(totalsOf(etbs).cost).toBe(2200)
+    expect(report).toMatchObject({ purchases: 5, quantity: 9, cost: 2313.46, added: 3, updated: 1, removed: 0 })
     expect(report.products[0]).toMatchObject({ status: "replaces", quantity: 4 })
+  })
+
+  test("folds the purchases of an earlier import (one item per purchase) into one item", () => {
+    const collection = imported()
+    const box = collection.items[0]
+    collection.items = [
+      { ...structuredClone(box), id: "collectr-503313@2025-05-15@50.00", quantity: 2, purchasePrice: 50 },
+      { ...structuredClone(box), id: "collectr-503313@2025-06-01@1050.00", quantity: 2, purchasePrice: 1050 },
+    ]
+    const report = importPurchases(collection, parsePurchases(CSV), options)
+    const etbs = collection.items.filter((item) => item.cardId === "tcgplayer-1.503313")
+    expect(etbs.map((item) => [item.id, item.portfolioId, item.quantity])).toEqual([["collectr-503313", "bin", 4]])
+    expect(report.products[0]).toMatchObject({ status: "updates" })
+    expect(report).toMatchObject({ removed: 2 })
   })
 
   test("adds products that aren't on the site yet to Sealed, linked for live prices when found", () => {
@@ -103,9 +120,9 @@ describe("importPurchases", () => {
       marketValue: 100,
       set: "Journey Together",
       sealedType: "Elite Trainer Box",
-      notes: "Collectr: No purchase entry, add it",
       createdAt: now,
     })
+    expect(journey.purchases).toMatchObject([{ date: "", quantity: 2, price: null, note: "No purchase entry, add it" }])
     const mystery = collection.items.find((item) => item.name === "Mystery Box")!
     expect(mystery).toMatchObject({ cardId: "", livePrice: false, marketValue: null, purchasePrice: 10 })
   })
@@ -115,9 +132,22 @@ describe("importPurchases", () => {
     importPurchases(collection, parsePurchases(CSV), options)
     const before = totalsOf(collection.items)
     const again = importPurchases(collection, parsePurchases(CSV), options)
-    expect(again).toMatchObject({ added: 0, updated: 5, removed: 0 })
+    expect(again).toMatchObject({ added: 0, updated: 4, removed: 0 })
     expect(again.products.every((p) => p.status === "updates")).toBe(true)
     expect(totalsOf(collection.items)).toEqual(before)
+  })
+
+  test("importing again keeps purchases added on the site since", () => {
+    const collection = imported()
+    importPurchases(collection, parsePurchases(CSV), options)
+    addPurchase(collection, "collectr-503313", { date: "2026-12-01", quantity: 1, price: 60, note: "" }, now)
+    importPurchases(collection, parsePurchases(CSV), options)
+    const box = collection.items.find((item) => item.id === "collectr-503313")!
+    expect(box.purchases.map((p) => [p.date, p.quantity, p.price])).toEqual([
+      ["2025-05-15", 2, 50],
+      ["2025-06-01", 2, 1050],
+      ["2026-12-01", 1, 60],
+    ])
   })
 
   test("a purchase given a price later replaces the one without", () => {

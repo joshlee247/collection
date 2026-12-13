@@ -70,8 +70,8 @@ export function PurchaseImport() {
         )}
         {step.kind === "done" && (
           <p className="m-0">
-            Imported. {formatCount(step.report.added, "item")} added, {step.report.updated} updated
-            {step.report.removed ? `, ${step.report.removed} replaced by their purchases` : ""}.{" "}
+            Imported. {formatCount(step.report.added, "product")} added, {step.report.updated} updated
+            {step.report.removed ? `, ${formatCount(step.report.removed, "extra row")} folded in` : ""}.{" "}
             {step.report.portfolioId && (
               <Link href={`/p/${step.report.portfolioId}`} className="text-white underline">
                 Open Sealed
@@ -88,6 +88,7 @@ function Summary({ report }: { report: PurchaseReport }) {
   const unmatched = report.products.filter((p) => !p.match)
   const unpriced = report.products.filter((p) => p.unpriced > 0)
   const replacing = report.products.filter((p) => p.status === "replaces")
+  const updating = report.products.filter((p) => p.status === "updates")
   const fresh = report.products.filter((p) => p.status === "new")
   return (
     <div className="flex flex-col gap-3">
@@ -98,11 +99,16 @@ function Summary({ report }: { report: PurchaseReport }) {
         </span>
       </p>
       <ul className="m-0 flex list-disc flex-col gap-1.5 ps-5 text-muted-fg">
-        {report.updated > 0 && <li>{formatCount(report.updated, "purchase")} already imported will be updated.</li>}
+        {updating.length > 0 && (
+          <li>
+            {formatCount(updating.length, "product")} imported before will have their purchases from this file
+            replaced. Purchases you&apos;ve added on the site since are kept.
+          </li>
+        )}
         {replacing.length > 0 && (
           <li>
-            {formatCount(replacing.length, "product")} already on the site will be split into their purchases, each
-            with its price and date. They stay in the bins they&apos;re in.
+            {formatCount(replacing.length, "product")} already on the site will get these purchases. Each shows once,
+            with the average paid; tap it to see every purchase. They stay in the bins they&apos;re in.
           </li>
         )}
         {fresh.length > 0 && (
@@ -111,7 +117,7 @@ function Summary({ report }: { report: PurchaseReport }) {
             for live prices.
           </li>
         )}
-        <li>Each purchase is added on the date you bought it, so the performance chart starts there.</li>
+        <li>Each purchase counts from the date you bought it, so the performance chart starts there.</li>
       </ul>
       {unpriced.length > 0 && (
         <Detail title={`No price paid yet (${formatCount(unpriced.reduce((s, p) => s + p.unpriced, 0), "box", "boxes")})`}>

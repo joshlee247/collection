@@ -90,7 +90,7 @@ describe("linked sealed items", () => {
     const price = { productId: 624679, lowPrice: 384.95, midPrice: 500, highPrice: 8498, marketPrice: 397.64, subTypeName: "Normal" }
     expect(pickPrice([price], 624679)).toBe(price)
     const input = parseItemInput(collection, { kind: "sealed", name: "x", portfolioId: "sealed", cardId: "tcgplayer-24269.624679", livePrice: "on" })
-    const item = { ...input, id: "a", createdAt: "", updatedAt: "", market: null, priceHistory: [] }
+    const item = { ...input, id: "a", createdAt: "", updatedAt: "", market: null, priceHistory: [], purchases: [] }
     applyQuote(item, sealedQuote(price, "2026-11-29", "2026-11-29T10:00:00Z"), "2026-11-29")
     expect(item.marketValue).toBe(397.64)
     expect(item.market).toMatchObject({ variant: "normal", high: 8498, url: "https://www.tcgplayer.com/product/624679" })

@@ -1,3 +1,4 @@
+import { withPurchases } from "./lots"
 import { normalizeSettings } from "./msrp"
 import type { Collection, Item, Portfolio } from "./types"
 
@@ -40,9 +41,11 @@ CREATE TABLE IF NOT EXISTS items (
   live_price boolean NOT NULL DEFAULT false,
   market jsonb,
   price_history jsonb NOT NULL DEFAULT '[]',
+  purchases jsonb NOT NULL DEFAULT '[]',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE items ADD COLUMN IF NOT EXISTS purchases jsonb NOT NULL DEFAULT '[]';
 CREATE INDEX IF NOT EXISTS items_portfolio_id ON items (portfolio_id);
 CREATE INDEX IF NOT EXISTS items_card_id ON items (card_id) WHERE card_id <> '';
 CREATE TABLE IF NOT EXISTS app_meta (
@@ -70,7 +73,7 @@ function toPortfolio(row: Record<string, unknown>): Portfolio {
 }
 
 function toItem(row: Record<string, unknown>): Item {
-  return {
+  return withPurchases({
     id: String(row.id),
     portfolioId: String(row.portfolio_id),
     kind: row.kind as Item["kind"],
@@ -93,9 +96,10 @@ function toItem(row: Record<string, unknown>): Item {
     livePrice: Boolean(row.live_price),
     market: json(row.market, null),
     priceHistory: json(row.price_history, []),
+    purchases: json(row.purchases, []),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
-  }
+  })
 }
 
 export async function loadCollection(db: Queryable): Promise<Collection> {
@@ -125,20 +129,22 @@ async function upsertItem(db: Queryable, i: Item) {
   await db.query(
     `INSERT INTO items (id, portfolio_id, kind, name, set_name, number, language, quantity, condition, grader, grade,
        cert_number, sealed_type, purchase_price, market_value, image_url, notes, card_id, price_variant, live_price,
-       market, price_history, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+       market, price_history, purchases, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+       $25)
      ON CONFLICT (id) DO UPDATE SET portfolio_id = EXCLUDED.portfolio_id, kind = EXCLUDED.kind, name = EXCLUDED.name,
        set_name = EXCLUDED.set_name, number = EXCLUDED.number, language = EXCLUDED.language, quantity = EXCLUDED.quantity,
        condition = EXCLUDED.condition, grader = EXCLUDED.grader, grade = EXCLUDED.grade, cert_number = EXCLUDED.cert_number,
        sealed_type = EXCLUDED.sealed_type, purchase_price = EXCLUDED.purchase_price, market_value = EXCLUDED.market_value,
        image_url = EXCLUDED.image_url, notes = EXCLUDED.notes, card_id = EXCLUDED.card_id,
        price_variant = EXCLUDED.price_variant, live_price = EXCLUDED.live_price, market = EXCLUDED.market,
-       price_history = EXCLUDED.price_history, updated_at = EXCLUDED.updated_at`,
+       price_history = EXCLUDED.price_history, purchases = EXCLUDED.purchases, created_at = EXCLUDED.created_at,
+       updated_at = EXCLUDED.updated_at`,
     [
       i.id, i.portfolioId, i.kind, i.name, i.set, i.number, i.language, i.quantity, i.condition, i.grader, i.grade,
       i.certNumber, i.sealedType, i.purchasePrice, i.marketValue, i.imageUrl, i.notes, i.cardId, i.priceVariant,
       i.livePrice, i.market === null ? null : JSON.stringify(i.market), JSON.stringify(i.priceHistory),
-      i.createdAt, i.updatedAt,
+      JSON.stringify(i.purchases), i.createdAt, i.updatedAt,
     ]
   )
 }

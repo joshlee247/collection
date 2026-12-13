@@ -151,13 +151,17 @@ export function MoneyField({
 
 export function QuantityField({
   defaultValue,
+  min = 0,
+  label = "How many",
 }: {
   defaultValue: number
+  min?: number
+  label?: string
 }) {
   return (
     <Field>
-      <FieldLabel>How many</FieldLabel>
-      <NumberInput name="quantity" defaultValue={defaultValue} min={0} required>
+      <FieldLabel>{label}</FieldLabel>
+      <NumberInput name="quantity" defaultValue={defaultValue} min={min} max={99999} required>
         <NumberInputGroup className="qty">
           <NumberInputDecrement aria-label="Decrease">
             <MinusIcon aria-hidden="true" />

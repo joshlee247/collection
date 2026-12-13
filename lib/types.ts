@@ -62,8 +62,21 @@ export type Item = {
   livePrice: boolean
   market: MarketQuote | null
   priceHistory: PricePoint[]
+  // What was paid, one entry per purchase. `quantity` is their total and `purchasePrice` the
+  // average paid for the priced ones.
+  purchases: Purchase[]
   createdAt: string
   updatedAt: string
+}
+
+// One purchase of an item: when (YYYY-MM-DD, or "" when it isn't known), how many and the price
+// paid for each (null when it isn't known).
+export type Purchase = {
+  id: string
+  date: string
+  quantity: number
+  price: number | null
+  note: string
 }
 
 export type MarketQuote = {
@@ -81,7 +94,10 @@ export type MarketQuote = {
 
 export type PricePoint = { date: string; market: number }
 
-export type ItemInput = Omit<Item, "id" | "createdAt" | "updatedAt" | "market" | "priceHistory">
+// `bought` is the date of the first purchase (today when it's left out).
+export type ItemInput = Omit<Item, "id" | "createdAt" | "updatedAt" | "market" | "priceHistory" | "purchases"> & {
+  bought?: string
+}
 
 // What you pay: your sales tax rate (a percent, like 8.25) and MSRP by product type.
 export type PurchaseSettings = { taxRate: number; msrp: Record<string, number> }

@@ -18,29 +18,36 @@ function priceOn(history: PricePoint[], date: string) {
   return found
 }
 
-// A day-by-day history of a set of items, from the day the first was added to `today`.
+// A day-by-day history of a set of items, from the first purchase to `today`.
 //
-// An item counts from the day it was added, at its current quantity. Items that follow
-// TCGplayer are worth their recorded price each day; everything else (slabs, manual prices)
-// keeps its current value throughout. Today's point always equals the collection's totals.
+// Each purchase counts from the day it was made (or the day the item was added, when its date
+// isn't known), at what was paid for it. Items that follow TCGplayer are worth their recorded price
+// each day; everything else (slabs, manual prices) keeps its current value throughout. Today's
+// point always equals the collection's totals.
 export function performanceSeries(items: Item[], today: string): PerformancePoint[] {
   if (items.length === 0) return []
-  const held = items.map((item) => ({
-    item,
-    from: item.createdAt.slice(0, 10),
-    unit: item.marketValue ?? item.purchasePrice ?? 0,
-    history: followsMarket(item) && item.priceHistory.length > 0 ? item.priceHistory : null,
-  }))
+  const held = items.flatMap((item) => {
+    const unit = item.marketValue ?? item.purchasePrice ?? 0
+    const history = followsMarket(item) && item.priceHistory.length > 0 ? item.priceHistory : null
+    const added = item.createdAt.slice(0, 10)
+    const lots = item.purchases?.length
+      ? item.purchases
+      : [{ date: "", quantity: item.quantity, price: item.purchasePrice }]
+    return lots
+      .filter((lot) => lot.quantity > 0)
+      .map((lot) => ({ from: lot.date || added, quantity: lot.quantity, paid: lot.price ?? 0, unit, history }))
+  })
+  if (held.length === 0) return []
   const start = held.reduce((min, h) => (h.from < min ? h.from : min), today)
   const points: PerformancePoint[] = []
   for (let date = start; date <= today; date = addDays(date, 1)) {
     let value = 0
     let cost = 0
-    for (const { item, from, unit, history } of held) {
+    for (const { from, quantity, paid, unit, history } of held) {
       if (from > date) continue
       const price = history && date < today ? priceOn(history, date) : unit
-      value += price * item.quantity
-      cost += (item.purchasePrice ?? 0) * item.quantity
+      value += price * quantity
+      cost += paid * quantity
     }
     points.push({ date, value: round(value), cost: round(cost) })
   }

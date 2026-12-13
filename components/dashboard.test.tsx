@@ -8,6 +8,7 @@ import { CardViewer } from "./card-viewer"
 import { CollectionGrid } from "./collection-grid"
 import { DialogsProvider } from "./dialogs-context"
 import { LocationChart } from "./location-chart"
+import { withPurchases } from "@/lib/lots"
 
 vi.mock("@/app/actions", () => ({
   setItemQuantity: vi.fn(),
@@ -18,7 +19,7 @@ vi.mock("@/app/actions", () => ({
 const now = "2026-01-01T00:00:00.000Z"
 
 function item(index: number, kind: ItemKind, name: string, extra: Partial<LocatedItem> = {}): LocatedItem {
-  return {
+  return withPurchases({
     id: `i${index}`,
     portfolioId: "bin-1",
     kind,
@@ -45,7 +46,7 @@ function item(index: number, kind: ItemKind, name: string, extra: Partial<Locate
     updatedAt: now,
     location: "Sealed / Bin 1",
     ...extra,
-  }
+  })
 }
 
 const items = [
@@ -119,7 +120,7 @@ test("a card opens the viewer with its market data", async () => {
   expect(within(dialog).getByText("$1,650.00", { selector: "span" })).toBeTruthy()
   expect(within(dialog).getByText(/\$750\.00 \(83\.3%\)/)).toBeTruthy()
   expect(within(dialog).getAllByText("PSA 10").length).toBeGreaterThan(0)
-  expect(within(dialog).getByLabelText("Copies of Umbreon VMAX")).toBeTruthy()
+  expect(within(dialog).getByRole("heading", { name: /Purchases/ })).toBeTruthy()
 })
 
 test("the chart switches measure and describes every bar", async () => {

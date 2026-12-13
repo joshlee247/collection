@@ -1,3 +1,4 @@
+import { changeCount, costOf, nextPurchaseId, syncPurchases, withPurchases } from "./lots"
 import { normalizeSettings } from "./msrp"
 import { isSealedId } from "./sealed"
 import {
@@ -11,6 +12,7 @@ import {
   type ItemKind,
   type Portfolio,
   type PortfolioSummary,
+  type Purchase,
   type Totals,
   type TreeNode,
 } from "./types"
@@ -25,14 +27,16 @@ export function emptyCollection(): Collection {
 export function normalizeCollection(raw: Partial<Collection>): Collection {
   return {
     portfolios: Array.isArray(raw.portfolios) ? raw.portfolios : [],
-    items: (Array.isArray(raw.items) ? raw.items : []).map((item) => ({
-      ...item,
-      cardId: item.cardId ?? "",
-      priceVariant: item.priceVariant ?? "",
-      livePrice: item.livePrice ?? Boolean(item.cardId),
-      market: item.market ?? null,
-      priceHistory: Array.isArray(item.priceHistory) ? item.priceHistory : [],
-    })),
+    items: (Array.isArray(raw.items) ? raw.items : []).map((item) =>
+      withPurchases({
+        ...item,
+        cardId: item.cardId ?? "",
+        priceVariant: item.priceVariant ?? "",
+        livePrice: item.livePrice ?? Boolean(item.cardId),
+        market: item.market ?? null,
+        priceHistory: Array.isArray(item.priceHistory) ? item.priceHistory : [],
+      })
+    ),
     pricesRefreshedAt: raw.pricesRefreshedAt ?? null,
     settings: normalizeSettings(raw.settings),
   }
@@ -73,7 +77,7 @@ export function totalsOf(items: Item[]): Totals {
   for (const item of items) {
     count += item.quantity
     byKind[item.kind] += item.quantity
-    cost += (item.purchasePrice ?? 0) * item.quantity
+    cost += costOf(item)
     value += (item.marketValue ?? item.purchasePrice ?? 0) * item.quantity
   }
   return { count, cost, value, byKind }
@@ -189,7 +193,14 @@ export function parseItemInput(
         ? linkedId(kind, raw.cardId) && "normal"
         : text(raw.priceVariant, 40).replace(/[^\w]/g, ""),
     livePrice: kind !== "graded" && Boolean(linkedId(kind, raw.cardId)) && truthy(raw.livePrice),
+    ...(raw.bought === undefined ? {} : { bought: day(raw.bought) }),
   }
+}
+
+// A purchase date: YYYY-MM-DD, or "" when it isn't known or isn't a real date.
+function day(value: unknown): string {
+  const candidate = text(value, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(candidate) && !Number.isNaN(Date.parse(candidate)) ? candidate : ""
 }
 
 // Cards link to a Pokémon TCG API id ("sv3pt5-205"), sealed product to a TCGplayer product.
@@ -205,12 +216,19 @@ function truthy(value: unknown) {
 
 export function addItem(
   collection: Collection,
-  input: ItemInput,
+  { bought, ...input }: ItemInput,
   id: string,
   now: string
 ): Item {
-  const item: Item = { ...input, market: null, priceHistory: [], id, createdAt: now, updatedAt: now }
-  collection.items.push(item)
+  const purchase: Purchase = {
+    id: "p1",
+    date: bought || now.slice(0, 10),
+    quantity: input.quantity,
+    price: input.purchasePrice,
+    note: "",
+  }
+  const item: Item = { ...input, market: null, priceHistory: [], purchases: [purchase], id, createdAt: now, updatedAt: now }
+  collection.items.push(syncPurchases(item))
   return item
 }
 
@@ -225,8 +243,13 @@ export function updateItem(
     item.market = null
     item.priceHistory = []
   }
-  Object.assign(item, input, { updatedAt: now })
-  return item
+  const { bought, quantity, purchasePrice, ...details } = input
+  Object.assign(item, details, { updatedAt: now })
+  // With one purchase the form edits it; with more, they're changed one by one on the card.
+  if (item.purchases.length === 1) {
+    Object.assign(item.purchases[0], { quantity, price: purchasePrice }, bought === undefined ? {} : { date: bought })
+  }
+  return syncPurchases(item)
 }
 
 export function setQuantity(
@@ -239,9 +262,113 @@ export function setQuantity(
   if (!Number.isInteger(quantity) || quantity < 0) {
     throw new CollectionError("Quantity must be a whole number.")
   }
-  item.quantity = quantity
+  changeCount(item, quantity, now.slice(0, 10))
   item.updatedAt = now
   return item
+}
+
+// --- Purchases -----------------------------------------------------------------------------------
+
+// What makes two items the same product in a bin, so adding it again adds a purchase instead of a
+// second row. Slabs are each their own; cards also have to match in condition, variant and language.
+export function productKey(item: Pick<Item, "portfolioId" | "kind" | "name" | "set" | "number" | "cardId" | "priceVariant" | "condition" | "language">) {
+  const n = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim()
+  if (item.kind === "graded") return null
+  const product = item.cardId ? [item.cardId] : [n(item.name), n(item.set), n(item.number)]
+  const card = item.kind === "card" ? [item.priceVariant, item.condition, n(item.language || "English")] : []
+  return [item.portfolioId, item.kind, ...product, ...card].join("|")
+}
+
+export function sameProduct(collection: Collection, input: ItemInput): Item | undefined {
+  const key = productKey(input)
+  return key === null ? undefined : collection.items.find((item) => productKey(item) === key)
+}
+
+export type PurchaseInput = Pick<Purchase, "date" | "quantity" | "price" | "note">
+
+export function parsePurchaseInput(raw: Record<string, unknown>): PurchaseInput {
+  const quantity = Math.floor(Number(raw.quantity ?? 1))
+  if (!Number.isFinite(quantity) || quantity < 1 || quantity > 99999) {
+    throw new CollectionError("How many has to be at least 1.")
+  }
+  return { date: day(raw.date), quantity, price: money(raw.price), note: text(raw.note, 500) }
+}
+
+export function addPurchase(collection: Collection, itemId: string, input: PurchaseInput, now: string) {
+  const item = findItem(collection, itemId)
+  const purchase: Purchase = { id: nextPurchaseId(item), ...input }
+  // A product brought back from zero keeps one record: the emptied first purchase gives way.
+  item.purchases = item.purchases.filter((p) => p.quantity > 0)
+  item.purchases.push(purchase)
+  item.updatedAt = now
+  syncPurchases(item)
+  return { item, purchase }
+}
+
+export function updatePurchase(collection: Collection, itemId: string, purchaseId: string, input: PurchaseInput, now: string) {
+  const item = findItem(collection, itemId)
+  const purchase = item.purchases.find((p) => p.id === purchaseId)
+  if (!purchase) throw new CollectionError("That purchase no longer exists.")
+  Object.assign(purchase, input)
+  item.updatedAt = now
+  syncPurchases(item)
+  return { item, purchase }
+}
+
+export function removePurchase(collection: Collection, itemId: string, purchaseId: string, now: string) {
+  const item = findItem(collection, itemId)
+  const purchase = item.purchases.find((p) => p.id === purchaseId)
+  if (!purchase) throw new CollectionError("That purchase no longer exists.")
+  if (item.purchases.length === 1) {
+    throw new CollectionError("That's its only purchase. Remove the item instead.")
+  }
+  item.purchases = item.purchases.filter((p) => p !== purchase)
+  item.updatedAt = now
+  syncPurchases(item)
+  return { item, purchase }
+}
+
+// Moves `other`'s purchases (and anything `into` is missing) onto `into`, and drops `other`.
+export function mergeInto(collection: Collection, into: Item, other: Item, now: string) {
+  for (const purchase of other.purchases) into.purchases.push({ ...purchase, id: nextPurchaseId(into) })
+  const held = into.purchases.filter((p) => p.quantity > 0)
+  into.purchases = held.length ? held : into.purchases.slice(0, 1)
+  if (other.notes && !into.notes.includes(other.notes)) into.notes = [into.notes, other.notes].filter(Boolean).join("\n")
+  if (!into.imageUrl) into.imageUrl = other.imageUrl
+  if (into.marketValue === null) into.marketValue = other.marketValue
+  if (!into.market && other.market) {
+    into.market = other.market
+    into.priceHistory = other.priceHistory
+  }
+  if (other.createdAt < into.createdAt) into.createdAt = other.createdAt
+  into.updatedAt = now
+  collection.items = collection.items.filter((item) => item !== other)
+  return syncPurchases(into)
+}
+
+// Folds every product listed more than once in the same bin into one item, keeping each purchase.
+export function combineDuplicates(collection: Collection, now: string) {
+  const seen = new Map<string, Item>()
+  const merged: { name: string; rows: number }[] = []
+  for (const item of [...collection.items]) {
+    const key = productKey(item)
+    if (key === null) continue
+    const first = seen.get(key)
+    if (!first) {
+      seen.set(key, item)
+      continue
+    }
+    mergeInto(collection, first, item, now)
+    const entry = merged.find((m) => m.name === first.name)
+    if (entry) entry.rows += 1
+    else merged.push({ name: first.name, rows: 2 })
+  }
+  return merged
+}
+
+export function duplicateCount(collection: Collection) {
+  const keys = collection.items.map(productKey).filter((key) => key !== null)
+  return keys.length - new Set(keys).size
 }
 
 export function removeItem(collection: Collection, id: string): Item {
@@ -255,7 +382,7 @@ export function restoreItem(collection: Collection, item: Item): void {
   if (!collection.portfolios.some((p) => p.id === item.portfolioId)) {
     throw new CollectionError("Its portfolio no longer exists.")
   }
-  collection.items.push(item)
+  collection.items.push(syncPurchases(item))
 }
 
 export function findItem(collection: Collection, id: string): Item {
@@ -334,7 +461,7 @@ export function insightsOf(items: Item[]): Insights {
     const value = (item.marketValue ?? item.purchasePrice ?? 0) * item.quantity
     if (value > 0 && (!top || value > top.value)) top = { name: item.name, value }
     if (item.purchasePrice === null || item.marketValue === null) continue
-    const gain = (item.marketValue - item.purchasePrice) * item.quantity
+    const gain = item.marketValue * item.quantity - costOf(item)
     if (gain > 0 && (!best || gain > best.gain)) best = { name: item.name, gain }
   }
   return {
@@ -374,7 +501,7 @@ export function locationBreakdown(
     }
     const figures = row.byKind[item.kind]
     figures.count += item.quantity
-    figures.cost += (item.purchasePrice ?? 0) * item.quantity
+    figures.cost += costOf(item)
     figures.value += (item.marketValue ?? item.purchasePrice ?? 0) * item.quantity
   }
   return [...rows.values()]

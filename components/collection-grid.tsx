@@ -20,7 +20,7 @@ import type { LocatedItem } from "@/lib/queries"
 import { ITEM_KINDS, type ItemKind } from "@/lib/types"
 import { Change } from "./card"
 import { useDialogs } from "./dialogs-context"
-import { ItemRow } from "./item-row"
+import { ItemRow, PaidLine } from "./item-row"
 import { ItemVisual } from "./item-visuals"
 
 type Tab = "all" | ItemKind
@@ -72,6 +72,7 @@ function Tile({ item }: { item: LocatedItem }) {
           </span>
           <Change percent={change} className="text-xs" />
         </span>
+        <PaidLine item={item} className="text-xs text-muted-fg" />
       </span>
     </Button>
   )

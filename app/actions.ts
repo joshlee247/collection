@@ -6,6 +6,12 @@ import {
   CollectionError,
   addItem,
   addPortfolio,
+  addPurchase,
+  combineDuplicates,
+  parsePurchaseInput,
+  removePurchase,
+  sameProduct,
+  updatePurchase,
   parseItemInput,
   parsePortfolioInput,
   removeItem,
@@ -16,6 +22,7 @@ import {
   updatePortfolio,
 } from "@/lib/collection"
 import { importCollectrSealed, type CollectrProduct } from "@/lib/collectr"
+import { validPurchases } from "@/lib/lots"
 import { importPurchases, parsePurchases, productMatcher, PurchaseFileError, type PurchaseReport } from "@/lib/purchases"
 import { parseSealedId, pickPrice, sealedQuote } from "@/lib/sealed"
 import { collectrLink, lastUpdated, pricesForGroups, sealedCatalog } from "@/lib/tcgcsv"
@@ -23,7 +30,7 @@ import { getCard, getCards, PricingError } from "@/lib/pokemontcg"
 import { applyQuote, quoteFrom, today } from "@/lib/pricing"
 import { mutate, readCollection } from "@/lib/store"
 import { normalizeSettings } from "@/lib/msrp"
-import type { Item, MarketQuote, PricePoint, PurchaseSettings } from "@/lib/types"
+import type { Item, MarketQuote, PricePoint, Purchase, PurchaseSettings } from "@/lib/types"
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -48,7 +55,7 @@ const now = () => new Date().toISOString()
 
 export async function saveItem(
   formData: FormData
-): Promise<ActionResult<{ id: string; name: string; warning: string }>> {
+): Promise<ActionResult<{ id: string; name: string; warning: string; merged: boolean }>> {
   const raw = Object.fromEntries(formData)
   const id = typeof raw.id === "string" && raw.id ? raw.id : null
   const linked = typeof raw.cardId === "string" ? raw.cardId : ""
@@ -76,6 +83,18 @@ export async function saveItem(
   return run(() =>
     mutate((collection) => {
       const input = parseItemInput(collection, raw)
+      // A product already in that bin shows once: adding it again records another purchase of it.
+      const same = id ? undefined : sameProduct(collection, input)
+      if (same) {
+        if (input.quantity < 1) throw new CollectionError("How many has to be at least 1.")
+        const { item } = addPurchase(
+          collection,
+          same.id,
+          { date: input.bought || today(), quantity: input.quantity, price: input.purchasePrice, note: "" },
+          now()
+        )
+        return { id: item.id, name: item.name, warning: "", merged: true }
+      }
       const item = id
         ? updateItem(collection, id, input, now())
         : addItem(collection, input, crypto.randomUUID(), now())
@@ -86,7 +105,7 @@ export async function saveItem(
       if (sealedQuoteFor && item.cardId === sealedQuoteFor.cardId) {
         applyQuote(item, sealedQuoteFor.quote, today())
       }
-      return { id: item.id, name: item.name, warning: priceWarning }
+      return { id: item.id, name: item.name, warning: priceWarning, merged: false }
     })
   )
 }
@@ -173,6 +192,7 @@ export async function undoDeleteItems(items: Item[]): Promise<ActionResult> {
           ...input,
           market: validQuote(item.market),
           priceHistory: validHistory(item.priceHistory),
+          purchases: restoredPurchases(item),
           id: String(item.id),
           createdAt: String(item.createdAt),
           updatedAt: now(),
@@ -191,6 +211,7 @@ export async function undoDeleteItem(item: Item): Promise<ActionResult> {
         ...input,
         market: validQuote(item.market),
         priceHistory: validHistory(item.priceHistory),
+        purchases: restoredPurchases(item),
         id: String(item.id),
         createdAt: String(item.createdAt),
         updatedAt: now(),
@@ -224,6 +245,49 @@ export async function deletePortfolio(
       parentId: removePortfolio(collection, id).parentId,
     }))
   )
+}
+
+function restoredPurchases(item: Item) {
+  const purchases = validPurchases(item.purchases)
+  return purchases.length
+    ? purchases
+    : [{ id: "p1", date: String(item.createdAt).slice(0, 10), quantity: Number(item.quantity) || 0, price: null, note: "" }]
+}
+
+export async function savePurchase(
+  itemId: string,
+  purchaseId: string | null,
+  raw: Record<string, unknown>
+): Promise<ActionResult<{ quantity: number; purchasePrice: number | null }>> {
+  return run(() =>
+    mutate((collection) => {
+      const input = parsePurchaseInput(raw)
+      const { item } = purchaseId
+        ? updatePurchase(collection, String(itemId), String(purchaseId), input, now())
+        : addPurchase(collection, String(itemId), input, now())
+      return { quantity: item.quantity, purchasePrice: item.purchasePrice }
+    })
+  )
+}
+
+export async function deletePurchase(itemId: string, purchaseId: string): Promise<ActionResult<Purchase>> {
+  return run(() => mutate((collection) => removePurchase(collection, String(itemId), String(purchaseId), now()).purchase))
+}
+
+export async function restorePurchase(itemId: string, purchase: Purchase): Promise<ActionResult> {
+  return run(() =>
+    mutate((collection) => {
+      const [valid] = validPurchases([purchase])
+      if (!valid) throw new CollectionError("That purchase can't be restored.")
+      addPurchase(collection, String(itemId), { date: valid.date, quantity: valid.quantity, price: valid.price, note: valid.note }, now())
+      return undefined
+    })
+  )
+}
+
+// Folds products listed more than once in the same bin into one item each.
+export async function combineDuplicateItems(): Promise<ActionResult<{ name: string; rows: number }[]>> {
+  return run(() => mutate((collection) => combineDuplicates(collection, now())))
 }
 
 function validQuote(value: unknown): MarketQuote | null {

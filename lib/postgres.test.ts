@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { PGlite } from "@electric-sql/pglite"
 import { beforeEach, describe, expect, test } from "vitest"
-import { addItem, addPortfolio, parseItemInput, removePortfolio, setQuantity } from "./collection"
+import { addItem, addPortfolio, addPurchase, parseItemInput, removePortfolio, setQuantity } from "./collection"
 import { createPostgresStore, type Db, type Queryable } from "./postgres"
 import { applyQuote } from "./pricing"
 
@@ -90,6 +90,29 @@ describe("postgres store", () => {
     expect(c.items[0].market?.high).toBe(24381.45)
     expect(c.items[0].priceHistory).toEqual([{ date: "2026-11-25", market: 2264.7 }])
     expect(c.pricesRefreshedAt).toBe(now)
+  })
+
+  test("purchases survive a round trip, and rows saved before them get one", async () => {
+    await store.mutate((c) => {
+      addPurchase(c, "umbreon", { date: "2026-12-01", quantity: 1, price: 1800, note: "Show" }, now)
+    })
+    const c = await store.read()
+    expect(c.items[0]).toMatchObject({ quantity: 3, purchasePrice: 1700 })
+    expect(c.items[0].purchases).toEqual([
+      { id: "p1", date: "2026-11-25", quantity: 2, price: 1650, note: "" },
+      { id: "p2", date: "2026-12-01", quantity: 1, price: 1800, note: "Show" },
+    ])
+
+    const pg = new PGlite()
+    const db = pgliteDb(pg)
+    const old = createPostgresStore(db)
+    await old.mutate((c) => addPortfolio(c, { name: "Sealed", description: "", parentId: null }, "sealed", now))
+    await db.query(
+      `INSERT INTO items (id, portfolio_id, kind, name, quantity, purchase_price, created_at) VALUES ('old', 'sealed', 'sealed', 'ETB', 2, 85, $1)`,
+      [now]
+    )
+    const before = await old.read()
+    expect(before.items[0].purchases).toEqual([{ id: "p1", date: "2026-11-25", quantity: 2, price: 85, note: "" }])
   })
 
   test("tax and MSRP settings survive a round trip", async () => {

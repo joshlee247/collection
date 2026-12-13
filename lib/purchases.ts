@@ -1,16 +1,17 @@
 // Backfills what was paid for sealed product, from a spreadsheet of purchases: one row per
 // purchase, with the product, the date it was bought, how many and the price paid for each.
 //
-// Each purchase becomes its own item, so every lot keeps its own price and date (the date is when
-// the item was added, which is where the performance chart starts counting it). A product already
-// on the site (from the Collectr import, or added and linked to the same TCGplayer product) is
-// replaced by its purchases, which stay in the bin it was in. Importing the same file again
-// updates the purchases instead of adding them twice.
+// Each product becomes one item, and every purchase of it (bought the same day at the same price
+// counts as one) is listed on it with its own date and price; the item shows the total and the
+// average paid. A product already on the site (from the Collectr import, an earlier import, or
+// added and linked to the same TCGplayer product) takes the file's purchases and stays in the bin
+// it was in. Importing the same file again replaces its purchases instead of adding them twice.
 
 import { sealedPortfolio } from "./collectr"
 import { addItem } from "./collection"
+import { syncPurchases } from "./lots"
 import { productImage, sealedId, sealedTypeOf, setNameOf, type CatalogGroup, type CatalogProduct } from "./sealed"
-import type { Collection, ItemInput } from "./types"
+import type { Collection, Item, ItemInput, Purchase } from "./types"
 
 export type PurchaseRow = {
   product: string
@@ -179,7 +180,7 @@ export type PurchaseProduct = {
   cost: number
   unpriced: number // how many have no price paid
   replaces: { name: string; quantity: number }[]
-  // new: not on the site yet; replaces: its item(s) are split into purchases; updates: imported before
+  // new: not on the site yet; replaces: its item(s) take these purchases; updates: imported before
   status: "new" | "replaces" | "updates"
 }
 
@@ -252,7 +253,7 @@ export function importPurchases(
     }
 
     // What's on the site for this product now: the Collectr import's item, this file's earlier
-    // purchases, or a sealed item linked to the same product.
+    // purchases (once one item per purchase, `base@…`), or a sealed item linked to the same product.
     const existing = collection.items.filter(
       (item) =>
         item.id === base ||
@@ -260,18 +261,28 @@ export function importPurchases(
         (link !== "" && item.kind === "sealed" && item.cardId === link)
     )
     const template = existing.find((item) => item.id === base) ?? existing[0]
-    const ids = new Set<string>()
+    // The file's purchases are `csv…`, so importing it again replaces them and keeps any added since.
+    const fromFile: Purchase[] = [...lots.values()].map((lot, i) => ({
+      id: `csv${i + 1}`,
+      date: lot.date,
+      quantity: lot.quantity,
+      price: lot.paid,
+      note: lot.notes.join("; "),
+    }))
+    // Imported before: once as one item per purchase (`base@…`), or into the product's item.
+    const imported =
+      existing.some((other) => other.id.includes("@")) ||
+      (template?.id === base && template.purchases.some((p) => p.id.startsWith("csv")))
+    const kept = template?.id === base && imported ? template.purchases.filter((p) => !p.id.startsWith("csv")) : []
+    const purchases = [...fromFile, ...kept]
+    const dated = purchases.map((p) => p.date).filter(Boolean).sort()
+    const createdAt = dated.length ? `${dated[0]}T12:00:00.000Z` : (template?.createdAt ?? now)
 
-    for (const [key, lot] of lots) {
-      const id = `${base}@${key}`
-      ids.add(id)
-      const notes = lot.notes.map((note) => `Collectr: ${note}`).join("\n")
-      const current = collection.items.find((item) => item.id === id)
-      if (current) {
-        Object.assign(current, { quantity: lot.quantity, purchasePrice: lot.paid, notes, updatedAt: now })
-        report.updated += 1
-        continue
-      }
+    let item: Item
+    if (template?.id === base) {
+      item = template
+      report.updated += 1
+    } else {
       const input: ItemInput = template
         ? {
             portfolioId: template.portfolioId,
@@ -280,16 +291,16 @@ export function importPurchases(
             set: template.set,
             number: template.number,
             language: template.language,
-            quantity: lot.quantity,
+            quantity: 0,
             condition: template.condition,
             grader: "",
             grade: "",
             certNumber: "",
             sealedType: template.sealedType,
-            purchasePrice: lot.paid,
+            purchasePrice: null,
             marketValue: template.marketValue,
             imageUrl: template.imageUrl,
-            notes,
+            notes: template.notes,
             cardId: template.cardId || link,
             priceVariant: template.cardId ? template.priceVariant : link ? "normal" : "",
             livePrice: template.cardId ? template.livePrice : Boolean(link),
@@ -301,32 +312,34 @@ export function importPurchases(
             set: setNameOf(found?.group || set),
             number: "",
             language: "English",
-            quantity: lot.quantity,
+            quantity: 0,
             condition: "",
             grader: "",
             grade: "",
             certNumber: "",
             sealedType: sealedTypeOf(product),
-            purchasePrice: lot.paid,
+            purchasePrice: null,
             marketValue: found ? market(found.productId) : null,
             imageUrl: found ? productImage(found.productId) : "",
-            notes,
+            notes: "",
             cardId: link,
             priceVariant: link ? "normal" : "",
             livePrice: Boolean(link),
           }
-      const added = addItem(collection, input, id, now)
-      // The date it was bought is when it joined the collection.
-      if (lot.date) added.createdAt = `${lot.date}T12:00:00.000Z`
+      item = addItem(collection, input, base, now)
       if (template) {
-        added.market = template.market
-        added.priceHistory = [...template.priceHistory]
+        item.market = template.market
+        item.priceHistory = [...template.priceHistory]
       }
       report.added += 1
     }
+    item.purchases = purchases
+    item.createdAt = createdAt
+    item.updatedAt = now
+    syncPurchases(item)
 
-    const replaced = existing.filter((item) => !ids.has(item.id))
-    collection.items = collection.items.filter((item) => !replaced.includes(item))
+    const replaced = existing.filter((other) => other !== item)
+    collection.items = collection.items.filter((other) => !replaced.includes(other))
     report.removed += replaced.length
 
     const list = [...lots.values()]
@@ -337,8 +350,8 @@ export function importPurchases(
       quantity: list.reduce((sum, lot) => sum + lot.quantity, 0),
       cost: list.reduce((sum, lot) => sum + (lot.paid ?? 0) * lot.quantity, 0),
       unpriced: list.reduce((sum, lot) => sum + (lot.paid === null ? lot.quantity : 0), 0),
-      replaces: replaced.filter((item) => !item.id.startsWith(`${base}@`)).map((item) => ({ name: item.name, quantity: item.quantity })),
-      status: existing.length === 0 ? "new" : existing.some((item) => !item.id.startsWith(`${base}@`)) ? "replaces" : "updates",
+      replaces: imported ? [] : existing.map((other) => ({ name: other.name, quantity: other.quantity })),
+      status: existing.length === 0 ? "new" : imported ? "updates" : "replaces",
     }
     report.products.push(entry)
     report.purchases += list.length

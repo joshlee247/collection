@@ -7,6 +7,7 @@ import type { Item } from "@/lib/types"
 import { DialogsProvider } from "./dialogs-context"
 import { ItemDialog } from "./item-dialog"
 import { PortfolioScreen } from "./portfolio-screen"
+import { withPurchases } from "@/lib/lots"
 
 const actions = vi.hoisted(() => ({
   saveItem: vi.fn(),
@@ -17,6 +18,9 @@ const actions = vi.hoisted(() => ({
   undoDeleteItems: vi.fn(),
   deletePortfolio: vi.fn(),
   savePortfolio: vi.fn(),
+  savePurchase: vi.fn(),
+  deletePurchase: vi.fn(),
+  restorePurchase: vi.fn(),
 }))
 
 vi.mock("@/app/actions", () => actions)
@@ -28,7 +32,7 @@ vi.mock("next/navigation", () => ({
 const now = "2026-01-01T00:00:00.000Z"
 
 function item(fields: Partial<Item>): Item {
-  return {
+  return withPurchases({
     id: "x",
     portfolioId: "bin-1",
     kind: "sealed",
@@ -54,7 +58,7 @@ function item(fields: Partial<Item>): Item {
     createdAt: now,
     updatedAt: now,
     ...fields,
-  }
+  })
 }
 
 const view: PortfolioView = {
@@ -72,7 +76,18 @@ const view: PortfolioView = {
     },
   ],
   items: [
-    { ...item({ id: "box", name: "Evolving Skies", quantity: 2, marketValue: 720 }), location: "Bin 1" },
+    {
+      ...item({
+        id: "box",
+        name: "Evolving Skies",
+        marketValue: 720,
+        purchases: [
+          { id: "p1", date: "2025-05-15", quantity: 1, price: 85, note: "" },
+          { id: "p2", date: "2025-06-01", quantity: 1, price: 95, note: "Target" },
+        ],
+      }),
+      location: "Bin 1",
+    },
     { ...item({ id: "etb", name: "Crown Zenith", sealedType: "Elite Trainer Box" }), location: "Bin 1" },
   ],
   totals: { count: 3, cost: 0, value: 1440, byKind: { card: 0, graded: 0, sealed: 3 } },
@@ -226,6 +241,36 @@ test("tapping an item's row opens its card", async () => {
   act(() => within(list).getByRole("button", { name: "Evolving Skies" }).click())
   const dialog = await screen.findByRole("dialog")
   expect(within(dialog).getAllByText("Evolving Skies").length).toBeGreaterThan(0)
+})
+
+test("a product shows once at its average cost, and its card lists every purchase", async () => {
+  actions.savePurchase.mockResolvedValue({ ok: true, data: { quantity: 3, purchasePrice: 93.33 } })
+  renderScreen()
+  const list = screen.getByRole("list", { name: "Items in Sealed" })
+  expect(within(list).getAllByText("Evolving Skies")).toHaveLength(1)
+  expect(within(list).getByText("Avg cost $90.00")).toBeTruthy()
+
+  act(() => within(list).getByRole("button", { name: "Evolving Skies" }).click())
+  const dialog = await screen.findByRole("dialog")
+  const purchases = within(dialog).getByRole("region", { name: /Purchases/ })
+  expect(within(purchases).getByText("May 15, 2025")).toBeTruthy()
+  expect(within(purchases).getByText("Jun 1, 2025")).toBeTruthy()
+  expect(within(purchases).getByText(/2 copies · \$90\.00 average · \$180\.00 in all/)).toBeTruthy()
+
+  act(() => within(purchases).getByRole("button", { name: "Add purchase" }).click())
+  const form = within(purchases).getByRole("form", { name: "Add a purchase" })
+  const added = await agent.act({
+    steps: [
+      { ref: "Copies bought", action: "setValue", args: [1] },
+      { ref: "Price paid (each)", action: "setValue", args: [100] },
+    ],
+  })
+  expect(added.ok, added.error?.message).toBe(true)
+  act(() => within(form).getByRole("button", { name: "Add purchase" }).click())
+  await waitFor(() => expect(actions.savePurchase).toHaveBeenCalledOnce())
+  const [itemId, purchaseId, data] = actions.savePurchase.mock.calls[0]
+  expect([itemId, purchaseId]).toEqual(["box", null])
+  expect(data).toMatchObject({ quantity: "1", price: "100" })
 })
 
 test("selecting several items deletes them together, once a person agrees", async () => {

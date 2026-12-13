@@ -9,7 +9,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/react/dialog"
-import { Field, FieldLabel } from "@ui-sdk/react/field"
+import { DateInput } from "@ui-sdk/react/date-input"
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
 import { createNumberInputController } from "@ui-sdk/react/number-input"
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
 import {
@@ -132,6 +133,9 @@ export function ItemForm({
   const [sealedType, setSealedType] = useState(item?.sealedType || "Booster Box")
   const [pending, startTransition] = useTransition()
   const editing = Boolean(item)
+  // With several purchases, quantity and price are changed one purchase at a time on the card.
+  const purchases = item?.purchases ?? []
+  const several = purchases.length > 1
   const value = <K extends keyof Prefill>(key: K) => (key in prefill ? prefill[key] : item?.[key])
   const followsLive = kind !== "graded" && Boolean(linked) && live
 
@@ -179,6 +183,8 @@ export function ItemForm({
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     data.set("kind", kind)
+    // A new item without a date was bought today, by the phone's calendar rather than the server's.
+    if (!editing && !data.get("bought")) data.set("bought", new Date().toLocaleDateString("en-CA"))
     startTransition(async () => {
       const result = await saveItem(data)
       if (!result.ok) {
@@ -188,6 +194,10 @@ export function ItemForm({
       setError("")
       if (result.data.warning) {
         toast.warning(result.data.name, { description: result.data.warning })
+      } else if (result.data.merged) {
+        toast.success("Added another purchase", {
+          description: `${result.data.name} was already in that spot, so this purchase was added to it.`,
+        })
       } else {
         toast.success(editing ? "Item updated" : "Item added", { description: result.data.name })
       }
@@ -202,7 +212,9 @@ export function ItemForm({
           <DialogTitle>{editing ? `Edit ${item!.name}` : "Add to collection"}</DialogTitle>
           <DialogDescription>
             {editing
-              ? "Update the details, quantity or where it's stored."
+              ? several
+                ? "Update the details or where it's stored."
+                : "Update the details, quantity or where it's stored."
               : "A raw card, a graded slab or a sealed product."}
           </DialogDescription>
         </div>
@@ -343,14 +355,34 @@ export function ItemForm({
             </Field>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <QuantityField defaultValue={item?.quantity ?? 1} />
-            <MoneyField
-              label="Paid (each)"
-              name="purchasePrice"
-              defaultValue={item?.purchasePrice ?? null}
-              controller={paid}
-            />
+          {several && (
+            <Field>
+              <FieldLabel>What you paid</FieldLabel>
+              <p className="m-0 text-sm tabular-nums">
+                {purchases.length} purchases · {item!.quantity} {item!.quantity === 1 ? "copy" : "copies"}
+                {item!.purchasePrice !== null && ` · ${formatMoney(item!.purchasePrice)} average`}
+              </p>
+              <FieldDescription>Add or change purchases on the item&apos;s page.</FieldDescription>
+            </Field>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {!several && (
+              <>
+                <Field>
+                  <FieldLabel>Date bought</FieldLabel>
+                  <DateInput name="bought" locale="en-US" defaultValue={purchases[0]?.date || null} />
+                  {!editing && <FieldDescription>Leave it blank for today.</FieldDescription>}
+                </Field>
+                <QuantityField defaultValue={item?.quantity ?? 1} />
+                <MoneyField
+                  label="Paid (each)"
+                  name="purchasePrice"
+                  defaultValue={item?.purchasePrice ?? null}
+                  controller={paid}
+                />
+              </>
+            )}
             <MoneyField
               label="Market value (each)"
               name="marketValue"
@@ -366,7 +398,7 @@ export function ItemForm({
             />
           </div>
 
-          {kind === "sealed" && (
+          {kind === "sealed" && !several && (
             <MsrpShortcuts
               name={name}
               sealedType={sealedType}
