@@ -14,6 +14,8 @@ import {
   updatePurchase,
   parseItemInput,
   parsePortfolioInput,
+  fileInBinder,
+  fileSingles,
   moveCopies,
   movePurchase,
   removeItem,
@@ -206,6 +208,23 @@ export async function movePurchaseTo(
       if (!destination) throw new CollectionError("Choose a portfolio, folder, or bin.")
       movePurchase(collection, String(itemId), String(purchaseId), destinationId, quantity, now(), crypto.randomUUID())
       return { moved: quantity, destination: destination.name }
+    })
+  )
+}
+
+export async function addCardsToBinder(
+  binderId: string,
+  ids: string[]
+): Promise<ActionResult<{ filed: number }>> {
+  const unique = [...new Set(ids.map(String))]
+  if (unique.length === 0) return { ok: false, error: "Pick a card." }
+  return run(() =>
+    mutate((collection) => {
+      if (unique.length === 1) {
+        fileInBinder(collection, binderId, unique[0], now(), crypto.randomUUID())
+        return { filed: 1 }
+      }
+      return { filed: fileSingles(collection, binderId, unique, now()) }
     })
   )
 }

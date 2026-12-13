@@ -4,7 +4,7 @@ import { Button } from "@ui-sdk/react/button"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import Link from "next/link"
 import { useState } from "react"
-import type { DirectoryNode, PlaceRole } from "@/lib/directory"
+import { bindersWithin, type DirectoryNode, type PlaceRole } from "@/lib/directory"
 import { formatCount, formatMoney } from "@/lib/format"
 import type { PerformancePoint } from "@/lib/performance"
 import type { LocatedItem } from "@/lib/queries"
@@ -27,6 +27,7 @@ import {
 import { BlockBar } from "./blocks"
 import { BrailleChart } from "./braille-chart"
 import { Holding } from "./holding"
+import { Bookcase } from "./bookcase"
 import { PortfoliosView } from "./portfolios-view"
 
 const PLACE_COLORS = ["#3d9eff", "#c084fc", "#fb923c", "#4ade80", "#facc15", "#f472b6"]
@@ -54,7 +55,7 @@ export function Overview({
   onBrowse: () => void
   onInspect: (id: string) => void
   scopeName?: string
-  placeCounts?: { folders: number; bins: number }
+  placeCounts?: { folders: number; bins: number; binders?: number }
   subtree?: DirectoryNode[]
   onQr?: (node: DirectoryNode) => void
   onCreate?: (place: PlaceRole, parentId: string | null) => void
@@ -84,6 +85,7 @@ export function Overview({
   const inside = (scopeName ? nested.map((child) => ({ id: child.id, label: child.name, value: child.totals.value })) : directory.map((node) => ({ id: node.portfolio.id, label: node.portfolio.name, value: node.value }))).filter((row) => row.value > 0)
   const insideMax = Math.max(...inside.map((row) => row.value), 1)
   const counts: Record<string, number> = { sealed: sealedCount, singles: singleCount }
+  const binders = bindersWithin(subtree ?? directory)
   const title = scopeName ? `${scopeName.toLowerCase()}.value` : "collection.value"
   const kicker = scopeName ? `market value · ${scopeName.toLowerCase()}` : "market value · all collections"
   const returnPercent = totals.cost > 0 ? (unrealized / totals.cost) * 100 : null
@@ -143,6 +145,7 @@ export function Overview({
                   <dt>places</dt>
                   <dd>
                     {formatCount(placeCounts.folders, "folder")} · {formatCount(placeCounts.bins, "bin")}
+                    {placeCounts.binders ? ` · ${formatCount(placeCounts.binders, "binder")}` : ""}
                   </dd>
                 </div>
               )}
@@ -358,6 +361,11 @@ export function Overview({
           </ul>
         </section>
       </aside>
+      {binders.length > 0 && (
+        <div className="tui-overview-tree">
+          <Bookcase binders={binders} />
+        </div>
+      )}
       {subtree && subtree.length > 0 && onQr && onCreate && (
         <div className="tui-overview-tree">
           <PortfoliosView

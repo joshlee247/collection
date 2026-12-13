@@ -103,6 +103,7 @@ const view: PortfolioView = {
   pricing: { refreshedAt: null, linked: 0, weekChange: null },
   performance: [],
   directory: [],
+  singles: [],
 }
 
 let approve = false

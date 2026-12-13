@@ -1,3 +1,4 @@
+import { binderFromRaw } from "./binder"
 import { changeCount, costOf, nextPurchaseId, syncPurchases, withPurchases } from "./lots"
 import { normalizeSettings } from "./msrp"
 import { isSealedId } from "./sealed"
@@ -26,7 +27,10 @@ export function emptyCollection(): Collection {
 // Collections saved before live prices existed lack the pricing fields.
 export function normalizeCollection(raw: Partial<Collection>): Collection {
   return {
-    portfolios: Array.isArray(raw.portfolios) ? raw.portfolios : [],
+    portfolios: (Array.isArray(raw.portfolios) ? raw.portfolios : []).map((portfolio) => {
+      const binder = normalizeStoredBinder(portfolio.binder)
+      return binder ? { ...portfolio, binder } : { ...portfolio, binder: undefined }
+    }),
     items: (Array.isArray(raw.items) ? raw.items : []).map((item) =>
       withPurchases({
         ...item,
@@ -524,11 +528,16 @@ export function findPortfolio(collection: Collection, id: string): Portfolio {
   return portfolio
 }
 
+function normalizeStoredBinder(value: unknown) {
+  if (value == null) return undefined
+  return binderFromRaw({ binder: JSON.stringify(value) }) ?? undefined
+}
+
 export function parsePortfolioInput(
   collection: Collection,
   raw: Record<string, unknown>,
   selfId?: string
-): Pick<Portfolio, "name" | "description" | "parentId"> {
+): Pick<Portfolio, "name" | "description" | "parentId" | "binder"> {
   const name = text(raw.name, 80)
   if (!name) throw new CollectionError("Give the portfolio a name.")
   const parent = text(raw.parentId)
@@ -542,12 +551,13 @@ export function parsePortfolioInput(
       throw new CollectionError("A portfolio can't go inside itself.")
     }
   }
-  return { name, description: text(raw.description, 500), parentId }
+  const binder = raw.place === "binder" || raw.grid != null || raw.binder != null ? binderFromRaw(raw, name) : undefined
+  return { name, description: text(raw.description, 500), parentId, ...(binder ? { binder } : {}) }
 }
 
 export function addPortfolio(
   collection: Collection,
-  input: Pick<Portfolio, "name" | "description" | "parentId">,
+  input: Pick<Portfolio, "name" | "description" | "parentId" | "binder">,
   id: string,
   now: string
 ): Portfolio {
@@ -559,11 +569,37 @@ export function addPortfolio(
 export function updatePortfolio(
   collection: Collection,
   id: string,
-  input: Pick<Portfolio, "name" | "description" | "parentId">
+  input: Pick<Portfolio, "name" | "description" | "parentId" | "binder">
 ): Portfolio {
   const portfolio = findPortfolio(collection, id)
-  Object.assign(portfolio, input)
+  const { binder, ...details } = input
+  Object.assign(portfolio, details)
+  if (binder) portfolio.binder = binder
   return portfolio
+}
+
+export function fileInBinder(collection: Collection, binderId: string, itemId: string, now: string, newId: string): Item {
+  const binder = findPortfolio(collection, binderId)
+  if (!binder.binder) throw new CollectionError("That isn't a binder.")
+  const source = findItem(collection, itemId)
+  if (source.kind === "sealed") throw new CollectionError("Only singles go in a binder.")
+  const filed =
+    source.portfolioId === binderId
+      ? source
+      : moveCopies(collection, itemId, binderId, source.quantity > 1 ? 1 : source.quantity, now, newId)
+  if (!binder.binder.slots.includes(filed.id)) binder.binder.slots = [...binder.binder.slots, filed.id]
+  return filed
+}
+
+export function fileSingles(collection: Collection, binderId: string, ids: string[], now: string) {
+  let filed = 0
+  for (const id of ids) {
+    const item = collection.items.find((entry) => entry.id === id)
+    if (!item || item.kind === "sealed" || item.portfolioId === binderId) continue
+    fileInBinder(collection, binderId, id, now, `${id}-binder-${filed}`)
+    filed += 1
+  }
+  return filed
 }
 
 export function removePortfolio(collection: Collection, id: string): Portfolio {

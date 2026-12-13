@@ -32,6 +32,7 @@ export function CommandPalette({
   onPortfolio,
   onFolder,
   onBin,
+  onBinder,
   onQr,
   onLabel,
   onMove,
@@ -46,6 +47,7 @@ export function CommandPalette({
   onPortfolio: () => void
   onFolder?: () => void
   onBin?: () => void
+  onBinder?: () => void
   onQr?: () => void
   onLabel?: () => void
   onMove?: () => void
@@ -82,6 +84,7 @@ export function CommandPalette({
               else if (value === "portfolio") run(onPortfolio)
               else if (value === "folder" && onFolder) run(onFolder)
               else if (value === "bin" && onBin) run(onBin)
+              else if (value === "binder" && onBinder) run(onBinder)
               else if (value === "qr" && onQr) run(onQr)
               else if (value === "label" && onLabel) run(onLabel)
               else if (value === "move" && onMove) run(onMove)
@@ -120,6 +123,12 @@ export function CommandPalette({
                   <CommandItem value="bin" keywords={["inside", "label", "qr"]}>
                     <span className="tui-key">+</span>
                     new bin inside
+                  </CommandItem>
+                )}
+                {onBinder && (
+                  <CommandItem value="binder" keywords={["singles", "pages", "cards", "inside"]}>
+                    <span className="tui-key">+</span>
+                    new binder inside
                   </CommandItem>
                 )}
                 {onQr && (

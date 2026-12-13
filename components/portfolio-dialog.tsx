@@ -17,7 +17,10 @@ import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { savePortfolio } from "@/app/actions"
 import type { PortfolioOption } from "@/lib/queries"
+import { defaultBinder } from "@/lib/binder"
+import type { PlaceRole } from "@/lib/directory"
 import type { Portfolio } from "@/lib/types"
+import { BINDER_GRIDS, COVER_TEXTURES } from "@/lib/types"
 import { useDialogs, type PortfolioPayload } from "./dialogs-context"
 import { SelectField, TextField } from "./fields"
 
@@ -71,7 +74,7 @@ export function PortfolioForm({
 }: {
   portfolio?: Portfolio
   parentId: string | null
-  place?: "portfolio" | "folder" | "bin"
+  place?: PlaceRole
   options: PortfolioOption[]
   onSaved: () => void
 }) {
@@ -80,7 +83,7 @@ export function PortfolioForm({
   const [pending, startTransition] = useTransition()
   const editing = Boolean(portfolio)
   const noun = place ?? ((portfolio ? portfolio.parentId : parentId) ? "bin" : "portfolio")
-  const kind = noun === "folder" ? "folder" : noun === "bin" ? "bin" : "collection"
+  const kind = noun === "folder" ? "folder" : noun === "bin" ? "bin" : noun === "binder" ? "binder" : "collection"
   const nounLabel = kind[0].toUpperCase() + kind.slice(1)
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -110,7 +113,9 @@ export function PortfolioForm({
               ? "A folder groups bins inside a collection."
               : kind === "bin"
                 ? "A bin is one spot. Print its QR code and tape the label on the bin."
-                : "A collection is a top-level place, like a closet. Put folders and bins inside it."}
+                : kind === "binder"
+                  ? "A binder holds singles in pages. Pick a grid, sleeves or toploaders, and a cover."
+                  : "A collection is a top-level place, like a closet. Put folders and bins inside it."}
           </DialogDescription>
         </div>
         <DialogClose aria-label="Close" className="shrink-0">
@@ -119,13 +124,15 @@ export function PortfolioForm({
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4">
         {portfolio && <input type="hidden" name="id" value={portfolio.id} />}
+        <input type="hidden" name="place" value={noun} />
         <TextField
           label={`${nounLabel} name`}
           name="name"
           defaultValue={portfolio?.name}
-          placeholder={kind === "collection" ? "Sealed" : kind === "folder" ? "Top shelf" : "Bin 1"}
+          placeholder={kind === "collection" ? "Sealed" : kind === "binder" ? "Vintage holos" : kind === "folder" ? "Top shelf" : "Bin 1"}
           required
         />
+        {kind === "binder" && <BinderFields binder={portfolio?.binder ?? defaultBinder(portfolio?.name ?? "")} />}
         <SelectField
           label="Inside"
           name="parentId"
@@ -148,10 +155,42 @@ export function PortfolioForm({
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <DialogClose>Cancel</DialogClose>
           <Button type="submit" data-variant="solid" disabled={pending}>
-            {pending ? "Saving…" : editing ? "Save changes" : `Create ${noun}`}
+            {pending ? "Saving…" : editing ? "Save changes" : `Create ${kind}`}
           </Button>
         </div>
       </form>
+    </>
+  )
+}
+
+function BinderFields({ binder }: { binder: ReturnType<typeof defaultBinder> }) {
+  return (
+    <>
+      <SelectField label="Grid" name="grid" options={BINDER_GRIDS.map((value) => ({ value, label: value }))} defaultValue={binder.grid} required />
+      <SelectField
+        label="Binder style"
+        name="style"
+        options={[
+          { value: "regular", label: "Regular sleeves" },
+          { value: "toploader", label: "Toploader" },
+        ]}
+        defaultValue={binder.style}
+        required
+      />
+      <SelectField
+        label="Cover texture"
+        name="texture"
+        options={COVER_TEXTURES.map((value) => ({ value, label: value }))}
+        defaultValue={binder.texture}
+        required
+      />
+      <Field>
+        <FieldLabel>Cover color</FieldLabel>
+        <input name="coverColor" type="color" defaultValue={binder.coverColor} aria-label="Cover color" className="binder-color" />
+      </Field>
+      <TextField label="Spine label" name="spine" defaultValue={binder.spine} placeholder="Vintage holos" />
+      <input type="hidden" name="stickers" value={JSON.stringify(binder.stickers)} />
+      <input type="hidden" name="slots" value={JSON.stringify(binder.slots)} />
     </>
   )
 }

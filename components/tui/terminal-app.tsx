@@ -28,6 +28,7 @@ import { PortfoliosView } from "./portfolios-view"
 import { MoveDialog } from "./move-dialog"
 import { SaleDialog } from "./sale-dialog"
 import { SetsView } from "./sets-view"
+import { BinderView } from "./binder-view"
 import { VaultView } from "./vault-view"
 
 export type TerminalPortfolio = {
@@ -118,6 +119,7 @@ export function TerminalApp({
   scopeLabel,
   portfolio = null,
   directory = [],
+  singles = [],
 }: {
   items: LocatedItem[]
   pricing: PricingState
@@ -126,6 +128,7 @@ export function TerminalApp({
   scopeLabel: string
   portfolio?: TerminalPortfolio | null
   directory?: DirectoryNode[]
+  singles?: LocatedItem[]
 }) {
   const dialogs = useDialogs()
   const router = useRouter()
@@ -362,6 +365,8 @@ export function TerminalApp({
                   >
                     [label]
                   </Button>
+                  {scopeNode?.role !== "binder" && (
+                    <>
                   <Button
                     className="tui-text-btn"
                     aria-label={`New folder inside ${portfolio.portfolio.name}`}
@@ -376,6 +381,17 @@ export function TerminalApp({
                   >
                     [+ bin]
                   </Button>
+                    </>
+                  )}
+                  {scopeNode?.role !== "bin" && scopeNode?.role !== "binder" && (
+                    <Button
+                      className="tui-text-btn"
+                      aria-label={`New binder inside ${portfolio.portfolio.name}`}
+                      onClick={() => createPlace("binder", portfolio.portfolio.id)}
+                    >
+                      [+ binder]
+                    </Button>
+                  )}
                   <Menu
                     onAction={(action) => {
                       if (action === "edit") {
@@ -411,7 +427,12 @@ export function TerminalApp({
                 onRefresh={() => refresh(false)}
                 onPortfolio={() => createPlace("portfolio", null)}
                 onFolder={portfolio ? () => createPlace("folder", portfolio.portfolio.id) : undefined}
-                onBin={portfolio ? () => createPlace("bin", portfolio.portfolio.id) : undefined}
+                onBin={portfolio && scopeNode?.role !== "binder" ? () => createPlace("bin", portfolio.portfolio.id) : undefined}
+                onBinder={
+                  portfolio && scopeNode && scopeNode.role !== "bin" && scopeNode.role !== "binder"
+                    ? () => createPlace("binder", portfolio.portfolio.id)
+                    : undefined
+                }
                 onQr={
                   portfolio
                     ? () =>
@@ -450,6 +471,14 @@ export function TerminalApp({
 
           <div className="tui-body">
             <TabsPanel value="overview">
+              {scopeNode?.role === "binder" && portfolio ? (
+                <BinderView
+                  portfolio={portfolio.portfolio}
+                  cards={shown}
+                  singles={singles}
+                  onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+                />
+              ) : (
               <Overview
                 items={shown}
                 totals={totals}
@@ -482,6 +511,7 @@ export function TerminalApp({
                   setMoving([item])
                 }}
               />
+              )}
             </TabsPanel>
             <TabsPanel value="vault">
               <VaultView

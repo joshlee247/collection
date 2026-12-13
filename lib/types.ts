@@ -31,12 +31,42 @@ export const SEALED_TYPES = [
   "Other",
 ] as const
 
+export const BINDER_GRIDS = ["2x2", "3x3", "4x4"] as const
+export type BinderGrid = (typeof BINDER_GRIDS)[number]
+
+export const BINDER_STYLES = ["regular", "toploader"] as const
+export type BinderStyle = (typeof BINDER_STYLES)[number]
+
+export const COVER_TEXTURES = ["leather", "vinyl", "nylon", "carbon", "linen", "holo"] as const
+export type CoverTexture = (typeof COVER_TEXTURES)[number]
+
+export type BinderSticker = {
+  id: string
+  stickerId: string
+  label: string
+  x: number
+  y: number
+  scale: number
+  rotation: number
+}
+
+export type BinderConfig = {
+  grid: BinderGrid
+  style: BinderStyle
+  coverColor: string
+  texture: CoverTexture
+  spine: string
+  stickers: BinderSticker[]
+  slots: string[]
+}
+
 export type Portfolio = {
   id: string
   name: string
   description: string
   parentId: string | null
   createdAt: string
+  binder?: BinderConfig
 }
 
 export type Item = {

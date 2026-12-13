@@ -109,6 +109,7 @@ export type PortfolioView = {
   trail: Portfolio[]
   children: PortfolioSummary[]
   items: LocatedItem[]
+  singles: LocatedItem[]
   totals: Totals
   insights: Insights
   options: PortfolioOption[]
@@ -118,11 +119,24 @@ export type PortfolioView = {
   directory: DirectoryNode[]
 }
 
+function looseSingles(collection: Awaited<ReturnType<typeof readCollection>>, portfolio: Portfolio) {
+  let root = portfolio
+  while (root.parentId) {
+    const parent = collection.portfolios.find((entry) => entry.id === root.parentId)
+    if (!parent) break
+    root = parent
+  }
+  return itemsWithin(collection, root.id, { deep: true }).filter(
+    (item) => item.kind !== "sealed" && item.portfolioId !== portfolio.id,
+  )
+}
+
 export async function getPortfolioView(id: string): Promise<PortfolioView | null> {
   const collection = await readCollection()
   const portfolio = collection.portfolios.find((p) => p.id === id)
   if (!portfolio) return null
   const items = itemsWithin(collection, id, { deep: true })
+  const singles = portfolio.binder ? looseSingles(collection, portfolio) : []
   return {
     portfolio,
     trail: ancestors(collection, id),
@@ -138,6 +152,9 @@ export async function getPortfolioView(id: string): Promise<PortfolioView | null
                 .slice(ancestors(collection, id).length + 1)
                 .join(" / "),
       }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    singles: singles
+      .map((item) => ({ ...item, location: portfolioPath(collection, item.portfolioId) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     totals: totalsOf(items),
     insights: insightsOf(items),

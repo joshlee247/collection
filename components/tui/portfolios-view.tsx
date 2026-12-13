@@ -3,7 +3,8 @@
 import { Button } from "@ui-sdk/react/button"
 import { Tree, TreeGroup, TreeItem, TreeItemLabel } from "@ui-sdk/react/tree"
 import Link from "next/link"
-import { roleLabel, type DirectoryNode, type PlaceRole } from "@/lib/directory"
+import { bindersWithin, roleLabel, type DirectoryNode, type PlaceRole } from "@/lib/directory"
+import { Bookcase } from "./bookcase"
 import { formatMoney } from "@/lib/format"
 
 export function PortfoliosView({
@@ -33,6 +34,7 @@ export function PortfoliosView({
           </Button>
         )}
       </header>
+      {!embedded && <Bookcase binders={bindersWithin(directory)} />}
       {directory.length === 0 ? (
         <p className="tui-empty">No collections yet. Make one for each closet, shelf, or case.</p>
       ) : (
@@ -81,22 +83,33 @@ function Rows({
             >
               [label]
             </Button>
-            {node.role !== "bin" && (
+            {node.role !== "bin" && node.role !== "binder" && (
+              <>
+                <Button
+                  className="tui-text-btn"
+                  aria-label={`New folder inside ${name}`}
+                  onClick={() => onCreate("folder", node.portfolio.id)}
+                >
+                  [+ folder]
+                </Button>
+                <Button
+                  className="tui-text-btn"
+                  aria-label={`New binder inside ${name}`}
+                  onClick={() => onCreate("binder", node.portfolio.id)}
+                >
+                  [+ binder]
+                </Button>
+              </>
+            )}
+            {node.role !== "binder" && (
               <Button
                 className="tui-text-btn"
-                aria-label={`New folder inside ${name}`}
-                onClick={() => onCreate("folder", node.portfolio.id)}
+                aria-label={`New bin inside ${name}`}
+                onClick={() => onCreate("bin", node.portfolio.id)}
               >
-                [+ folder]
+                [+ bin]
               </Button>
             )}
-            <Button
-              className="tui-text-btn"
-              aria-label={`New bin inside ${name}`}
-              onClick={() => onCreate("bin", node.portfolio.id)}
-            >
-              [+ bin]
-            </Button>
           </span>
         </TreeItemLabel>
         {node.children.length > 0 && (

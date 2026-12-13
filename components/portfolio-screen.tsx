@@ -21,6 +21,7 @@ export function PortfolioScreen({ view, initialView = "vault" }: { view: Portfol
         path,
       }}
       directory={view.directory}
+      singles={view.singles}
     />
   )
 }
