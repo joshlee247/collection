@@ -2496,32 +2496,52 @@ a[data-slot="button"] {
     linear-gradient(rgb(255 255 255 / 0.025), rgb(255 255 255 / 0.025));
 }
 
-/* A card in a sleeve sits flat on the backing, its edges just shadowed. */
-.binder-pocket img {
+/* Each card sits in its case: the sleeve or toploader photo from joshlee.io/cards laid over it,
+   sized to the pocket at the photo's own proportions. */
+.binder-pocket { container-type: size; }
+.binder-case {
+  --case: 0.7388;
+  --fill: 0.94;
+  position: relative;
+  display: block;
+  width: min(calc(var(--fill) * 100cqw), calc(var(--fill) * 100cqh * var(--case)));
+  aspect-ratio: var(--case);
+  filter: drop-shadow(0 0.5px 1px rgb(0 0 0 / 0.8));
+}
+.binder-page.is-toploader .binder-case { --case: 0.7507; --fill: 0.96; }
+.binder-case-card,
+.binder-case-name {
   position: absolute;
-  inset: 3.5% 4%;
-  width: 92%;
-  height: 93%;
+  top: 50%;
+  left: 50.5%;
+  width: 95%;
+  aspect-ratio: 63 / 88;
+  translate: -50% -50%;
+  border-radius: 4.5% / 3.2%;
+}
+.binder-case-card { object-fit: cover; }
+.binder-case-name {
+  display: grid;
+  place-items: center;
+  padding: 8%;
+  background: #2c2c2c;
+  font-size: 0.7em;
+}
+/* In a toploader the card floats inside the rigid rim, nudged right of the glare like on joshlee.io. */
+.binder-page.is-toploader .binder-case-card,
+.binder-page.is-toploader .binder-case-name { left: 51.5%; width: 83%; }
+.binder-case-plastic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  border-radius: 3.5% / 2.5%;
-  box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.85);
+  pointer-events: none;
+  user-select: none;
 }
-
-/* Toploaders: a rigid clear case in each pocket, with thick bevelled edges that catch the light. */
-.binder-page.is-toploader .binder-pocket img { inset: 9%; width: 82%; height: 82%; }
-.binder-page.is-toploader .binder-pocket:not(.is-empty)::after {
-  inset: 4.5% 5%;
-  border-radius: 2.5% / 1.8%;
-  background:
-    linear-gradient(126deg, rgb(255 255 255 / 0.14), transparent 26%, transparent 64%, rgb(255 255 255 / 0.07) 72%, transparent 80%),
-    linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 12%),
-    linear-gradient(rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.03));
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.3),
-    inset 0 0 0 0.9cqw rgb(255 255 255 / 0.05),
-    inset 0 0 0 calc(0.9cqw + 1px) rgb(0 0 0 / 0.45),
-    0 1px 2px rgb(0 0 0 / 0.7);
-}
+/* An empty toploader waits in the pocket, its plus sign showing through. */
+.binder-pocket.is-empty .binder-case { position: absolute; opacity: 0.55; }
+.binder-pocket-plus { position: relative; z-index: 1; }
 
 .binder-pocket.is-empty { color: rgb(255 255 255 / 0.14); font-size: 1.1em; }
 @media (hover: hover) {

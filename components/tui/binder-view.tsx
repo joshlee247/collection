@@ -514,6 +514,10 @@ async function file(binderId: string, ids: string[]) {
   toast(`Filed ${result.data.filed} into the binder`)
 }
 
+// The toploader and penny sleeve photographed for joshlee.io/cards, laid over each card.
+const TOPLOADER_ART = "/images/binder/toploader.webp"
+const SLEEVE_ART = "/images/binder/sleeve.webp"
+
 function PocketPage({
   binder,
   cards,
@@ -529,16 +533,25 @@ function PocketPage({
 }) {
   const side = Number(binder.grid[0])
   const slots = Array.from({ length: side * side }, (_, index) => cards[index] ?? null)
+  const toploader = binder.style === "toploader"
   return (
-    <div className={`binder-page ${binder.style === "toploader" ? "is-toploader" : "is-sleeve"}`} style={{ gridTemplateColumns: `repeat(${side}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${side}, minmax(0, 1fr))` }}>
+    <div className={`binder-page ${toploader ? "is-toploader" : "is-sleeve"}`} style={{ gridTemplateColumns: `repeat(${side}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${side}, minmax(0, 1fr))` }}>
       {slots.map((card, index) =>
         card ? (
           <button key={card.id} type="button" className="binder-pocket" aria-label={`Open ${card.name}`} onClick={() => onInspect(card.id)}>
-            {card.imageUrl ? <img src={card.imageUrl} alt="" /> : <span>{card.name}</span>}
+            <span className="binder-case">
+              {card.imageUrl ? <img className="binder-case-card" src={card.imageUrl} alt="" /> : <span className="binder-case-name">{card.name}</span>}
+              <img className="binder-case-plastic" src={toploader ? TOPLOADER_ART : SLEEVE_ART} alt="" draggable={false} />
+            </span>
           </button>
         ) : (
           <button key={`empty-${page}-${index}`} type="button" className="binder-pocket is-empty" aria-label={`Add a card to pocket ${page * side * side + index + 1}`} onClick={onAdd}>
-            +
+            {toploader ? (
+              <span className="binder-case">
+                <img className="binder-case-plastic" src={TOPLOADER_ART} alt="" draggable={false} />
+              </span>
+            ) : null}
+            <span className="binder-pocket-plus">+</span>
           </button>
         ),
       )}
