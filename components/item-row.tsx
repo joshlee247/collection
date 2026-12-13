@@ -1,5 +1,6 @@
 "use client"
 
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu"
 import {
   NumberInput,
@@ -10,6 +11,7 @@ import {
 } from "@ui-sdk/react/number-input"
 import { toast } from "@ui-sdk/react/toast"
 import {
+  CheckIcon,
   EllipsisIcon,
   MinusIcon,
   PencilIcon,
@@ -142,7 +144,10 @@ export function QuantityStepper({ item, inViewer = false }: { item: Item; inView
   )
 }
 
-export function ItemRow({ item }: { item: LocatedItem }) {
+// While selecting, a row shows a checkbox, tapping it ticks it, and its stepper and menu step aside.
+export type RowSelection = { checked: boolean; onCheckedChange: (checked: boolean) => void }
+
+export function ItemRow({ item, select }: { item: LocatedItem; select?: RowSelection }) {
   const dialogs = useDialogs()
   const value = unitValue(item)
   const detail = itemDetail(item)
@@ -154,20 +159,49 @@ export function ItemRow({ item }: { item: LocatedItem }) {
   const view = () => dialogs.viewer.open({ payload: { itemId: item.id } })
 
   // The whole row opens the card: its name is a button stretched over the row, and the quantity
-  // stepper and menu sit above it so they keep working on their own.
+  // stepper and menu sit above it so they keep working on their own. While selecting, the stretched
+  // layer ticks the checkbox instead (the checkbox is the control keyboards and screen readers use).
   return (
-    <li className="relative -mx-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-3 rounded-lg border-b border-line px-2 py-3 transition-colors last:border-0 hover:bg-muted/50 has-[[data-row-open]:focus-visible]:ring-2 has-[[data-row-open]:focus-visible]:ring-[var(--ui-ring)] sm:grid-cols-[auto_1fr_auto_auto_auto]">
+    <li
+      data-selected={select?.checked || undefined}
+      className={`relative -mx-2 grid items-center gap-x-4 gap-y-3 rounded-lg border-b border-line px-2 py-3 transition-colors last:border-0 hover:bg-muted/50 has-[[data-row-open]:focus-visible]:ring-2 has-[[data-row-open]:focus-visible]:ring-[var(--ui-ring)] data-[selected]:bg-muted/70 ${
+        select ? "grid-cols-[auto_auto_1fr_auto]" : "grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_auto_auto_auto]"
+      }`}
+    >
+      {select && (
+        <Checkbox
+          checked={select.checked}
+          onCheckedChange={(checked) => select.onCheckedChange(checked === true)}
+          aria-label={`Select ${item.name}`}
+          className="relative z-10"
+        >
+          <CheckboxIndicator>
+            <CheckIcon aria-hidden="true" />
+          </CheckboxIndicator>
+        </Checkbox>
+      )}
       <ItemThumb item={item} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <button
-            type="button"
-            data-row-open=""
-            onClick={view}
-            className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-start font-medium text-inherit outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
-          >
-            {item.name}
-          </button>
+          {select ? (
+            <>
+              <span className="min-w-0 truncate font-medium">{item.name}</span>
+              <span
+                aria-hidden="true"
+                onClick={() => select.onCheckedChange(!select.checked)}
+                className="absolute inset-0 cursor-pointer rounded-lg"
+              />
+            </>
+          ) : (
+            <button
+              type="button"
+              data-row-open=""
+              onClick={view}
+              className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-start font-medium text-inherit outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
+            >
+              {item.name}
+            </button>
+          )}
           <KindBadge kind={item.kind} />
           {followsMarket(item) && (
             <Badge className="text-gain">
@@ -188,42 +222,46 @@ export function ItemRow({ item }: { item: LocatedItem }) {
         </div>
       </div>
 
-      <div className="relative z-10 col-span-2 sm:col-span-1">
-        <QuantityStepper item={item} />
-      </div>
+      {!select && (
+        <div className="relative z-10 col-span-2 sm:col-span-1">
+          <QuantityStepper item={item} />
+        </div>
+      )}
 
-      <div className="relative z-10 justify-self-end">
-        <Menu
-          onAction={(action) => {
-            if (action === "view") view()
-            if (action === "edit") dialogs.item.open({ payload: { item } })
-            if (action === "delete") return removeWithUndo(item)
-          }}
-        >
-          <MenuTrigger aria-label={`Actions for ${item.name}`}>
-            <EllipsisIcon aria-hidden="true" />
-          </MenuTrigger>
-          <MenuContent align="end">
-            <MenuItem value="view">
-              <ScanEyeIcon aria-hidden="true" />
-              View card
-            </MenuItem>
-            <MenuItem value="edit">
-              <PencilIcon aria-hidden="true" />
-              Edit or move
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              value="delete"
-              className="text-loss"
-              data-agent-confirm={`Removes ${item.name} from your collection`}
-            >
-              <Trash2Icon aria-hidden="true" />
-              Remove from collection
-            </MenuItem>
-          </MenuContent>
-        </Menu>
-      </div>
+      {!select && (
+        <div className="relative z-10 justify-self-end">
+          <Menu
+            onAction={(action) => {
+              if (action === "view") view()
+              if (action === "edit") dialogs.item.open({ payload: { item } })
+              if (action === "delete") return removeWithUndo(item)
+            }}
+          >
+            <MenuTrigger aria-label={`Actions for ${item.name}`}>
+              <EllipsisIcon aria-hidden="true" />
+            </MenuTrigger>
+            <MenuContent align="end">
+              <MenuItem value="view">
+                <ScanEyeIcon aria-hidden="true" />
+                View card
+              </MenuItem>
+              <MenuItem value="edit">
+                <PencilIcon aria-hidden="true" />
+                Edit or move
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem
+                value="delete"
+                className="text-loss"
+                data-agent-confirm={`Removes ${item.name} from your collection`}
+              >
+                <Trash2Icon aria-hidden="true" />
+                Remove from collection
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        </div>
+      )}
     </li>
   )
 }

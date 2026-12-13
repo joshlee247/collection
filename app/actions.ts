@@ -158,6 +158,31 @@ export async function deleteItem(id: string): Promise<ActionResult<Item>> {
   return run(() => mutate((collection) => removeItem(collection, id)))
 }
 
+export async function deleteItems(ids: string[]): Promise<ActionResult<Item[]>> {
+  const unique = [...new Set(ids.map(String))]
+  if (unique.length === 0) return { ok: false, error: "Nothing is selected." }
+  return run(() => mutate((collection) => unique.map((id) => removeItem(collection, id))))
+}
+
+export async function undoDeleteItems(items: Item[]): Promise<ActionResult> {
+  return run(() =>
+    mutate((collection) => {
+      for (const item of items) {
+        const input = parseItemInput(collection, { ...item })
+        restoreItem(collection, {
+          ...input,
+          market: validQuote(item.market),
+          priceHistory: validHistory(item.priceHistory),
+          id: String(item.id),
+          createdAt: String(item.createdAt),
+          updatedAt: now(),
+        })
+      }
+      return undefined
+    })
+  )
+}
+
 export async function undoDeleteItem(item: Item): Promise<ActionResult> {
   return run(() =>
     mutate((collection) => {

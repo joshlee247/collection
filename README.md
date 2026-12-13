@@ -91,6 +91,9 @@ Open http://localhost:3000.
   the form shows the fields for that type (condition, grading company and
   grade, or product type). Use "Edit or move" in an item's ⋯ menu to change it
   or move it to another bin. Tap a row in the list to open the card.
+- **Deleting several**: press "Select" above a list, tick items (tap a row,
+  or "Select all" for everything shown), then Delete. You confirm once, and
+  the toast that follows has Undo.
 - **Quick changes**: the − and + steppers save after a short pause. Taking the
   last one out removes the item, with Undo in the toast that appears.
 - **QR labels**: "QR code" on a portfolio shows the code, lets you copy the

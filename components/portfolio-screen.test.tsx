@@ -13,6 +13,8 @@ const actions = vi.hoisted(() => ({
   setItemQuantity: vi.fn(),
   deleteItem: vi.fn(),
   undoDeleteItem: vi.fn(),
+  deleteItems: vi.fn(),
+  undoDeleteItems: vi.fn(),
   deletePortfolio: vi.fn(),
   savePortfolio: vi.fn(),
 }))
@@ -224,4 +226,29 @@ test("tapping an item's row opens its card", async () => {
   act(() => within(list).getByRole("button", { name: "Evolving Skies" }).click())
   const dialog = await screen.findByRole("dialog")
   expect(within(dialog).getAllByText("Evolving Skies").length).toBeGreaterThan(0)
+})
+
+test("selecting several items deletes them together, once a person agrees", async () => {
+  actions.deleteItems.mockResolvedValue({ ok: true, data: view.items })
+  renderScreen()
+  act(() => screen.getByRole("button", { name: "Select" }).click())
+  const list = screen.getByRole("list", { name: "Items in Sealed" })
+  // Selecting hides each row's stepper and menu.
+  expect(within(list).queryByLabelText("Quantity of Evolving Skies")).toBeNull()
+  const bar = screen.getByRole("toolbar", { name: "Selected items" })
+  const remove = within(bar).getByRole("button", { name: "Delete" }) as HTMLButtonElement
+  expect(remove.disabled).toBe(true)
+
+  act(() => within(list).getByRole("checkbox", { name: "Select Evolving Skies" }).click())
+  expect(within(bar).getByText("1 selected")).toBeTruthy()
+  act(() => within(bar).getByRole("checkbox", { name: "Select all 2 items shown" }).click())
+  expect(within(bar).getByText("2 selected")).toBeTruthy()
+
+  act(() => remove.click())
+  const dialog = await screen.findByRole("alertdialog")
+  expect(within(dialog).getByText("Delete 2 items?")).toBeTruthy()
+  expect(actions.deleteItems).not.toHaveBeenCalled()
+  act(() => within(dialog).getByRole("button", { name: "Delete 2 items" }).click())
+  await waitFor(() => expect(actions.deleteItems).toHaveBeenCalledWith(["box", "etb"]))
+  await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selected items" })).toBeNull())
 })
