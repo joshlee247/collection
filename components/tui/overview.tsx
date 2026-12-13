@@ -4,6 +4,7 @@ import { Button } from "@ui-sdk/react/button"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
 import Link from "next/link"
 import { useState } from "react"
+import type { DirectoryNode } from "@/lib/directory"
 import { formatMoney } from "@/lib/format"
 import type { PerformancePoint } from "@/lib/performance"
 import type { LocatedItem } from "@/lib/queries"
@@ -32,12 +33,16 @@ export function Overview({
   totals,
   series,
   nested,
+  directory,
+  onBrowse,
   onInspect,
 }: {
   items: LocatedItem[]
   totals: Totals
   series: PerformancePoint[]
   nested: PortfolioSummary[]
+  directory: DirectoryNode[]
+  onBrowse: () => void
   onInspect: (id: string) => void
 }) {
   const [range, setRange] = useState<RangeId>("all")
@@ -127,14 +132,20 @@ export function Overview({
         ) : (
           <BrailleChart series={points.length > 0 ? points : series} />
         )}
-        {nested.length > 0 && (
+        {(directory.length > 0 || nested.length > 0) && (
           <p className="tui-inside">
-            <span className="tui-dim">inside</span>
-            {nested.map((child) => (
-              <Link key={child.id} href={`/p/${child.id}`}>
-                {child.name}
-              </Link>
-            ))}
+            <span className="tui-dim">portfolios</span>
+            {(nested.length > 0 ? nested.map((child) => ({ id: child.id, name: child.name, value: child.totals.value })) : directory.map((node) => ({ id: node.portfolio.id, name: node.portfolio.name, value: node.value }))).map(
+              (place) => (
+                <Link key={place.id} href={`/p/${place.id}`}>
+                  {place.name.toLowerCase()}
+                  <span className="tui-dim"> {formatMoney(place.value, { compact: true })}</span>
+                </Link>
+              ),
+            )}
+            <Button className="tui-text-btn" aria-label="Browse portfolios" onClick={onBrowse}>
+              tree
+            </Button>
           </p>
         )}
       </section>

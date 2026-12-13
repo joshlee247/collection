@@ -83,8 +83,8 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
 
   return (
     <Dialog controller={viewer} presentation="auto">
-      <DialogBackdrop />
-      <DialogContent<ViewerPayload> keepMounted className="viewer">
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent<ViewerPayload> keepMounted className="viewer tui-sheet">
         {(state) => {
           const item = items.find((entry) => entry.id === state.payload?.itemId)
           if (!item) {

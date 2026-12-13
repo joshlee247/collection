@@ -61,8 +61,8 @@ export function ItemDialog({
         if (open) setSession((value) => value + 1)
       }}
     >
-      <DialogBackdrop />
-      <DialogContent<ItemPayload> keepMounted className="sm:w-[40rem]">
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent<ItemPayload> keepMounted className="tui-sheet tui-sheet-wide">
         {(state) => (
           <ItemForm
             key={session}
@@ -209,7 +209,7 @@ export function ItemForm({
     <>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <DialogTitle>{editing ? `Edit ${item!.name}` : "Add to collection"}</DialogTitle>
+          <DialogTitle>{editing ? `edit ${item!.name}` : "add to vault"}</DialogTitle>
           <DialogDescription>
             {editing
               ? several

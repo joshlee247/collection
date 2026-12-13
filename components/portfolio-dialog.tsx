@@ -39,13 +39,14 @@ export function PortfolioDialog({
         if (open) setSession((value) => value + 1)
       }}
     >
-      <DialogBackdrop />
-      <DialogContent<PortfolioPayload> keepMounted className="sm:w-[28rem]">
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent<PortfolioPayload> keepMounted className="tui-sheet">
         {(state) => (
           <PortfolioForm
             key={session}
             portfolio={state.payload?.portfolio}
             parentId={state.payload?.parentId ?? null}
+            place={state.payload?.place}
             options={options.filter((option) => {
               const self = state.payload?.portfolio?.id
               return (
@@ -64,11 +65,13 @@ export function PortfolioDialog({
 export function PortfolioForm({
   portfolio,
   parentId,
+  place,
   options,
   onSaved,
 }: {
   portfolio?: Portfolio
   parentId: string | null
+  place?: "portfolio" | "folder" | "bin"
   options: PortfolioOption[]
   onSaved: () => void
 }) {
@@ -76,6 +79,8 @@ export function PortfolioForm({
   const [error, setError] = useState("")
   const [pending, startTransition] = useTransition()
   const editing = Boolean(portfolio)
+  const noun = place ?? ((portfolio ? portfolio.parentId : parentId) ? "bin" : "portfolio")
+  const nounLabel = noun === "folder" ? "Folder" : noun === "bin" ? "Bin" : "Portfolio"
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -86,7 +91,7 @@ export function PortfolioForm({
         setError(result.error)
         return
       }
-      toast.success(editing ? "Portfolio updated" : "Portfolio created", {
+      toast.success(editing ? "Saved" : `${nounLabel} created`, {
         description: result.data.name,
       })
       onSaved()
@@ -98,12 +103,13 @@ export function PortfolioForm({
     <>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <DialogTitle>
-            {editing ? `Edit ${portfolio!.name}` : "New portfolio"}
-          </DialogTitle>
+          <DialogTitle>{editing ? `Edit ${portfolio!.name}` : `New ${noun}`}</DialogTitle>
           <DialogDescription>
-            A bin, binder, shelf or any group. Portfolios can hold other
-            portfolios.
+            {noun === "folder"
+              ? "A folder groups bins inside a portfolio."
+              : noun === "bin"
+                ? "A bin is one spot. Print its QR code and tape the label on the bin."
+                : "A portfolio is a top-level place, like a closet. Put folders and bins inside it."}
           </DialogDescription>
         </div>
         <DialogClose aria-label="Close" className="shrink-0">
@@ -113,10 +119,10 @@ export function PortfolioForm({
       <form onSubmit={submit} className="flex flex-col gap-4">
         {portfolio && <input type="hidden" name="id" value={portfolio.id} />}
         <TextField
-          label="Portfolio name"
+          label={`${nounLabel} name`}
           name="name"
           defaultValue={portfolio?.name}
-          placeholder="Bin 1"
+          placeholder={noun === "portfolio" ? "Sealed" : noun === "folder" ? "Top shelf" : "Bin 1"}
           required
         />
         <SelectField
@@ -141,7 +147,7 @@ export function PortfolioForm({
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <DialogClose>Cancel</DialogClose>
           <Button type="submit" data-variant="solid" disabled={pending}>
-            {pending ? "Saving…" : editing ? "Save changes" : "Create portfolio"}
+            {pending ? "Saving…" : editing ? "Save changes" : `Create ${noun}`}
           </Button>
         </div>
       </form>

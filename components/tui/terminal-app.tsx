@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { deletePortfolio, refreshPrices } from "@/app/actions"
 import { totalsOf } from "@/lib/collection"
+import { findDirectoryNode, flattenDirectory, type DirectoryNode, type PlaceRole } from "@/lib/directory"
 import { formatCount, formatMoney } from "@/lib/format"
 import { performanceSeries } from "@/lib/performance"
 import { isStale, today } from "@/lib/pricing"
@@ -23,6 +24,7 @@ import { removeWithUndo } from "../item-row"
 import { QrDialog } from "../qr-dialog"
 import { CommandPalette } from "./command-palette"
 import { Overview } from "./overview"
+import { PortfoliosView } from "./portfolios-view"
 import { SaleDialog } from "./sale-dialog"
 import { SetsView } from "./sets-view"
 import { VaultView } from "./vault-view"
@@ -114,6 +116,7 @@ export function TerminalApp({
   crumb,
   scopeLabel,
   portfolio = null,
+  directory = [],
 }: {
   items: LocatedItem[]
   pricing: PricingState
@@ -121,6 +124,7 @@ export function TerminalApp({
   crumb: string
   scopeLabel: string
   portfolio?: TerminalPortfolio | null
+  directory?: DirectoryNode[]
 }) {
   const dialogs = useDialogs()
   const router = useRouter()
@@ -130,6 +134,7 @@ export function TerminalApp({
   const [query, setQuery] = useState("")
   const [picked, setPicked] = useState<string | null>(null)
   const [sale, setSale] = useState<LocatedItem | null>(null)
+  const [qr, setQr] = useState<DirectoryNode | null>(null)
   const started = useRef(false)
 
   const shown = useMemo(() => {
@@ -165,8 +170,13 @@ export function TerminalApp({
     dialogs.item.open({ payload: id ? { portfolioId: id } : {} })
   }
 
+  function createPlace(place: PlaceRole, parentId: string | null) {
+    dialogs.portfolio.open({ payload: { parentId, place } })
+  }
+
   function newPortfolio() {
-    dialogs.portfolio.open({ payload: { parentId: bag.current.portfolio?.portfolio.id ?? null } })
+    const parent = bag.current.portfolio?.portfolio.id ?? null
+    createPlace(parent ? "bin" : "portfolio", parent)
   }
 
   function focusFilter() {
@@ -264,7 +274,7 @@ export function TerminalApp({
         <Tabs
           value={view}
           onValueChange={(value) => {
-            if (value === "overview" || value === "vault" || value === "sets") {
+            if (value === "overview" || value === "vault" || value === "sets" || value === "portfolios") {
               chooseView(value)
               const scroller = document.querySelector(".tui-body")
               if (scroller && typeof scroller.scrollTo === "function") scroller.scrollTo(0, 0)
@@ -299,6 +309,7 @@ export function TerminalApp({
               <TabsTab value="overview">overview</TabsTab>
               <TabsTab value="vault">vault</TabsTab>
               <TabsTab value="sets">sets</TabsTab>
+              <TabsTab value="portfolios">portfolios</TabsTab>
             </TabsList>
             <div className="tui-title-actions">
               <span className="tui-scope">
@@ -306,13 +317,56 @@ export function TerminalApp({
               </span>
               {portfolio && (
                 <>
-                  <span className="tui-qr">
-                    <QrDialog portfolio={portfolio.portfolio} path={portfolio.path} />
-                  </span>
+                  <Button
+                    className="tui-text-btn"
+                    aria-label={`QR code for ${portfolio.portfolio.name}`}
+                    onClick={() =>
+                      setQr(
+                        findDirectoryNode(directory, portfolio.portfolio.id) ?? {
+                          portfolio: portfolio.portfolio,
+                          depth: portfolio.trail.length,
+                          role: portfolio.trail.length === 0 ? "portfolio" : "bin",
+                          count: totals.count,
+                          value: totals.value,
+                          path: portfolio.path,
+                          children: [],
+                        },
+                      )
+                    }
+                  >
+                    [qr]
+                  </Button>
+                  <Button
+                    className="tui-text-btn"
+                    aria-label={`Print label for ${portfolio.portfolio.name}`}
+                    render={<Link href={`/p/${portfolio.portfolio.id}/label`} />}
+                  >
+                    [label]
+                  </Button>
+                  <Button
+                    className="tui-text-btn"
+                    aria-label={`New folder inside ${portfolio.portfolio.name}`}
+                    onClick={() => createPlace("folder", portfolio.portfolio.id)}
+                  >
+                    [+ folder]
+                  </Button>
+                  <Button
+                    className="tui-text-btn"
+                    aria-label={`New bin inside ${portfolio.portfolio.name}`}
+                    onClick={() => createPlace("bin", portfolio.portfolio.id)}
+                  >
+                    [+ bin]
+                  </Button>
                   <Menu
                     onAction={(action) => {
-                      if (action === "edit") dialogs.portfolio.open({ payload: { portfolio: portfolio.portfolio } })
-                      if (action === "child") dialogs.portfolio.open({ payload: { parentId: portfolio.portfolio.id } })
+                      if (action === "edit") {
+                        dialogs.portfolio.open({
+                          payload: {
+                            portfolio: portfolio.portfolio,
+                            place: findDirectoryNode(directory, portfolio.portfolio.id)?.role,
+                          },
+                        })
+                      }
                       if (action === "label") router.push(`/p/${portfolio.portfolio.id}/label`)
                       if (action === "delete") return removePortfolio()
                     }}
@@ -321,12 +375,11 @@ export function TerminalApp({
                       ···
                     </MenuTrigger>
                     <MenuContent align="end">
-                      <MenuItem value="edit">Edit portfolio</MenuItem>
-                      <MenuItem value="child">New portfolio inside</MenuItem>
+                      <MenuItem value="edit">Edit</MenuItem>
                       <MenuItem value="label">Print QR label</MenuItem>
                       <MenuSeparator />
                       <MenuItem value="delete" data-agent-confirm={`Deletes ${portfolio.portfolio.name} and everything in it`}>
-                        Delete portfolio
+                        Delete
                       </MenuItem>
                     </MenuContent>
                   </Menu>
@@ -334,9 +387,30 @@ export function TerminalApp({
               )}
               <CommandPalette
                 items={filterLedger(shown, "all", "")}
+                places={flattenDirectory(directory)}
                 onAdd={addItem}
                 onRefresh={() => refresh(false)}
-                onPortfolio={newPortfolio}
+                onPortfolio={() => createPlace("portfolio", null)}
+                onFolder={portfolio ? () => createPlace("folder", portfolio.portfolio.id) : undefined}
+                onBin={portfolio ? () => createPlace("bin", portfolio.portfolio.id) : undefined}
+                onQr={
+                  portfolio
+                    ? () =>
+                        setQr(
+                          findDirectoryNode(directory, portfolio.portfolio.id) ?? {
+                            portfolio: portfolio.portfolio,
+                            depth: portfolio.trail.length,
+                            role: "bin",
+                            count: totals.count,
+                            value: totals.value,
+                            path: portfolio.path,
+                            children: [],
+                          },
+                        )
+                    : undefined
+                }
+                onLabel={portfolio ? () => router.push(`/p/${portfolio.portfolio.id}/label`) : undefined}
+                onOpenPlace={(id) => router.push(`/p/${id}`)}
                 onExport={download}
                 onOpenItem={openItem}
               />
@@ -353,6 +427,8 @@ export function TerminalApp({
                 totals={totals}
                 series={series}
                 nested={portfolio?.children ?? []}
+                directory={directory}
+                onBrowse={() => chooseView("portfolios")}
                 onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
               />
             </TabsPanel>
@@ -377,6 +453,14 @@ export function TerminalApp({
             <TabsPanel value="sets">
               <SetsView items={shown} />
             </TabsPanel>
+            <TabsPanel value="portfolios">
+              <PortfoliosView
+                directory={directory}
+                currentId={portfolio?.portfolio.id}
+                onQr={setQr}
+                onCreate={createPlace}
+              />
+            </TabsPanel>
           </div>
         </Tabs>
 
@@ -384,6 +468,17 @@ export function TerminalApp({
       </div>
       <CardViewer items={shown} />
       <SaleDialog item={sale} onDone={() => setSale(null)} />
+      {qr && (
+        <QrDialog
+          portfolio={qr.portfolio}
+          path={qr.path}
+          open
+          hideTrigger
+          onOpenChange={(next) => {
+            if (!next) setQr(null)
+          }}
+        />
+      )}
     </div>
   )
 }

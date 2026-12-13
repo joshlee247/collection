@@ -20,6 +20,7 @@ export function PortfolioScreen({ view, initialView = "vault" }: { view: Portfol
         nestedIds: view.nestedIds,
         path,
       }}
+      directory={view.directory}
     />
   )
 }

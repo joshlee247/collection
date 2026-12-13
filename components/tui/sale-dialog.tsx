@@ -26,8 +26,8 @@ import { removeWithUndo } from "../item-row"
 export function SaleDialog({ item, onDone }: { item: Item | null; onDone: () => void }) {
   return (
     <Dialog open={item !== null} onOpenChange={(open) => !open && onDone()}>
-      <DialogBackdrop />
-      <DialogContent className="tui-sale">
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent className="tui-sheet tui-sale">
         {item ? <SaleForm key={item.id} item={item} onDone={onDone} /> : <DialogTitle className="sr-only">Log a sale</DialogTitle>}
       </DialogContent>
     </Dialog>

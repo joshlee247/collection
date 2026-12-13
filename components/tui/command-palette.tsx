@@ -20,6 +20,7 @@ import {
   DialogTrigger,
 } from "@ui-sdk/react/dialog"
 import { useState } from "react"
+import type { DirectoryNode } from "@/lib/directory"
 import { formatMoney } from "@/lib/format"
 import type { LocatedItem } from "@/lib/queries"
 import { figuresOf, formatPercent, paceColor, paceOf } from "@/lib/tui"
@@ -29,6 +30,12 @@ export function CommandPalette({
   onAdd,
   onRefresh,
   onPortfolio,
+  onFolder,
+  onBin,
+  onQr,
+  onLabel,
+  places,
+  onOpenPlace,
   onExport,
   onOpenItem,
 }: {
@@ -36,6 +43,12 @@ export function CommandPalette({
   onAdd: () => void
   onRefresh: () => void
   onPortfolio: () => void
+  onFolder?: () => void
+  onBin?: () => void
+  onQr?: () => void
+  onLabel?: () => void
+  places: DirectoryNode[]
+  onOpenPlace: (id: string) => void
   onExport: () => void
   onOpenItem: (id: string) => void
 }) {
@@ -65,6 +78,11 @@ export function CommandPalette({
               if (value === "add") run(onAdd)
               else if (value === "refresh") run(onRefresh)
               else if (value === "portfolio") run(onPortfolio)
+              else if (value === "folder" && onFolder) run(onFolder)
+              else if (value === "bin" && onBin) run(onBin)
+              else if (value === "qr" && onQr) run(onQr)
+              else if (value === "label" && onLabel) run(onLabel)
+              else if (value.startsWith("place:")) run(() => onOpenPlace(value.slice(6)))
               else if (value === "export") run(onExport)
               else if (value.startsWith("item:")) run(() => onOpenItem(value.slice(5)))
             }}
@@ -85,15 +103,59 @@ export function CommandPalette({
                   <span className="tui-key">r</span>
                   refresh tcgplayer prices
                 </CommandItem>
-                <CommandItem value="portfolio" keywords={["bin", "binder", "new"]}>
+                <CommandItem value="portfolio" keywords={["bin", "binder", "folder", "new"]}>
                   <span className="tui-key">n</span>
                   new portfolio
                 </CommandItem>
+                {onFolder && (
+                  <CommandItem value="folder" keywords={["inside", "group"]}>
+                    <span className="tui-key">+</span>
+                    new folder inside
+                  </CommandItem>
+                )}
+                {onBin && (
+                  <CommandItem value="bin" keywords={["inside", "label", "qr"]}>
+                    <span className="tui-key">+</span>
+                    new bin inside
+                  </CommandItem>
+                )}
+                {onQr && (
+                  <CommandItem value="qr" keywords={["code", "scan"]}>
+                    <span className="tui-key">qr</span>
+                    qr code for this bin
+                  </CommandItem>
+                )}
+                {onLabel && (
+                  <CommandItem value="label" keywords={["print", "qr", "sticker"]}>
+                    <span className="tui-key">label</span>
+                    print qr label
+                  </CommandItem>
+                )}
                 <CommandItem value="export" keywords={["csv", "download", "ledger"]}>
                   <span className="tui-key">csv</span>
                   export ledger as csv
                 </CommandItem>
               </CommandGroup>
+              {places.length > 0 && (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup>
+                    <CommandGroupLabel>portfolios · folders · bins</CommandGroupLabel>
+                    {places.map((place) => (
+                      <CommandItem
+                        key={place.portfolio.id}
+                        value={`place:${place.portfolio.id}`}
+                        keywords={[place.role, place.path, place.portfolio.name]}
+                      >
+                        <span className="tui-key">{place.role}</span>
+                        <span className="truncate">{place.path}</span>
+                        <span className="tui-dim">{formatMoney(place.value, { compact: true })}</span>
+                        <span className="tui-dim">{place.count}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </>
+              )}
               <CommandSeparator />
               <CommandGroup>
                 <CommandGroupLabel>vault · by market value</CommandGroupLabel>

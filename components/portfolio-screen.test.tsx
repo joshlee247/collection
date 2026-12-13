@@ -100,6 +100,7 @@ const view: PortfolioView = {
   nestedIds: ["bin-1"],
   pricing: { refreshedAt: null, linked: 0, weekChange: null },
   performance: [],
+  directory: [],
 }
 
 let approve = false
@@ -149,7 +150,7 @@ test("an agent can find every control on a bin's page", () => {
     "Inspect Evolving Skies",
     "Remove Evolving Skies",
     "More actions for Sealed",
-    "QR code",
+    "QR code for Sealed",
   ]) {
     expect(labels, `${label} is missing from the snapshot`).toContain(label)
   }

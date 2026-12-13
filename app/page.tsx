@@ -16,6 +16,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ view?: stri
       initialView={viewFrom(view, "overview")}
       crumb="tui"
       scopeLabel="collection"
+      directory={data.directory}
     />
   )
 }

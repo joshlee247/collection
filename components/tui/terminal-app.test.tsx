@@ -113,3 +113,49 @@ test("an agent can run the terminal views, range, and command palette", async ()
   expect(found.ok, found.error?.message).toBe(true)
   expect(screen.getByRole("option", { name: /Mew ex/ })).toBeTruthy()
 })
+
+test("the portfolios tab lists folders, bins, and their qr codes", async () => {
+  const now = "2026-01-01T00:00:00.000Z"
+  render(
+    <DialogsProvider>
+      <TerminalApp
+        items={items}
+        pricing={pricing}
+        initialView="portfolios"
+        crumb="tui"
+        scopeLabel="collection"
+        directory={[
+          {
+            portfolio: { id: "sealed", name: "Sealed", description: "", parentId: null, createdAt: now },
+            depth: 0,
+            role: "portfolio",
+            count: 4,
+            value: 1200,
+            path: "Sealed",
+            children: [
+              {
+                portfolio: { id: "bin-1", name: "Bin 1", description: "", parentId: "sealed", createdAt: now },
+                depth: 1,
+                role: "bin",
+                count: 4,
+                value: 1200,
+                path: "Sealed / Bin 1",
+                children: [],
+              },
+            ],
+          },
+        ]}
+      />
+      <OverlayHost />
+    </DialogsProvider>
+  )
+  expect(screen.getByRole("tree", { name: "Portfolios" })).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Bin 1" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "QR code for Bin 1" })).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Print label for Bin 1" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "New folder inside Sealed" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "New bin inside Bin 1" })).toBeTruthy()
+  const open = await agent.act({ steps: [{ ref: "QR code for Sealed", action: "press" }] })
+  expect(open.ok, open.error?.message).toBe(true)
+  expect(await screen.findByRole("dialog", { name: "QR code for Sealed" })).toBeTruthy()
+})

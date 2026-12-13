@@ -251,8 +251,12 @@ a[data-slot="button"] {
 
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"] {
-  border-color: var(--ui-border);
-  background: var(--card);
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  background: #050505;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-shadow: none;
 }
 
 [data-slot="dialog-content"] {
@@ -276,6 +280,7 @@ a[data-slot="button"] {
 
 [data-slot="dialog-content"][data-presentation="sheet"] {
   width: 100%;
+  border-radius: 0;
 }
 
 [data-slot="dialog-backdrop"] {
@@ -284,14 +289,11 @@ a[data-slot="button"] {
 
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"] {
-  transition:
-    opacity 200ms ease,
-    scale 200ms ease;
+  transition: opacity 160ms ease;
 
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
-    scale: 0.97;
   }
 }
 
@@ -310,17 +312,23 @@ a[data-slot="button"] {
 }
 
 [data-slot="menu-content"],
-[data-slot="select-content"] {
-  border-color: var(--ui-border);
-  background: var(--card);
+[data-slot="select-content"],
+[data-slot="popover-content"] {
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  background: #050505;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-shadow: none;
 }
 
 [data-slot="toast"] {
-  border-color: oklch(0.37 0.01 286 / 0.5);
-  border-radius: 999px;
-  background: oklch(0.21 0.006 286 / 0.85);
-  backdrop-filter: blur(8px);
-  font-size: var(--ui-font-size);
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  background: #050505;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
 }
 
 [data-slot="switch"][data-checked] {
@@ -1492,6 +1500,223 @@ a[data-slot="button"] {
 
 @media (prefers-reduced-motion: reduce) {
   .tui-cursor { animation: none; }
+}
+
+.tui-sheet[data-slot="dialog-content"] {
+  width: min(32rem, calc(100vw - 2rem));
+  border-radius: 0;
+  background: #050505;
+}
+
+.tui-sheet-wide[data-slot="dialog-content"] {
+  width: min(42rem, calc(100vw - 2rem));
+}
+
+.tui-sheet:not(.viewer) {
+  box-shadow: 8px 8px 0 #1c1c1c;
+}
+
+.tui-sheet [data-slot="dialog-title"],
+[data-slot="alert-dialog-title"] {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+.tui-sheet [data-slot="dialog-description"],
+[data-slot="alert-dialog-description"] {
+  color: #9a9a9a;
+  font-size: 12px;
+}
+
+.tui-sheet :is(
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="select-trigger"],
+  [data-slot="number-input"],
+  [data-slot="number-input-group"],
+  [data-slot="number-input-control"],
+  [data-slot="combobox"],
+  [data-slot="combobox-input"],
+  [data-slot="date-input"],
+  [data-slot="date-input-segment"],
+  [data-slot="input-group"]
+),
+[data-slot="alert-dialog-content"] :is([data-slot="input"], [data-slot="textarea"]) {
+  border-radius: 0;
+  border-color: #333;
+  background: #000;
+  color: #fff;
+  font-family: inherit;
+}
+
+.tui-sheet [data-slot="number-input-group"] {
+  width: fit-content;
+  border: 0;
+  background: transparent;
+}
+
+.tui-sheet [data-slot="field-label"],
+.tui-sheet [data-slot="dialog-description"] {
+  font-family: inherit;
+}
+
+.tui-sheet [data-slot="segmented-control"] {
+  position: relative;
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  isolation: isolate;
+}
+
+.tui-sheet [data-slot="segmented-control-indicator"] {
+  position: absolute;
+  z-index: -1;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 0;
+  background: #fff;
+}
+
+.tui-sheet [data-slot="segmented-control-item"] {
+  position: relative;
+  z-index: 1;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #9a9a9a;
+  font-family: inherit;
+  text-transform: lowercase;
+}
+
+.tui-sheet [data-slot="segmented-control-item"][data-checked] {
+  color: #000;
+}
+
+.tui-sheet :is([data-slot="button"], [data-slot="dialog-close"]),
+[data-slot="alert-dialog-content"] [data-slot="alert-dialog-close"] {
+  border-radius: 0;
+  border-color: #3a3a3a;
+  background: transparent;
+  color: #ddd;
+  font-family: inherit;
+}
+
+.tui-sheet [data-slot="button"][data-variant="solid"],
+[data-slot="alert-dialog-close"][value="confirm"] {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.tui-sheet [data-slot="button"][data-variant="solid"]:hover:not([data-disabled]),
+[data-slot="alert-dialog-close"][value="confirm"]:hover {
+  background: #e8e8e8;
+  color: #000;
+}
+
+[data-slot="dialog-content"].viewer {
+  width: min(60rem, calc(100vw - 2rem));
+  border-radius: 0;
+  background: #000;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.viewer [data-slot="dialog-title"] {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tui-screen [data-slot="tree-group"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tui-screen [data-slot="tree"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+.tui-screen [data-slot="tree-item"],
+.tui-screen [data-slot="tree-label"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.tui-screen [data-slot="tree-label"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 5.5rem 2.5rem 5.5rem max-content;
+  height: auto;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.tui-screen [data-slot="tree-label"][data-selected],
+.tui-screen [data-slot="tree-label"][data-current] {
+  background: transparent;
+  color: inherit;
+}
+
+.tui-screen [data-slot="tree-label"][data-current] .tui-tree-name {
+  text-decoration: underline;
+}
+
+.tui-tree-guide {
+  color: #6d6d6d;
+  white-space: pre;
+}
+
+.tui-tree-name {
+  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+}
+
+.tui-tree-name:hover { text-decoration: underline; }
+
+.tui-tree-role { width: 5.5rem; }
+
+.tui-tree-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.tui-places { margin: 12px; }
+
+.tui-place-strip,
+.tui-inside {
+  align-items: baseline;
+}
+
+@media (max-width: 720px) {
+  .tui-screen [data-slot="tree-label"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .tui-tree-role,
+  .tui-tree-count,
+  .tui-tree-value { display: none; }
+  .tui-sheet[data-slot="dialog-content"],
+  .tui-sheet-wide[data-slot="dialog-content"] {
+    width: calc(100vw - 1.25rem);
+  }
 }
 
 /* iOS zooms the page into any field whose text is under 16px when it's focused. */
