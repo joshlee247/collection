@@ -2304,8 +2304,7 @@ a[data-slot="button"] {
   background:
     repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 2px), rgb(0 0 0 / 0.6) calc(33.3% - 2px) calc(33.3% - 1px), rgb(255 255 255 / 0.07) calc(33.3% - 1px) 33.3%),
     repeating-linear-gradient(180deg, transparent 0 calc(33.3% - 1px), rgb(200 200 200 / 0.18) calc(33.3% - 1px) 33.3%),
-    radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0.42) 0 0.7px, transparent 1.1px) 0 0 / 3px 3px,
-    #222;
+    #232323;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 0 0 2px rgb(0 0 0 / 0.55);
 }
 
@@ -2380,15 +2379,11 @@ a[data-slot="button"] {
 }
 .binder-liner-mark span:first-child { font-size: 16px; font-weight: 700; }
 
-/* Pocket pages, made like the real thing: a dark woven backing, a clear plastic sheet over it
+/* Pocket pages, made like the real thing: a dark backing, a clear plastic sheet over it
    welded into columns and stitched into rows, and the plastic catching the light in streaks. */
 .binder-sheet { container-type: size; }
 
 .binder-page {
-  /* A fine canvas: tight crosswise threads, broken up by noise so it never reads as a grid. */
-  --weave:
-    radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0.42) 0 0.7px, transparent 1.1px) 0 0 / 3px 3px,
-    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.06) 0 0.6px, transparent 1px) 1.5px 1.5px / 3px 3px;
   position: relative;
   display: grid;
   grid-template-rows: repeat(var(--n, 3), minmax(0, 1fr));
@@ -2396,11 +2391,8 @@ a[data-slot="button"] {
   height: 100%;
   min-width: 0;
   padding: 2.4cqw 2.6cqw;
-  background:
-    var(--weave),
-    var(--noise-fine) 0 0 / 40px 40px,
-    #232323;
-  background-blend-mode: normal, normal, soft-light;
+  /* A plain dark backing. */
+  background: #232323;
   /* The plastic sheet's welded edge, then the page's own edge. */
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.12),
