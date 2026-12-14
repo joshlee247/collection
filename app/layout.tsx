@@ -24,6 +24,8 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: { default: "vault.", template: "%s · vault." },
   description: "Pokémon TCG collection, bin by bin.",
+  // AI tools reading a page find the plain-text exports from here.
+  alternates: { types: { "text/markdown": "/collection.md", "application/json": "/api/collection" } },
 }
 
 export const viewport: Viewport = {
