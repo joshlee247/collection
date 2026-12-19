@@ -77,48 +77,36 @@ def save(name, shade, spec):
                 break
 
 
-def leather():
-    rng = np.random.default_rng(7)
-    cells = 44
-    cell = 1 / cells
-    gy, gx = np.mgrid[0:cells, 0:cells]
-    px = (gx + 0.5 + (rng.random((cells, cells)) - 0.5) * 0.95) / cells
-    py = (gy + 0.5 + (rng.random((cells, cells)) - 0.5) * 0.95) / cells
-    heights = 0.82 + rng.random((cells, cells)) * 0.36
+def exotec(cells=32, seed=7, relief=1.15, spec_gain=0.3):
+    """Exo-Tec: a tight diamond micro-weave pressed into matte synthetic leather.
 
+    Pillows sit on a 45-degree lattice, `cells` diamonds across the tile. The grooves along one
+    diagonal are wider than the other, so from a distance it reads as a fine diagonal twill and up
+    close as woven diamonds. Low relief and a broad, weak highlight keep it satin-matte. More than
+    32 cells puts a diamond under 3px at 1x.
+    """
+    rng = np.random.default_rng(seed)
     v, u = (np.mgrid[0:N, 0:N] + 0.5) / N
-    cu = np.floor(u * cells).astype(int)
-    cv = np.floor(v * cells).astype(int)
-    f1 = np.full((N, N), 9.0)
-    f2 = np.full((N, N), 9.0)
-    hh = np.ones((N, N))
-    for oy in range(-2, 3):
-        for ox in range(-2, 3):
-            ix = (cu + ox) % cells
-            iy = (cv + oy) % cells
-            dx = px[iy, ix] - u
-            dy = py[iy, ix] - v
-            dx -= np.round(dx)
-            dy -= np.round(dy)
-            d = np.hypot(dx, dy)
-            closer = d < f1
-            f2 = np.where(closer, f1, np.minimum(f2, d))
-            hh = np.where(closer, heights[iy, ix], hh)
-            f1 = np.where(closer, d, f1)
-    e = np.minimum(1, (f2 - f1) / (0.34 * cell))
-    h = e**0.55 * hh
-
-    rng2 = np.random.default_rng(99)
+    a, b = (u + v) * cells, (u - v) * cells
+    fa, fb = a - np.floor(a), b - np.floor(b)
+    ia = np.floor(a).astype(int) % (2 * cells)
+    ib = np.floor(b).astype(int) % (2 * cells)
+    pillow = np.sin(np.pi * fa) ** 0.42 * np.sin(np.pi * fb) ** 0.66
+    # Over and under: alternate diamonds sit a touch higher, and each has its own height.
+    parity = ((ia + ib) % 2) * 2 - 1
+    jitter = rng.random((2 * cells, 2 * cells))[ia, ib]
+    h = pillow * (1 + 0.05 * parity + 0.07 * (jitter - 0.5))
+    # Padded softness: a slow swell under the weave, and a little tooth on top.
     lo = np.zeros((N, N))
-    for _ in range(6):
-        a, b = rng2.integers(1, 5, size=2)
-        p, q = rng2.random(2) * 2 * np.pi
-        lo += np.sin(u * 2 * np.pi * a + p) * np.sin(v * 2 * np.pi * b + q)
-    # The micro noise is softened a little: the tile is drawn at 150-300 device pixels, so
-    # single-pixel noise only costs bytes.
-    micro = periodic_blur(rng2.random((N, N)) - 0.5, 0.9)
-    h = h + lo * 0.035 + micro / np.abs(micro).max() * 0.025
-    return light(normals_of(h, 2.6), h)
+    for _ in range(5):
+        p, q = rng.integers(1, 4, size=2)
+        s, t = rng.random(2) * 2 * np.pi
+        lo += np.sin(u * 2 * np.pi * p + s) * np.sin(v * 2 * np.pi * q + t)
+    micro = periodic_blur(rng.random((N, N)) - 0.5, 0.8)
+    h = periodic_blur(h, 0.7) + lo * 0.012 + micro / np.abs(micro).max() * 0.02
+    shade, spec = light(normals_of(h, relief), 0.5 + 0.5 * h, spec_gain)
+    # Matte: lift the floor so grooves are soft, not cracks.
+    return 0.22 + 0.78 * shade, spec
 
 
 def vinyl():
@@ -236,7 +224,7 @@ def holo():
 
 
 if __name__ == "__main__":
-    for name, bake in (("leather", leather), ("vinyl", vinyl), ("nylon", nylon), ("carbon", carbon), ("linen", linen), ("holo", holo)):
+    for name, bake in (("exotec", exotec), ("vinyl", vinyl), ("nylon", nylon), ("carbon", carbon), ("linen", linen), ("holo", holo)):
         shade, spec = bake()
         save(name, shade, spec)
     total = 0

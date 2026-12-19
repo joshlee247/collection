@@ -87,7 +87,7 @@ export function stickerKey(stickerId: string) {
 // The open panel of the cover, as fractions of the whole cover. Sticker centres dragged anew stay in it.
 export function panelBounds(style: BinderConfig["style"]) {
   return style === "toploader"
-    ? { left: 0.094 + 0.02, right: 1 - 0.038 - 0.02, top: 0.028 + 0.015, bottom: 1 - 0.028 - 0.015 }
+    ? { left: 0.11, right: 0.955, top: 0.03, bottom: 0.955 }
     : { left: 0.11, right: 0.97, top: 0.03, bottom: 0.97 }
 }
 
@@ -99,7 +99,7 @@ export function clampToPanel(style: BinderConfig["style"], x: number, y: number)
 // A new sticker goes on the clearest bit of the cover, away from the title and the others.
 export function newSticker(preset: { id: string; label: string }, existing: BinderSticker[]): BinderSticker {
   const n = existing.length
-  const spots = [0.3, 0.5, 0.7].flatMap((x) => [0.38, 0.52, 0.66, 0.8].map((y) => ({ x, y })))
+  const spots = [0.3, 0.5, 0.7].flatMap((x) => [0.28, 0.42, 0.56, 0.7].map((y) => ({ x, y })))
   const room = (spot: { x: number; y: number }) => Math.min(1, ...existing.map((sticker) => Math.hypot(sticker.x - spot.x, (sticker.y - spot.y) * 1.35)))
   const spot = spots.reduce((best, candidate) => (room(candidate) > room(best) + 0.001 ? candidate : best))
   return {

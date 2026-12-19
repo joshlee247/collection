@@ -501,7 +501,7 @@ function AddCards({
 }
 
 const TEXTURE_LABELS: Record<CoverTexture, string> = {
-  leather: "Leather",
+  leather: "Exo-Tec",
   vinyl: "Vinyl",
   nylon: "Nylon",
   carbon: "Carbon",

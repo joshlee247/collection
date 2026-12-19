@@ -1,7 +1,7 @@
 import type { BinderConfig, BinderGrid, BinderSticker, BinderStyle, CoverTexture, Item, StickerFinish } from "./types"
 import { BINDER_GRIDS, BINDER_STYLES, COVER_TEXTURES, STICKER_FINISHES } from "./types"
 
-export const COVER_COLORS = ["#141414", "#6e1d2c", "#1c3d6e", "#1d4a32", "#c4b49a", "#4c1d95"] as const
+export const COVER_COLORS = ["#141414", "#6e1d2c", "#1c3d6e", "#1d4a32", "#c4b49a", "#4c1d95", "#e0ae16"] as const
 
 export const STICKER_PRESETS = [
   { id: "pokeball", label: "Pokéball" },

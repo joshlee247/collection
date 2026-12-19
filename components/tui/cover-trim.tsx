@@ -2,118 +2,136 @@ import { useId } from "react"
 
 // The cover in SVG units: 100 wide, at the cover's 0.74 aspect.
 const H = 135.14
-const TEETH = 198
 
-// One open run round the top, right and bottom edges, starting and ending by the spine. Insets
-// and radii are offsets of the same rounded rectangle, so parallel runs stay parallel round the
-// corners.
-const track = (inset: number, r: number, x0 = 10.4) =>
-  `M${x0} ${inset}H${100 - inset - r}A${r} ${r} 0 0 1 ${100 - inset} ${inset + r}` +
-  `V${H - inset - r}A${r} ${r} 0 0 1 ${100 - inset - r} ${H - inset}H${x0}`
+// The front board: inset from the cover's box by the zip's lip, with the outer corner radius R.
+const BOARD = { zip: { t: 0.3, r: 1.5, b: 1.7, R: 6.8 }, strap: { t: 0, r: 0, b: 0, R: 5 } }
+// The stitch's inset from the board's edge.
+const S = 1.9
+// Where the cover is creased round the spine.
+const SPINE = 5.6
 
-const CHAIN = 2.1
-const CHAIN_R = 3.3
-const along = (offset: number) => track(CHAIN + offset, CHAIN_R - offset)
-
-const ZIP_STITCH = `M11.6 5.6H${94.4 - 2.4}A2.4 2.4 0 0 1 94.4 8V${H - 8}A2.4 2.4 0 0 1 ${94.4 - 2.4} ${H - 5.6}H11.6`
-const STRAP_STITCH = `M11 3.4H${96.6 - 2.6}A2.6 2.6 0 0 1 96.6 6V${H - 6}A2.6 2.6 0 0 1 ${96.6 - 2.6} ${H - 3.4}H11`
-const PANEL_EDGE = `M9.4 3.8H${96.2 - 3.4}A3.4 3.4 0 0 1 96.2 ${3.8 + 3.4}V${H - 3.8 - 3.4}A3.4 3.4 0 0 1 ${96.2 - 3.4} ${H - 3.8}H9.4`
-
-// Each tooth is a dash. pathLength makes both rows count the same teeth whatever their length, so
-// the two halves interlock all the way round, corners included.
-function TeethRow({ d, offset }: { d: string; offset: number }) {
-  const dash = { pathLength: TEETH * 2, fill: "none" }
-  return (
-    <>
-      <path d={d} {...dash} stroke="#1c1d20" strokeWidth="1.08" strokeDasharray="0.98 1.02" strokeDashoffset={offset} transform="translate(0.1 0.14)" />
-      <path d={d} {...dash} stroke="#8b8d94" strokeWidth="1" strokeDasharray="0.9 1.1" strokeDashoffset={offset} />
-      <path d={d} {...dash} stroke="#eceef2" strokeWidth="0.34" strokeDasharray="0.62 1.38" strokeDashoffset={offset - 0.1} transform="translate(-0.1 -0.13)" />
-    </>
-  )
+// Round the top, right and bottom, crossing the spine at both ends as a Vault X's does.
+function perimeter(zip: boolean) {
+  const { t, r, b, R } = zip ? BOARD.zip : BOARD.strap
+  const q = R - S
+  const x = 100 - r - S
+  return `M0.7 ${t + S}H${x - q}A${q} ${q} 0 0 1 ${x} ${t + S + q}V${H - b - S - q}A${q} ${q} 0 0 1 ${x - q} ${H - b - S}H0.7`
 }
 
-function Stitches({ d }: { d: string }) {
-  const thread = { fill: "none", strokeDasharray: "1.0 0.8", strokeLinecap: "round" as const }
+function hingeRow(zip: boolean, x: number) {
+  const { t, b } = zip ? BOARD.zip : BOARD.strap
+  return `M${x} ${t + S + 1}V${H - b - S - 1}`
+}
+
+function Stitches({ d, opacity }: { d: string; opacity?: number }) {
+  const thread = { fill: "none", strokeDasharray: "0.85 0.8", strokeLinecap: "round" as const }
   return (
-    <g className="cover-stitches">
-      <path d={d} fill="none" stroke="rgb(0 0 0 / .30)" strokeWidth="0.95" />
-      <path d={d} fill="none" stroke="rgb(255 255 255 / .07)" strokeWidth="0.5" transform="translate(0.1 0.2)" />
-      <path d={d} {...thread} stroke="rgb(0 0 0 / .6)" strokeWidth="0.4" transform="translate(0.07 0.13)" />
-      <path d={d} {...thread} style={{ stroke: "var(--thread)" }} strokeWidth="0.36" />
-      <path d={d} {...thread} stroke="rgb(255 255 255 / .38)" strokeWidth="0.12" transform="translate(-0.04 -0.07)" />
+    <g className="cover-stitches" opacity={opacity}>
+      <path d={d} fill="none" stroke="rgb(0 0 0 / .05)" strokeWidth="1.7" />
+      <path d={d} fill="none" stroke="rgb(0 0 0 / .11)" strokeWidth="0.62" />
+      <path d={d} fill="none" stroke="rgb(255 255 255 / .08)" strokeWidth="0.2" transform="translate(0.15 0.24)" />
+      <path d={d} {...thread} stroke="rgb(0 0 0 / .5)" strokeWidth="0.36" transform="translate(0.05 0.09)" />
+      <path d={d} {...thread} style={{ stroke: "var(--thread)" }} strokeWidth="0.28" />
+      <path d={d} {...thread} stroke="rgb(255 255 255 / .26)" strokeWidth="0.09" transform="translate(-0.03 -0.05)" />
     </g>
   )
 }
 
+// The perimeter stitch and the double row beside the spine crease.
 export function CoverTrim({ zip }: { zip: boolean }) {
   return (
     <svg className="cover-trim" viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" aria-hidden="true">
-      {zip ? (
-        <>
-          {[1.55, 1.2, 0.85].flatMap((o) => [-o, o]).map((o) => (
-            <path key={o} d={along(o)} fill="none" stroke="rgb(255 255 255 / .07)" strokeWidth="0.12" />
-          ))}
-          <path d={along(-1.38)} fill="none" stroke="rgb(0 0 0 / .45)" strokeWidth="0.16" strokeDasharray="0.5 0.35" />
-          <path d={along(0)} fill="none" stroke="#050506" strokeWidth="1.7" />
-          <TeethRow d={along(-0.4)} offset={0} />
-          <TeethRow d={along(0.4)} offset={1} />
-          {[CHAIN, H - CHAIN].map((y) => (
-            <g key={y}>
-              <rect x="9.7" y={y - 1.05} width="1.5" height="2.1" rx="0.3" fill="#8b8d94" stroke="#1c1d20" strokeWidth="0.12" />
-              <rect x="9.85" y={y - 0.9} width="1.2" height="0.5" rx="0.2" fill="#eceef2" opacity="0.8" />
-            </g>
-          ))}
-          <path d={PANEL_EDGE} fill="none" stroke="rgb(0 0 0 / .5)" strokeWidth="0.5" transform="translate(0.14 0.22)" />
-          <path d={PANEL_EDGE} fill="none" style={{ stroke: "var(--welt)" }} strokeWidth="0.8" />
-          <path d={PANEL_EDGE} fill="none" stroke="rgb(255 255 255 / .26)" strokeWidth="0.2" transform="translate(-0.12 -0.18)" />
-          <Stitches d={ZIP_STITCH} />
-        </>
-      ) : (
-        <Stitches d={STRAP_STITCH} />
-      )}
+      <Stitches d={perimeter(zip)} />
+      <Stitches d={hingeRow(zip, SPINE - 1.0)} opacity={0.45} />
+      <Stitches d={hingeRow(zip, SPINE + 1.1)} />
     </svg>
   )
 }
 
-// The slider, parked at the closed end of the chain by the spine, with its rubber pull lying on
-// the cover. An HTML box round its own SVG, so a CSS drop shadow can fall from it.
-export function ZipperPull() {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, "")
-  const nickel = `nk${id}`
-  const rubber = `rb${id}`
+const COIL_R = 8 - 0.95
+const COIL = `M${SPINE} 0.95H${100 - 8}A${COIL_R} ${COIL_R} 0 0 1 ${100 - 0.95} 8V${H - 8}A${COIL_R} ${COIL_R} 0 0 1 ${100 - 8} ${H - 0.95}H${SPINE}`
+
+// The black coil, 0.95 in from the cover's edge. The board lies over it and hides all but the run
+// down the right and along the bottom.
+export function ZipCoil() {
   return (
-    <span className="cover-zip-pull" aria-hidden="true">
-      <svg viewBox="0 0 6 13">
-        <defs>
-          <linearGradient id={nickel} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#f6f7f9" />
-            <stop offset=".45" stopColor="#a7a9b0" />
-            <stop offset="1" stopColor="#585a61" />
+    <svg className="cover-coil" viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={COIL} fill="none" stroke="#040405" strokeWidth="0.78" />
+      <path d={COIL} fill="none" stroke="#34353a" strokeWidth="0.6" strokeDasharray="0.3 0.3" />
+      <path d={COIL} fill="none" stroke="rgb(255 255 255 / .28)" strokeWidth="0.16" strokeDasharray="0.16 0.44" transform="translate(-0.05 -0.08)" />
+    </svg>
+  )
+}
+
+// The colour-matched rubber pull (fill var(--pull)). Shut, the slider and its wire bail sit under
+// the cover's lip, so only the tab shows; `bail` draws them, for the open binder.
+export function ZipperPull({ bail = false }: { bail?: boolean }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "")
+  const y0 = bail ? 4.2 : 0
+  const body = { x: 0.15, y: y0 + 0.15, width: 4.3, height: 10.7, rx: 1.35 }
+  const mark = bail ? y0 + 7.1 : 1.35
+  return (
+    <svg viewBox={`0 0 4.6 ${bail ? 15 : 11}`} aria-hidden="true">
+      <defs>
+        <linearGradient id={`${id}r`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity=".1" />
+          <stop offset=".22" stopColor="#fff" stopOpacity=".3" />
+          <stop offset=".5" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".3" />
+        </linearGradient>
+        <linearGradient id={`${id}e`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".22" />
+          <stop offset=".14" stopColor="#fff" stopOpacity="0" />
+          <stop offset=".86" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".28" />
+        </linearGradient>
+        {bail && (
+          <linearGradient id={`${id}m`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#4a4c52" />
+            <stop offset=".5" stopColor="#202124" />
+            <stop offset="1" stopColor="#0c0c0d" />
           </linearGradient>
-          <linearGradient id={rubber} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#2c2d30" />
-            <stop offset=".5" stopColor="#17181a" />
-            <stop offset="1" stopColor="#0b0b0c" />
-          </linearGradient>
-        </defs>
-        <path d="M1.2 0.6h3.6a0.5 0.5 0 0 1 .5.5v1.3l-.55 1.2h-3.5L.7 2.4V1.1a.5.5 0 0 1 .5-.5z" fill={`url(#${nickel})`} stroke="#1b1c1f" strokeWidth="0.12" />
-        <path d="M1.3 0.85h3.4" stroke="#fff" strokeOpacity=".8" strokeWidth="0.14" strokeLinecap="round" />
-        <rect x="2.2" y="1.2" width="1.6" height="1.5" rx="0.35" fill={`url(#${nickel})`} stroke="#1b1c1f" strokeWidth="0.1" />
-        <g transform="rotate(14 3 2.2)">
-          <rect x="2.05" y="1.75" width="1.9" height="2.6" rx="0.9" fill="none" stroke="#1b1c1f" strokeWidth="0.6" />
-          <rect x="2.05" y="1.75" width="1.9" height="2.6" rx="0.9" fill="none" stroke={`url(#${nickel})`} strokeWidth="0.4" />
-          <rect x="1.55" y="3.7" width="2.9" height="8.4" rx="1.25" fill={`url(#${rubber})`} stroke="#000" strokeOpacity=".7" strokeWidth="0.1" />
-          <rect x="1.68" y="3.83" width="2.64" height="8.14" rx="1.12" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="0.1" />
-          {[7.2, 8.2, 9.2].map((y) => (
-            <g key={y}>
-              <path d={`M2.2 ${y}h1.6`} stroke="#000" strokeOpacity=".75" strokeWidth="0.26" strokeLinecap="round" />
-              <path d={`M2.2 ${y + 0.2}h1.6`} stroke="#fff" strokeOpacity=".13" strokeWidth="0.1" strokeLinecap="round" />
-            </g>
-          ))}
-          <circle cx="3" cy="5.2" r="0.55" fill="#050506" />
-          <path d="M2.6 5.55a.55.55 0 0 0 .8 0" stroke="#fff" strokeOpacity=".2" strokeWidth="0.08" fill="none" />
-        </g>
-      </svg>
-    </span>
+        )}
+      </defs>
+      {bail && (
+        <>
+          <rect x="1.05" y="0.2" width="2.5" height="2.9" rx="0.7" fill={`url(#${id}m)`} stroke="#050506" strokeWidth="0.12" />
+          <path d="M1.3 0.6h2" stroke="rgb(255 255 255 / .35)" strokeWidth="0.14" strokeLinecap="round" />
+          <path d="M1.5 2.3V4.7M3.1 2.3V4.7" stroke="#0b0b0c" strokeWidth="0.5" strokeLinecap="round" />
+          <path d="M1.4 2.3V4.7M3 2.3V4.7" stroke="#55575d" strokeWidth="0.2" strokeLinecap="round" />
+        </>
+      )}
+      <rect {...body} style={{ fill: "var(--pull)" }} />
+      <rect {...body} fill={`url(#${id}r)`} />
+      <rect {...body} fill={`url(#${id}e)`} />
+      <rect {...body} fill="none" stroke="rgb(0 0 0 / .35)" strokeWidth="0.1" />
+      <rect x="1.27" y={mark + 0.09} width="2.2" height="2.2" rx="0.6" fill="none" stroke="rgb(255 255 255 / .3)" strokeWidth="0.22" />
+      <rect x="1.2" y={mark} width="2.2" height="2.2" rx="0.6" fill="none" stroke="rgb(0 0 0 / .34)" strokeWidth="0.26" />
+      <circle cx="2.3" cy={mark + 1.1} r="0.34" fill="rgb(0 0 0 / .34)" />
+    </svg>
+  )
+}
+
+const FRAME_R = 7
+const run = (inset: number) => {
+  const q = FRAME_R - inset
+  return `M0 ${inset}H${100 - FRAME_R}A${q} ${q} 0 0 1 ${100 - inset} ${FRAME_R}V${H - FRAME_R}A${q} ${q} 0 0 1 ${100 - FRAME_R} ${H - inset}H0`
+}
+
+// An open zip binder's board: the tape and coil round its edge, the cover's piping outermost.
+// Drawn for the right-hand board; CSS mirrors it for the left.
+export function ZipFrame() {
+  return (
+    <svg className="binder-zip-frame" viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <path d={run(1.85)} fill="none" stroke="#0a0a0b" strokeWidth="2.6" />
+      <path d={run(1.85)} fill="none" stroke="rgb(255 255 255 / .05)" strokeWidth="2.6" strokeDasharray="0.12 0.2" />
+      <path d={run(3.3)} fill="none" stroke="rgb(0 0 0 / .55)" strokeWidth="0.5" />
+      <path d={run(3.05)} fill="none" stroke="rgb(255 255 255 / .07)" strokeWidth="0.14" />
+      <path d={run(1.8)} fill="none" stroke="#030304" strokeWidth="0.95" />
+      <path d={run(1.8)} fill="none" stroke="#35363b" strokeWidth="0.7" strokeDasharray="0.32 0.3" />
+      <path d={run(1.8)} fill="none" stroke="rgb(255 255 255 / .26)" strokeWidth="0.18" strokeDasharray="0.18 0.44" transform="translate(-0.06 -0.09)" />
+      <path d={run(0.28)} fill="none" style={{ stroke: "color-mix(in oklab, var(--cover) 86%, #000)" }} strokeWidth="0.56" />
+      <path d={run(0.12)} fill="none" stroke="rgb(255 255 255 / .22)" strokeWidth="0.12" />
+    </svg>
   )
 }

@@ -2040,36 +2040,70 @@ a[data-slot="button"] {
 
 /* --- The binder on the desk: a real one, open or shut, turning its pages. --- */
 
-/* Materials are baked relief tiles (scripts/make-binder-textures.py): a shade tile that is black
+@font-face { font-family: "Jost"; font-weight: 600; font-display: swap; src: url("/fonts/jost-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 700; font-display: swap; src: url("/fonts/jost-latin-700-normal.woff2") format("woff2"); }
+
+/* Modelled on a Vault X Exo-Tec zip binder: one padded board, wrapped round a spine and stitched
+   round its edge, with the name heat-debossed tone on tone. A zip binder's black coil and the
+   back cover's edge show past the board on the right and bottom, and its rubber pull pokes out
+   past the top by the spine. A strap binder has no rim, softer corners and an elastic strap.
+
+   Materials are baked relief tiles (scripts/make-binder-textures.py): a shade tile that is black
    at alpha 1 - shade, and a highlight tile that is white at alpha spec. Laid over the cover colour
    with plain alpha they multiply and screen, so the cover needs no SVG filters or blend modes.
    --tile is the tile's size; custom properties resolve where they're used, so cqw in them means
    the cover's width. (On .binder-cover itself cqw would mean the page's, so its radii are in %.) */
 .binder-cover {
   --tile: 34cqw;
-  --tex-shade: url("/images/binder/tex/leather-shade.webp");
-  --tex-spec: url("/images/binder/tex/leather-spec.webp");
-  --tape: color-mix(in oklab, var(--cover, #222) 55%, #0b0b0c);
-  --thread: color-mix(in oklab, var(--cover, #222) 50%, #d8cfba);
-  --welt: color-mix(in oklab, var(--cover, #222) 86%, #000);
-  --ink: color-mix(in oklab, var(--cover, #222) 46%, #000);
+  --tex-shade: url("/images/binder/tex/exotec-shade.webp");
+  --tex-spec: url("/images/binder/tex/exotec-spec.webp");
+  --face: var(--cover, #222);
+  --spine-w: 5.6cqw;
+  --lip-t: 0cqw;
+  --lip-r: 0cqw;
+  --lip-b: 0cqw;
+  --r-in: 1.6cqw;
+  --r-out: 5cqw;
+  --thread: color-mix(in oklab, var(--face) 82%, #fff);
+  --deboss: color-mix(in oklab, var(--face) 60%, #000);
+  --deboss-lit: color-mix(in oklab, var(--face) 72%, #fff);
+  --rim: rgb(255 255 255 / 0.36);
+  --wall: rgb(0 0 0 / 0.7);
+  --pull: color-mix(in oklab, var(--face) 84%, #fff);
   container-type: inline-size;
   position: relative;
   display: block;
   aspect-ratio: 0.74;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 2.2% 3.6% 3.6% 2.2% / 1.63% 2.66% 2.66% 1.63%;
+  overflow: visible;
+  border-radius: 1.6% 5% 5% 1.6% / 1.18% 3.7% 3.7% 1.18%;
   color: #f5f5f5;
 }
-.binder-cover.is-toploader { border-radius: 2.2% 5.4% 5.4% 2.2% / 1.63% 4% 4% 1.63%; }
+/* The rim is two tokens: about 0.9 / 1.0 would be razor thin, but then a zip binder can't be told
+   from a strap one on the shelf. */
+.binder-cover.is-toploader {
+  --lip-t: 0.3cqw;
+  --lip-r: 1.5cqw;
+  --lip-b: 1.7cqw;
+  --r-out: 6.8cqw;
+  border-radius: 1.6% 8% 8% 1.6% / 1.18% 5.92% 5.92% 1.18%;
+}
+.binder-cover.is-light {
+  --thread: color-mix(in oklab, var(--face) 80%, #000);
+  --deboss: color-mix(in oklab, var(--face) 80%, #241200);
+  --deboss-lit: color-mix(in oklab, var(--face) 90%, #241200);
+  --rim: rgb(255 255 255 / 0.42);
+  --wall: rgb(0 0 0 / 0.34);
+  --pull: color-mix(in oklab, var(--face) 96%, #fff);
+}
+.cover-holo { --face: color-mix(in oklab, var(--cover) 30%, #cfd3dc); }
 
 .cover-vinyl,
 .cover-carbon,
 .cover-holo {
   --sheen: linear-gradient(112deg, transparent 30%, rgb(255 255 255 / 0.16) 37%, rgb(255 255 255 / 0.04) 45%, transparent 52%);
 }
-.cover-leather { --tex-shade: url("/images/binder/tex/leather-shade.webp"); --tex-spec: url("/images/binder/tex/leather-spec.webp"); }
+/* Exo-Tec keeps the saved key "leather". */
+.cover-leather { --tile: max(26cqw, 96px); --tex-shade: url("/images/binder/tex/exotec-shade.webp"); --tex-spec: url("/images/binder/tex/exotec-spec.webp"); }
 .cover-vinyl { --tex-shade: url("/images/binder/tex/vinyl-shade.webp"); --tex-spec: url("/images/binder/tex/vinyl-spec.webp"); }
 /* Weaves keep each thread at least 3 device pixels wide, or they band; the floor holds on the shelf. */
 .cover-nylon { --tile: max(22cqw, 64px); --tex-shade: url("/images/binder/tex/nylon-shade.webp"); --tex-spec: none; }
@@ -2077,16 +2111,30 @@ a[data-slot="button"] {
 .cover-linen { --tile: max(24cqw, 72px); --tex-shade: url("/images/binder/tex/linen-shade.webp"); --tex-spec: none; }
 .cover-holo { --tile: 12cqw; --tex-shade: url("/images/binder/tex/holo-shade.webp"); --tex-spec: url("/images/binder/tex/holo-spec.webp"); }
 
-/* The zip tape, showing round the panel where the two boards meet. */
-.cover-gusset {
+/* Everything that is the binder itself clips here, so the pull can poke out past the edge. */
+.cover-body {
   position: absolute;
   inset: 0;
-  background: var(--tape);
-  box-shadow: inset 0 0 0 0.25cqw rgb(0 0 0 / 0.55), inset 0 0.5cqw 0.4cqw -0.2cqw rgb(255 255 255 / 0.12);
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
 }
+.cover-body > * { position: absolute; pointer-events: none; }
+
+/* The zip: black tape and coil, set back under the board's lip. Only its right and bottom show,
+   with the back cover's edge past it. Under the spine the cover wraps round instead. */
+.cover-gusset {
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(color-mix(in oklab, var(--face) 60%, #000), color-mix(in oklab, var(--face) 60%, #000)) 0 0 / var(--spine-w) 100% no-repeat,
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.05) 0 0.1cqw, transparent 0.1cqw 0.28cqw),
+    #0a0a0b;
+  box-shadow: inset 0 0 0 0.42cqw color-mix(in oklab, var(--face) 74%, #000);
+}
+.cover-coil { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .cover-mat {
-  position: absolute;
   overflow: hidden;
   background-color: var(--cover);
 }
@@ -2096,34 +2144,13 @@ a[data-slot="button"] {
     color-mix(in oklab, var(--cover) 30%, #cfd3dc);
 }
 
-.cover-spine {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 9.4cqw;
-  border-radius: 2.2cqw 0 0 2.2cqw;
-  box-shadow:
-    inset 0.9cqw 0 1cqw -0.5cqw rgb(255 255 255 / 0.16),
-    inset 0 0.8cqw 0.8cqw -0.5cqw rgb(255 255 255 / 0.16),
-    inset 0 -1.4cqw 1.6cqw -0.6cqw rgb(0 0 0 / 0.55),
-    inset -1.6cqw 0 1.4cqw -0.7cqw rgb(0 0 0 / 0.5);
-}
-
-/* The padded board: the whole cover on a strap binder, inset from the zip on a toploader. */
+/* The padded board: one piece across the spine, inset from the rim on a zip binder. */
 .cover-panel,
 .cover-panel-over {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  inset: var(--lip-t) var(--lip-r) var(--lip-b) 0;
+  border-radius: var(--r-in) var(--r-out) var(--r-out) var(--r-in);
 }
-.is-toploader > .cover-panel,
-.is-toploader > .cover-panel-over {
-  inset: 3.8cqw 3.8cqw 3.8cqw 9.4cqw;
-  border-radius: 0.6cqw 3.4cqw 3.4cqw 0.6cqw;
-}
-.is-toploader > .cover-panel {
-  box-shadow: 0 0.5cqw 0.7cqw rgb(0 0 0 / 0.6), 0.4cqw 0.25cqw 0.6cqw rgb(0 0 0 / 0.45), 0 0 0 0.12cqw rgb(0 0 0 / 0.5);
-}
+.is-toploader .cover-panel { box-shadow: 0.15cqw 0.3cqw 0.45cqw rgb(0 0 0 / 0.85), 0 0 0 0.1cqw rgb(0 0 0 / 0.4); }
 
 .cover-grain,
 .cover-spec,
@@ -2146,68 +2173,125 @@ a[data-slot="button"] {
   .cover-spec { display: none; }
 }
 
-/* Stickers are placed on the whole cover, so saved positions keep their meaning, and are cut off
-   at the panel's edge on a zip binder. */
-.cover-stickers { position: absolute; inset: 0; pointer-events: none; }
-.is-toploader > .cover-stickers { clip-path: inset(3.8cqw 3.8cqw 3.8cqw 9.4cqw round 0.6cqw 3.4cqw 3.4cqw 0.6cqw); }
+/* Spine: the cover wraps round it, lit like a cylinder, creased at 5.6cqw (62.2% of 9cqw). */
+.cover-hinge {
+  top: var(--lip-t);
+  bottom: var(--lip-b);
+  left: 0;
+  width: 9cqw;
+  border-radius: var(--r-in) 0 0 var(--r-in);
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.4) 0,
+    rgb(0 0 0 / 0.1) 8%,
+    rgb(255 255 255 / 0.12) 24%,
+    rgb(255 255 255 / 0.17) 40%,
+    rgb(255 255 255 / 0.07) 54%,
+    rgb(0 0 0 / 0.2) 60%,
+    rgb(0 0 0 / 0.5) 62.2%,
+    rgb(0 0 0 / 0.26) 64.5%,
+    rgb(255 255 255 / 0.12) 69%,
+    rgb(255 255 255 / 0.03) 82%,
+    transparent
+  );
+}
 
-/* Over the stickers: the grain, faintly, as it shows through thin vinyl, and the panel's light. */
-.cover-panel-over { pointer-events: none; }
+/* Stitching, drawn on the cover's 100 × 135.14 grid. */
+.cover-trim {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The name, heat-debossed tone on tone: a catchlight on the bottom-right lip, the wall in shadow
+   at the top left. drop-shadow, not text-shadow, which would paint through the clipped text. */
+.binder-cover-title,
+.binder-grid-badge {
+  font-family: "Jost", var(--font-inter), system-ui, sans-serif;
+  filter:
+    drop-shadow(max(0.1cqw, 0.5px) max(0.13cqw, 0.6px) 0 var(--rim))
+    drop-shadow(min(-0.06cqw, -0.35px) min(-0.08cqw, -0.45px) max(0.04cqw, 0.25px) var(--wall));
+}
+.binder-cover-title {
+  right: 27cqw;
+  bottom: calc(9.5cqw - 0.26em);
+  left: 13.2cqw;
+  background: linear-gradient(172deg, var(--deboss) 8%, var(--deboss-lit) 118%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: var(--title, 8.6cqw);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-transform: lowercase;
+}
+.binder-cover.is-regular .binder-cover-title { right: 35cqw; }
+
+.binder-grid-badge {
+  right: 6.6cqw;
+  bottom: 8.6cqw;
+  border: max(0.3cqw, 1px) solid var(--deboss);
+  border-radius: 0.9cqw;
+  padding: 0.3cqw 1.3cqw 0.2cqw;
+  color: var(--deboss);
+  font-size: 3.3cqw;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+.binder-cover.is-regular .binder-grid-badge { right: 17cqw; }
+
+/* Stickers are placed on the whole cover, so saved positions keep their meaning, and are cut off
+   at the board's edge, over the stitch and the deboss. */
+.cover-stickers {
+  inset: 0;
+  clip-path: inset(var(--lip-t) var(--lip-r) var(--lip-b) 0 round var(--r-in) var(--r-out) var(--r-out) var(--r-in));
+}
+
+/* Over the stickers: the grain, faintly, as it shows through thin vinyl, and the padded board's
+   light: the edge rolls over past the stitch and the face swells a little. */
 .cover-panel-over::before { opacity: 0.1; content: ""; }
 .cover-panel-over::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   box-shadow:
-    inset 0 0.16cqw 0 rgb(255 255 255 / 0.14),
-    inset 0 1cqw 1cqw -0.55cqw rgb(255 255 255 / 0.22),
-    inset 1.6cqw 0 1.4cqw -0.8cqw rgb(0 0 0 / 0.42),
-    inset 0 -1.7cqw 1.9cqw -0.6cqw rgb(0 0 0 / 0.58),
-    inset -1.4cqw 0 1.7cqw -0.6cqw rgb(0 0 0 / 0.45);
+    inset 0 0.45cqw 0.5cqw -0.25cqw rgb(255 255 255 / 0.24),
+    inset 0 -0.55cqw 0.6cqw -0.25cqw rgb(0 0 0 / 0.5),
+    inset -0.5cqw 0 0.6cqw -0.25cqw rgb(0 0 0 / 0.42),
+    inset 0 -2.6cqw 2.8cqw -1.8cqw rgb(0 0 0 / 0.28),
+    inset -2.4cqw 0 2.6cqw -1.8cqw rgb(0 0 0 / 0.22);
   background:
     var(--sheen, linear-gradient(transparent, transparent)),
-    radial-gradient(120% 80% at 20% 6%, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.03) 42%, transparent 64%),
-    linear-gradient(158deg, transparent 46%, rgb(0 0 0 / 0.24));
+    radial-gradient(125% 85% at 22% 8%, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.025) 45%, transparent 66%),
+    linear-gradient(158deg, transparent 48%, rgb(0 0 0 / 0.16));
   content: "";
 }
 
-/* Where the board meets the spine, the cover is creased so it can open. */
-.cover-hinge {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 8.2cqw;
-  width: 2.4cqw;
-  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5) 38%, rgb(0 0 0 / 0.62) 50%, rgb(255 255 255 / 0.14) 72%, transparent);
-  pointer-events: none;
-}
-
-/* Zip, welt and stitching, drawn on the cover's 100 × 135.14 grid. */
-.cover-trim {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
+/* The pull: colour-matched rubber, out past the top edge by the spine. The bail tucks under the
+   board's lip, so only the tab shows. */
 .cover-zip-pull {
   position: absolute;
-  top: 0.2cqw;
-  left: 13.2cqw;
-  width: 6cqw;
-  height: 13cqw;
-  filter: drop-shadow(0.35cqw 0.5cqw 0.45cqw rgb(0 0 0 / 0.6)) drop-shadow(0 0.1cqw 0.1cqw rgb(0 0 0 / 0.5));
+  top: -4.5cqw;
+  left: 15cqw;
+  width: 4.6cqw;
+  height: 11cqw;
+  rotate: 15deg;
+  transform-origin: 50% 80%;
+  filter: drop-shadow(0.2cqw 0.35cqw 0.3cqw rgb(0 0 0 / 0.5));
   pointer-events: none;
 }
-.cover-zip-pull svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cover-zip-pull svg,
+.binder-zip-pull svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* The elastic strap that keeps a portfolio shut: ribbed lengthwise, darker where it wraps round. */
 .cover-strap {
-  position: absolute;
   top: 0;
-  right: 6.5cqw;
+  right: 8.5cqw;
   bottom: 0;
   width: 6.2cqw;
   background:
@@ -2216,59 +2300,13 @@ a[data-slot="button"] {
     repeating-linear-gradient(180deg, rgb(255 255 255 / 0.04) 0 0.1cqw, transparent 0.1cqw 0.42cqw),
     linear-gradient(90deg, #060606, #2c2c2e 30%, #1d1d1f 60%, #040404);
   box-shadow: 0.8cqw 0.3cqw 1cqw rgb(0 0 0 / 0.55), -0.2cqw 0 0.35cqw rgb(0 0 0 / 0.4);
-  pointer-events: none;
 }
 
-/* The name, foil-stamped and pressed in: silver on a dark cover, a blind deboss on a pale one. */
-.binder-cover-title,
-.binder-grid-badge {
-  position: absolute;
-  filter: drop-shadow(0 -0.12cqw 0 rgb(0 0 0 / 0.6)) drop-shadow(0 0.14cqw 0 rgb(255 255 255 / 0.14));
-}
-.binder-cover-title {
-  top: 13%;
-  right: 15cqw;
-  left: 14cqw;
-  color: transparent;
-  background: linear-gradient(100deg, #8d8f94, #f4f5f7 30%, #a3a5aa 50%, #fff 66%, #85878c);
-  background-clip: text;
-  -webkit-background-clip: text;
-  font-size: 7.4cqw;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-  text-align: center;
-  text-transform: uppercase;
-}
-.binder-cover.is-toploader .binder-cover-title { top: 15%; right: 11cqw; left: 16cqw; }
-
-.binder-grid-badge {
-  right: 15cqw;
-  bottom: 6cqw;
-  border: 0.3cqw solid currentColor;
-  border-radius: 0.6cqw;
-  padding: 0.2cqw 1.4cqw;
-  color: #c9cbd0;
-  font-size: 3.6cqw;
-  line-height: 1.3;
-}
-.binder-cover.is-toploader .binder-grid-badge { right: 9cqw; bottom: 8cqw; }
-
-.binder-cover.is-light .binder-cover-title,
-.binder-cover.is-light .binder-grid-badge {
-  background: none;
-  color: var(--ink);
-  filter: drop-shadow(0 0.14cqw 0 rgb(255 255 255 / 0.35)) drop-shadow(0 -0.1cqw 0 rgb(0 0 0 / 0.35));
-}
-
-/* Only the falloff toward the edges; the panel carries the key light. */
+/* Only the falloff toward the edges; the board carries the key light. */
 .cover-light {
-  position: absolute;
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(150% 115% at 45% 40%, transparent 62%, rgb(0 0 0 / 0.22));
-  pointer-events: none;
 }
 
 /* Stickers: printed vinyl, die-cut with a white border and lit from the cover (see sticker.tsx).
@@ -2325,6 +2363,9 @@ a[data-slot="button"] {
 .binder-stage {
   --page-ar: 0.74; /* one side of the open binder, width / height */
   --book-h: min(68vh, 660px);
+  --sheet-y: 2.6%;
+  --sheet-out: 3.8%;
+  --sheet-in: 1.8%;
   position: relative;
   display: grid;
   min-width: 0;
@@ -2348,7 +2389,10 @@ a[data-slot="button"] {
 /* Shut, the cover (on the right half) sits in the middle of the desk. */
 .binder-book.is-closed { transform: translateX(-25%); }
 
+/* The stage clips, and a zip binder's pull rises past the cover's top and hangs below the spine. */
+.binder-stage.is-thick { --sheet-y: 3.2%; --sheet-out: 5%; padding-top: 28px; padding-bottom: 50px; }
 .binder-stage.is-narrow { --book-h: min(66vh, 560px); padding: 16px 0 24px; }
+.binder-stage.is-narrow.is-thick { padding: 26px 0 44px; }
 .binder-stage.is-narrow .binder-book { width: min(100%, calc(var(--book-h) * var(--page-ar))); aspect-ratio: var(--page-ar); }
 .binder-stage.is-narrow .binder-book.is-closed { transform: none; }
 
@@ -2366,10 +2410,9 @@ a[data-slot="button"] {
 .binder-book.is-closed .binder-shadow { left: 50%; }
 .binder-stage.is-narrow .binder-shadow { left: 0; }
 
-/* Each half is a board: the cover's soft lining, edged by the cover itself. */
-/* Inside, a binder is black nylon, edged by the cover. */
+/* Each half is a board. Inside, a Vault X is black whatever the cover, edged by the cover itself. */
 .binder-half {
-  --board: color-mix(in oklab, var(--cover, #222) 8%, #0c0c0c);
+  --board: #0b0b0c;
   position: absolute;
   top: 0;
   bottom: 0;
@@ -2382,9 +2425,22 @@ a[data-slot="button"] {
   box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 24px rgb(0 0 0 / 0.55);
 }
 
-.binder-half.is-left { left: 0; border-radius: 1.6% 0 0 1.6% / 1.1% 0 0 1.1%; }
-.binder-half.is-right { right: 0; border-radius: 0 1.6% 1.6% 0 / 0 1.1% 1.1% 0; }
-.binder-stage.is-narrow .binder-half { width: 100%; border-radius: 1.6% / 1.1%; }
+/* Outer corners match the shut cover. On a zip binder the frame draws the cover's edge. */
+.binder-half.is-left { left: 0; }
+.binder-half.is-right { right: 0; }
+.binder-half.is-left,
+.binder-liner.is-front { border-radius: 5% 0 0 5% / 3.7% 0 0 3.7%; }
+.binder-half.is-right,
+.binder-liner.is-back { border-radius: 0 5% 5% 0 / 0 3.7% 3.7% 0; }
+.binder-stage.is-thick .binder-half.is-left,
+.binder-stage.is-thick .binder-liner.is-front { border-radius: 7% 0 0 7% / 5.18% 0 0 5.18%; }
+.binder-stage.is-thick .binder-half.is-right,
+.binder-stage.is-thick .binder-liner.is-back { border-radius: 0 7% 7% 0 / 0 5.18% 5.18% 0; }
+.binder-stage.is-thick .binder-half,
+.binder-stage.is-thick .binder-liner { box-shadow: inset 0 0 24px rgb(0 0 0 / 0.55); }
+.binder-stage.is-narrow .binder-half { width: 100%; }
+.binder-stage.is-narrow .binder-half.is-right { border-radius: 1.6% 5% 5% 1.6% / 1.18% 3.7% 3.7% 1.18%; }
+.binder-stage.is-narrow.is-thick .binder-half.is-right { border-radius: 1.6% 7% 7% 1.6% / 1.18% 5.18% 5.18% 1.18%; }
 .binder-book.is-closed .binder-half.is-right { background: none; box-shadow: none; }
 
 /* Pages curve down into the spine. */
@@ -2413,12 +2469,12 @@ a[data-slot="button"] {
   display: block;
   padding: 0;
   border: 0;
-  border-radius: 2.2% 3.6% 3.6% 2.2% / 1.63% 2.66% 2.66% 1.63%;
+  border-radius: 1.6% 5% 5% 1.6% / 1.18% 3.7% 3.7% 1.18%;
   background: none;
   cursor: pointer;
 }
 .binder-cover-btn:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-.binder-cover-btn:has(.is-toploader) { border-radius: 2.2% 5.4% 5.4% 2.2% / 1.63% 4% 4% 1.63%; }
+.binder-cover-btn:has(.is-toploader) { border-radius: 1.6% 8% 8% 1.6% / 1.18% 5.92% 5.92% 1.18%; }
 
 .binder-cover-btn > .binder-cover,
 .sticker-board > .binder-cover,
@@ -2431,18 +2487,20 @@ a[data-slot="button"] {
 /* A sheet of pockets, a little inside the board, with the spine side the narrower margin. */
 .binder-sheet {
   position: absolute;
-  top: 2.6%;
-  right: 3.8%;
-  bottom: 2.6%;
-  left: 1.8%;
+  top: var(--sheet-y);
+  right: var(--sheet-out);
+  bottom: var(--sheet-y);
+  left: var(--sheet-in);
   background: #111;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 
 .binder-half.is-left > .binder-sheet,
-.binder-face.is-back .binder-sheet { right: 1.8%; left: 3.8%; }
+.binder-face.is-back .binder-sheet { right: var(--sheet-in); left: var(--sheet-out); }
 .binder-stage.is-narrow .binder-sheet,
 .binder-stage.is-narrow .binder-face.is-back .binder-sheet { right: 3.5%; left: 3.5%; }
+.binder-stage.is-narrow.is-thick .binder-sheet,
+.binder-stage.is-narrow.is-thick .binder-face.is-back .binder-sheet { right: 5%; left: 3.5%; }
 
 /* The back of a sheet: the same backing through the same plastic, its seams showing. */
 .binder-sheet.is-back {
@@ -2460,8 +2518,8 @@ a[data-slot="button"] {
   bottom: 3%;
   background: repeating-linear-gradient(90deg, #2f2f2f 0 1px, #0b0b0b 1px 2px);
 }
-.binder-stack.is-right { right: calc(3.8% - var(--stack-r, 0px)); width: var(--stack-r, 0px); border-radius: 0 2px 2px 0; }
-.binder-stack.is-left { left: calc(3.8% - var(--stack-l, 0px)); width: var(--stack-l, 0px); border-radius: 2px 0 0 2px; }
+.binder-stack.is-right { right: calc(var(--sheet-out) - var(--stack-r, 0px)); width: var(--stack-r, 0px); border-radius: 0 2px 2px 0; }
+.binder-stack.is-left { left: calc(var(--sheet-out) - var(--stack-l, 0px)); width: var(--stack-l, 0px); border-radius: 2px 0 0 2px; }
 .binder-stage.is-narrow .binder-stack { display: none; }
 
 .binder-gutter {
@@ -2493,14 +2551,12 @@ a[data-slot="button"] {
 
 /* The inside of a cover. */
 .binder-liner {
-  background-color: color-mix(in oklab, var(--cover, #222) 10%, #0d0d0d);
+  background-color: #0d0d0e;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 90px 90px;
   background-blend-mode: soft-light;
   box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 30px rgb(0 0 0 / 0.6);
 }
-.binder-liner.is-front { border-radius: 1.6% 0 0 1.6% / 1.1% 0 0 1.1%; }
-.binder-liner.is-back { border-radius: 0 1.6% 1.6% 0 / 0 1.1% 1.1% 0; }
 
 .binder-liner-stitch {
   position: absolute;
@@ -2508,6 +2564,35 @@ a[data-slot="button"] {
   border: 1px dashed rgb(255 255 255 / 0.16);
   border-radius: 2%;
 }
+
+.binder-stage.is-thick .binder-liner-stitch { inset: 6.2% 6.6%; border-color: rgb(255 255 255 / 0.1); }
+
+/* A zip binder open: its boards framed by the tape and coil, with the cover's edge outermost, and
+   the pull parked at the foot of the spine. Drawn for the right-hand board, mirrored for the left. */
+.binder-zip-frame { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.binder-half.is-left > .binder-zip-frame,
+.binder-liner.is-front > .binder-zip-frame { scale: -1 1; }
+.binder-book.is-closed .binder-zip-frame { display: none; }
+
+.binder-zip-pull {
+  --pull: color-mix(in oklab, var(--cover, #222) 92%, #fff);
+  position: absolute;
+  top: 96.9%;
+  left: 50%;
+  z-index: 5;
+  width: 2.2%;
+  aspect-ratio: 4.6 / 15;
+  translate: -30% 0;
+  rotate: -28deg;
+  transform-origin: 50% 8%;
+  filter: drop-shadow(2px 4px 3px rgb(0 0 0 / 0.55));
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.binder-stage.is-narrow .binder-zip-pull { left: 0; width: 4.4%; }
+.binder-book.is-closed .binder-zip-pull { opacity: 0; }
+/* The lid's pull leaves as the turn starts, and the open binder's takes over. */
+.binder-leaf-root .cover-zip-pull { display: none; }
 
 .binder-liner-mark {
   position: absolute;
@@ -2758,12 +2843,12 @@ a[data-slot="button"] {
   transform-origin: left center;
   background: linear-gradient(180deg, color-mix(in oklab, var(--cover, #222) 70%, black), color-mix(in oklab, var(--cover, #222) 42%, black));
 }
-/* A zip binder's boards are deep, and the zip tape runs round their edge. */
+/* A zip binder's boards are deep, and the black coil runs round their edge. */
 .binder-stage.is-thick .binder-board-edge {
   width: 9px;
   background:
-    repeating-linear-gradient(180deg, #8b8d94 0 2px, #1c1d20 2px 4px) 50% 0 / 2px 100% no-repeat,
-    color-mix(in oklab, var(--cover, #222) 55%, #0b0b0c);
+    repeating-linear-gradient(180deg, #303136 0 1px, #050506 1px 2.4px) 50% 0 / 2px 100% no-repeat,
+    linear-gradient(90deg, color-mix(in oklab, var(--cover, #222) 80%, #000) 0 1.5px, #0a0a0b 1.5px calc(100% - 1.5px), color-mix(in oklab, var(--cover, #222) 62%, #000) 0);
 }
 
 .binder-hint { margin: 0; text-align: center; }
@@ -2903,6 +2988,7 @@ a[data-slot="button"] {
    or the picked sticker's controls, with cancel, undo and done under the thumb. */
 @media (max-width: 720px) {
   .sticker-studio .binder-stage.is-narrow { --book-h: min(calc(100dvh - 470px), 400px); padding: 8px 0 12px; }
+  .sticker-studio .binder-stage.is-narrow.is-thick { --book-h: min(calc(100dvh - 486px), 400px); padding-top: 24px; }
   .sticker-panel {
     position: sticky;
     bottom: 0;
@@ -3090,6 +3176,7 @@ a[data-slot="button"] {
   color: #f4f4f4;
   transform: translateZ(calc(var(--cover-w) / 2));
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --stitch: color-mix(in oklab, var(--cover) 80%, #fff);
 }
 
 .book-spine.cover-holo {
@@ -3105,12 +3192,13 @@ a[data-slot="button"] {
   opacity: var(--grain-a, 1);
   pointer-events: none;
 }
-.book-spine.is-light { color: color-mix(in oklab, var(--cover) 46%, #000); }
+.book-spine.cover-leather .book-spine-grain { background-size: 96px; }
+.book-spine.is-light { --stitch: color-mix(in oklab, var(--cover) 74%, #000); color: color-mix(in oklab, var(--cover) 46%, #000); }
 .book-spine.is-light .book-spine-title { text-shadow: 0 1px 0 rgb(255 255 255 / 0.3); }
 .book-spine.is-light .book-spine-badge { border-color: currentColor; }
 
-/* Lit like a rounded spine: brighter down the middle, falling off to both edges, with the two
-   ribs a binder's spine has near its ends. */
+/* Lit like a rounded spine: brighter down the middle, falling off to both edges, with the
+   cover's perimeter stitch crossing it near both ends. */
 .book-spine::before,
 .book-spine::after {
   position: absolute;
@@ -3126,10 +3214,10 @@ a[data-slot="button"] {
 
 .book-spine::after {
   background:
-    linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)) 0 7px / 100% 1px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12)) 0 8px / 100% 1px no-repeat,
-    linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)) 0 calc(100% - 7px) / 100% 1px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.12)) 0 calc(100% - 8px) / 100% 1px no-repeat;
+    repeating-linear-gradient(90deg, var(--stitch) 0 3px, transparent 3px 5px) 1px 6px / calc(100% - 2px) 1px no-repeat,
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.5) 0 3px, transparent 3px 5px) 1px 7px / calc(100% - 2px) 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--stitch) 0 3px, transparent 3px 5px) 1px calc(100% - 7px) / calc(100% - 2px) 1px no-repeat,
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.5) 0 3px, transparent 3px 5px) 1px calc(100% - 6px) / calc(100% - 2px) 1px no-repeat;
 }
 
 .book-spine-title {
@@ -3138,13 +3226,14 @@ a[data-slot="button"] {
   min-height: 0;
   flex: 1;
   overflow: hidden;
+  font-family: "Jost", var(--font-inter), system-ui, sans-serif;
   font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   line-height: 1;
   text-overflow: ellipsis;
   text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
-  text-transform: uppercase;
+  text-transform: lowercase;
   white-space: nowrap;
   writing-mode: vertical-rl;
 }
@@ -3166,6 +3255,7 @@ a[data-slot="button"] {
 .book-front {
   left: calc(var(--cover-w) / -2);
   width: var(--cover-w);
+  overflow: visible;
   transform: rotateY(90deg) translateZ(calc(var(--spine-w) / 2));
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04);
 }
@@ -3299,7 +3389,7 @@ a[data-slot="button"] {
 }
 
 .binder-customize { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 16px; min-width: 0; }
-.binder-customize-cover { position: relative; align-self: start; min-width: 0; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.7)); }
+.binder-customize-cover { position: relative; align-self: start; min-width: 0; margin-top: 10px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.7)); }
 .binder-customize-fields { display: grid; gap: 10px; min-width: 0; }
 .binder-customize-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .binder-materials[data-slot="segmented-control"] { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid #333; }
@@ -3312,6 +3402,7 @@ a[data-slot="button"] {
   background: var(--tex-shade) 0 0 / 60px, var(--cover);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.6);
 }
+.material-swatch.cover-leather { background-size: 96px, auto; }
 .material-swatch.cover-holo {
   background:
     var(--tex-shade) 0 0 / 24px,
