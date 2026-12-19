@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { act } from "react"
 import { describe, expect, test } from "vitest"
 import { gradeName, Slab } from "./item-visuals"
 
@@ -62,5 +63,30 @@ describe("3D slab", () => {
     expect(container.querySelector(`.slab-3d__front img[src="${slab.imageUrl}"]`)).toBeTruthy()
     expect(container.querySelector(".slab-3d__back")?.textContent).toContain("Cert 98765432")
     expect(container.querySelectorAll(".slab-3d__edge")).toHaveLength(4)
+    expect(screen.getByRole("group", { name: "Slab zoom" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).toBe("100%")
+  })
+
+  test("zoom buttons and keys change the slab zoom and stay in range", async () => {
+    const { Slab3D } = await import("./slab-3d")
+    render(<Slab3D item={slab} />)
+    const model = screen.getByRole("group", { name: /PSA 10 Mew ex/ })
+    act(() => screen.getByRole("button", { name: "Zoom in" }).click())
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).not.toBe("100%")
+    act(() => fireEvent.keyDown(model, { key: "-" }))
+    act(() => screen.getByRole("button", { name: "Reset zoom" }).click())
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).toBe("100%")
+    act(() => fireEvent.keyDown(model, { key: "+" }))
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).not.toBe("100%")
+    act(() => fireEvent.keyDown(model, { key: "0" }))
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).toBe("100%")
+    for (let i = 0; i < 12; i++) act(() => screen.getByRole("button", { name: "Zoom in" }).click())
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).toBe("260%")
+    expect(screen.getByRole("button", { name: "Zoom in" })).toHaveProperty("disabled", true)
+    for (let i = 0; i < 16; i++) act(() => screen.getByRole("button", { name: "Zoom out" }).click())
+    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).toBe("72%")
+    expect(screen.getByRole("button", { name: "Zoom out" })).toHaveProperty("disabled", true)
   })
 })

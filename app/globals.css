@@ -446,8 +446,60 @@ a[data-slot="button"] {
 
 .slab-3d__body {
   transform-style: preserve-3d;
-  transform: rotateX(var(--rx, -6deg)) rotateY(var(--ry, -18deg));
+  transform: scale(var(--zoom, 1)) rotateX(var(--rx, -6deg)) rotateY(var(--ry, -18deg));
   will-change: transform;
+}
+
+.slab-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-top: 10px;
+  border: 1px solid #3a3a3a;
+  background: #000;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tui-screen .slab-zoom-btn[data-slot="button"],
+.slab-zoom-btn[data-slot="button"] {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  color: #ededed;
+  font: inherit;
+  font-size: 13px;
+}
+
+.tui-screen .slab-zoom-btn[data-slot="button"]:hover:not([data-disabled]),
+.slab-zoom-btn[data-slot="button"]:hover:not([data-disabled]) {
+  background: #161616;
+  color: #fff;
+}
+
+.tui-screen .slab-zoom-reset[data-slot="button"],
+.slab-zoom-reset[data-slot="button"] {
+  min-width: 3.4rem;
+  border-right: 1px solid #3a3a3a;
+  border-left: 1px solid #3a3a3a;
+  color: #fff;
+}
+
+.tui-screen .slab-zoom-compact .slab-zoom-btn[data-slot="button"],
+.slab-zoom-compact .slab-zoom-btn[data-slot="button"] {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+}
+
+@media (max-width: 720px) {
+  .tui-screen .slab-zoom-btn[data-slot="button"],
+  .slab-zoom-btn[data-slot="button"] {
+    min-width: 44px;
+    height: 44px;
+  }
 }
 
 .slab-3d__face {

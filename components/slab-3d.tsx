@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@ui-sdk/react/button"
 import dynamic from "next/dynamic"
 import { useRef, useSyncExternalStore } from "react"
 import { cx } from "./card"
@@ -38,7 +39,40 @@ function useWebGL() {
 }
 
 const label = (item: VisualItem) =>
-  `${item.grader || "Graded"} ${item.grade} ${item.name}. Drag or use the arrow keys to turn it; Enter flips it, Home sets it straight.`
+  `${item.grader || "Graded"} ${item.grade} ${item.name}. Drag or use the arrow keys to turn it; Enter flips it, Home sets it straight. Plus zooms in, minus zooms out, 0 resets zoom.`
+
+function SlabZoom({
+  zoomLabel,
+  onZoomIn,
+  onZoomOut,
+  onReset,
+  compact,
+}: {
+  zoomLabel: number
+  onZoomIn: () => void
+  onZoomOut: () => void
+  onReset: () => void
+  compact: boolean
+}) {
+  return (
+    <div
+      className={cx("slab-zoom", compact && "slab-zoom-compact")}
+      role="group"
+      aria-label="Slab zoom"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <Button className="slab-zoom-btn" aria-label="Zoom out" disabled={zoomLabel <= 72} onClick={onZoomOut}>
+        −
+      </Button>
+      <Button className="slab-zoom-btn slab-zoom-reset" aria-label="Reset zoom" onClick={onReset}>
+        {zoomLabel}%
+      </Button>
+      <Button className="slab-zoom-btn" aria-label="Zoom in" disabled={zoomLabel >= 260} onClick={onZoomIn}>
+        +
+      </Button>
+    </div>
+  )
+}
 
 // A slab you can pick up and turn over. With WebGL it's modelled in 3D: clear acrylic that
 // refracts and reflects a studio's lights, with the label and a holographic card sealed inside.
@@ -63,10 +97,13 @@ function ModelledSlab({
   photo: boolean
   compact: boolean
 }) {
-  const { motion, handlers } = useSlabMotion()
+  const { motion, handlers, slabRef, zoomLabel, zoomIn, zoomOut, resetZoom } = useSlabMotion(undefined, {
+    wheel: compact ? "engaged" : "always",
+  })
   return (
-    <div className={cx("flex w-full flex-col items-center", compact ? "gap-2" : "gap-4")}>
+    <div className={cx("slab-stage flex w-full flex-col items-center", compact ? "gap-2" : "gap-4")}>
       <div
+        ref={slabRef as React.RefObject<HTMLDivElement>}
         data-style={kind}
         role="group"
         tabIndex={0}
@@ -74,17 +111,18 @@ function ModelledSlab({
         aria-label={label(item)}
         {...handlers}
         className={cx(
-          "slab-gl relative cursor-grab touch-none rounded-3xl outline-none select-none focus-visible:ring-2 focus-visible:ring-white/60 active:cursor-grabbing",
+          "slab-gl relative cursor-grab touch-none overflow-hidden rounded-3xl outline-none select-none focus-visible:ring-2 focus-visible:ring-white/60 active:cursor-grabbing",
           compact
             ? "aspect-[3/4] w-full rounded-lg focus-visible:ring-1 focus-visible:ring-offset-2"
-            : "-my-[6%] aspect-[3/4] w-[118%] max-w-none",
+            : "aspect-[3/4] w-full max-w-none",
         )}
       >
         <SlabCanvas item={item} kind={kind} photo={photo} motion={motion as React.RefObject<Motion>} />
       </div>
+      <SlabZoom zoomLabel={zoomLabel} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} compact={compact} />
       {compact ? null : (
         <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
-          Drag to turn it over
+          Drag to turn it over · scroll or pinch to zoom
         </p>
       )}
     </div>
@@ -94,18 +132,22 @@ function ModelledSlab({
 // Without WebGL: the slab drawn in CSS 3D.
 function FlatSlab3D({ item, compact }: { item: VisualItem; compact: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { handlers } = useSlabMotion((m) => {
-    const el = ref.current
-    if (!el) return
-    // Which side faces you decides the light: the shine sweeps across as it turns.
-    const turn = ((((m.y + 180) % 360) + 360) % 360) - 180
-    const facing = Math.abs(turn) > 90 ? turn - Math.sign(turn) * 180 : turn
-    el.style.setProperty("--rx", `${m.x.toFixed(2)}deg`)
-    el.style.setProperty("--ry", `${m.y.toFixed(2)}deg`)
-    el.style.setProperty("--shine", `${(50 - facing * 1.4 + m.x * 0.6).toFixed(1)}%`)
-    el.style.setProperty("--turn", `${(m.y * 2 + m.x * 3).toFixed(1)}deg`)
-    el.style.setProperty("--shade", `${(Math.abs(facing) / 90).toFixed(3)}`)
-  })
+  const { handlers, slabRef, zoomLabel, zoomIn, zoomOut, resetZoom } = useSlabMotion(
+    (m) => {
+      const el = ref.current
+      if (!el) return
+      // Which side faces you decides the light: the shine sweeps across as it turns.
+      const turn = ((((m.y + 180) % 360) + 360) % 360) - 180
+      const facing = Math.abs(turn) > 90 ? turn - Math.sign(turn) * 180 : turn
+      el.style.setProperty("--rx", `${m.x.toFixed(2)}deg`)
+      el.style.setProperty("--ry", `${m.y.toFixed(2)}deg`)
+      el.style.setProperty("--zoom", m.zoom.toFixed(3))
+      el.style.setProperty("--shine", `${(50 - facing * 1.4 + m.x * 0.6).toFixed(1)}%`)
+      el.style.setProperty("--turn", `${(m.y * 2 + m.x * 3).toFixed(1)}deg`)
+      el.style.setProperty("--shade", `${(Math.abs(facing) / 90).toFixed(3)}`)
+    },
+    { wheel: compact ? "engaged" : "always" },
+  )
   const photo = useIsSlabPhoto(item.imageUrl)
   const style = slabStyle(item.grader)
   // PSA and TAG slabs use a real photographed case; a photo of the whole slab keeps its proportions.
@@ -122,7 +164,10 @@ function FlatSlab3D({ item, compact }: { item: VisualItem; compact: boolean }) {
   return (
     <div className={cx("flex w-full flex-col items-center", compact ? "gap-2" : "gap-4")}>
       <div
-        ref={ref}
+        ref={(node) => {
+          ref.current = node
+          slabRef.current = node
+        }}
         data-style={style}
         data-real={real ?? undefined}
         role="group"
@@ -130,7 +175,7 @@ function FlatSlab3D({ item, compact }: { item: VisualItem; compact: boolean }) {
         aria-roledescription="3D slab"
         aria-label={label(item)}
         {...handlers}
-        className="slab-3d w-full cursor-grab touch-none rounded-[2.5cqw] outline-none select-none [container-type:inline-size] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-8 focus-visible:ring-offset-black active:cursor-grabbing"
+        className="slab-3d relative w-full cursor-grab touch-none overflow-hidden rounded-[2.5cqw] outline-none select-none [container-type:inline-size] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-8 focus-visible:ring-offset-black active:cursor-grabbing"
       >
         <div
           className="slab-3d__scene relative w-full"
@@ -165,9 +210,10 @@ function FlatSlab3D({ item, compact }: { item: VisualItem; compact: boolean }) {
           </div>
         </div>
       </div>
+      <SlabZoom zoomLabel={zoomLabel} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} compact={compact} />
       {compact ? null : (
         <p aria-hidden="true" className="m-0 text-xs text-muted-fg">
-          Drag to turn it over
+          Drag to turn it over · scroll or pinch to zoom
         </p>
       )}
     </div>
