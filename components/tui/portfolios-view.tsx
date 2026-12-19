@@ -25,12 +25,12 @@ export function PortfoliosView({
     <section className="tui-panel tui-places" aria-labelledby={embedded ? "inside-heading" : "collections-heading"}>
       <header className="tui-panel-head">
         <div>
-          <h2 id={embedded ? "inside-heading" : "collections-heading"}>{embedded ? "inside" : "collections"}</h2>
-          <p className="tui-dim">collection → folder → bin · qr labels stick on every place</p>
+          <h2 id={embedded ? "inside-heading" : "collections-heading"}>{embedded ? "Inside this place" : "Places"}</h2>
+          <p className="tui-dim">Open a collection, folder, bin, or binder. QR labels stick on every place.</p>
         </div>
         {!embedded && (
           <Button className="tui-text-btn" aria-label="New collection" onClick={() => onCreate("portfolio", null)}>
-            [+ collection]
+            New collection
           </Button>
         )}
       </header>
@@ -74,14 +74,14 @@ function Rows({
           <span className="tui-tree-value">{formatMoney(node.value, { compact: true })}</span>
           <span className="tui-tree-actions">
             <Button className="tui-text-btn" aria-label={`QR code for ${name}`} onClick={() => onQr(node)}>
-              [qr]
+              QR code
             </Button>
             <Button
               className="tui-text-btn"
               aria-label={`Print label for ${name}`}
               render={<Link href={`/p/${node.portfolio.id}/label`} />}
             >
-              [label]
+              Print label
             </Button>
             {node.role !== "bin" && node.role !== "binder" && (
               <>
@@ -90,14 +90,14 @@ function Rows({
                   aria-label={`New folder inside ${name}`}
                   onClick={() => onCreate("folder", node.portfolio.id)}
                 >
-                  [+ folder]
+                  New folder
                 </Button>
                 <Button
                   className="tui-text-btn"
                   aria-label={`New binder inside ${name}`}
                   onClick={() => onCreate("binder", node.portfolio.id)}
                 >
-                  [+ binder]
+                  New binder
                 </Button>
               </>
             )}
@@ -107,7 +107,7 @@ function Rows({
                 aria-label={`New bin inside ${name}`}
                 onClick={() => onCreate("bin", node.portfolio.id)}
               >
-                [+ bin]
+                New bin
               </Button>
             )}
           </span>

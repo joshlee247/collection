@@ -15,7 +15,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ view?: stri
       pricing={data.pricing}
       initialView={viewFrom(view, "overview")}
       initialSection={kind ? sectionFrom(kind) : undefined}
-      crumb="tui"
+      crumb=""
       scopeLabel="collection"
       directory={data.directory}
     />

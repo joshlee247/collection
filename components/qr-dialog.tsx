@@ -51,7 +51,7 @@ export function QrDialog({
     <Dialog presentation="auto" {...(open === undefined ? {} : { open, onOpenChange })}>
       {hideTrigger ? null : (
         <DialogTrigger className="tui-text-btn" aria-label={`QR code for ${portfolio.name}`}>
-          [qr]
+          QR code
         </DialogTrigger>
       )}
       <DialogBackdrop className="tui-backdrop" />

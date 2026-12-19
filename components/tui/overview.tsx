@@ -179,7 +179,7 @@ export function Overview({
               ),
             )}
             <Button className="tui-text-btn" aria-label="Browse collections" onClick={onBrowse}>
-              tree
+              All places
             </Button>
           </p>
         )}
@@ -274,7 +274,7 @@ export function Overview({
       <aside className="tui-side">
         <section className="tui-panel tui-grail" aria-label="Grail case">
           <header className="tui-panel-head">
-            <h2>grail.case</h2>
+            <h2>Highlights</h2>
             <span className="tui-dim">{grails.length === 0 ? "0/0" : `${grailAt + 1}/${grails.length}`}</span>
           </header>
           {grail ? (
@@ -307,11 +307,11 @@ export function Overview({
                   +
                 </Button>
                 <Button className="tui-text-btn" aria-label={`Inspect ${grail.name}`} onClick={() => onInspect(grail.id)}>
-                  inspect
+                  Open
                 </Button>
                 {onMove && (
                   <Button className="tui-text-btn" aria-label={`Move ${grail.name}`} onClick={() => onMove(grail)}>
-                    [m] move
+                    Move
                   </Button>
                 )}
               </div>

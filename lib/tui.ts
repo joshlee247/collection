@@ -3,12 +3,35 @@ import { costOf } from "./lots"
 import type { PerformancePoint } from "./performance"
 import type { Item } from "./types"
 
-export const VIEWS = ["overview", "vault", "sets", "collections"] as const
+export const VIEWS = ["overview", "vault", "grid", "binders", "sets", "collections"] as const
 export type ViewId = (typeof VIEWS)[number]
 
+export const VIEW_LABELS: Record<ViewId, string> = {
+  overview: "Overview",
+  vault: "Table",
+  grid: "Grid",
+  binders: "Binders",
+  sets: "Sets",
+  collections: "Places",
+}
+
+const VIEW_ALIASES: Record<string, ViewId> = {
+  table: "vault",
+  gallery: "grid",
+  bookshelf: "binders",
+  portfolios: "collections",
+  places: "collections",
+}
+
 export function viewFrom(value: string | undefined, fallback: ViewId): ViewId {
-  const named = value === "portfolios" ? "collections" : value
+  const named = value ? (VIEW_ALIASES[value] ?? value) : value
   return (VIEWS as readonly string[]).includes(named ?? "") ? (named as ViewId) : fallback
+}
+
+export function viewQuery(view: ViewId) {
+  if (view === "overview") return null
+  if (view === "vault") return "table"
+  return view
 }
 
 export type Figures = {

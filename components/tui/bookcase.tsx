@@ -33,7 +33,7 @@ function metricsFor(width: number): Metrics {
 
 const spineWidth = (binder: BinderConfig) => (binder.style === "toploader" ? 50 : 34)
 
-export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: DirectoryNode[]; title?: string }) {
+export function Bookcase({ binders: nodes, title = "Binders" }: { binders: DirectoryNode[]; title?: string }) {
   const binders = nodes.filter((node): node is DirectoryNode & { portfolio: { binder: BinderConfig } } => Boolean(node.portfolio.binder))
   const reader = useContext(BinderReaderContext)
   const [picked, setPicked] = useState<string | null>(null)
@@ -252,20 +252,20 @@ export function Bookcase({ binders: nodes, title = "bookcase" }: { binders: Dire
                       <div className="book-info-actions">
                         {reader ? (
                           <Button className="tui-text-btn" onClick={() => open(node.portfolio.id)}>
-                            [open binder]
+                            Open binder
                           </Button>
                         ) : (
                           <Button className="tui-text-btn" render={<Link href={`/p/${node.portfolio.id}`} />}>
-                            [open binder]
+                            Open binder
                           </Button>
                         )}
                         {reader ? (
                           <Button className="tui-text-btn" aria-label={`Decorate the cover of ${name}`} onClick={() => open(node.portfolio.id, "stickers")}>
-                            [cover]
+                            Cover
                           </Button>
                         ) : (
                           <Button className="tui-text-btn" aria-label={`Customize the cover of ${name}`} render={<Link href={`/p/${node.portfolio.id}?cover=1`} />}>
-                            [cover]
+                            Cover
                           </Button>
                         )}
                       </div>

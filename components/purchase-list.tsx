@@ -104,7 +104,15 @@ function PurchaseForm({
 
 // Every time the item was bought, with what was paid. The item's quantity and average paid
 // follow from these.
-export function PurchaseList({ item, onMove }: { item: Item; onMove?: (purchase: Purchase) => void }) {
+export function PurchaseList({
+  item,
+  onMove,
+  moveFrom,
+}: {
+  item: Item
+  onMove?: (purchase: Purchase) => void
+  moveFrom?: string
+}) {
   const [editing, setEditing] = useState<string | null>(null)
   const [, startTransition] = useTransition()
   const priced = item.purchases.filter((p) => p.price !== null && p.quantity > 0)
@@ -169,10 +177,10 @@ export function PurchaseList({ item, onMove }: { item: Item; onMove?: (purchase:
                 {onMove && (
                   <Button
                     className="tui-text-btn"
-                    aria-label={purchaseMoveName(item.name, purchase, item.purchases)}
+                    aria-label={`${purchaseMoveName(item.name, purchase, item.purchases)}${moveFrom ? ` ${moveFrom}` : ""}`}
                     onClick={() => onMove(purchase)}
                   >
-                    [move]
+                    Move
                   </Button>
                 )}
                 <Button

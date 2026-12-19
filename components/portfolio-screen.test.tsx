@@ -110,13 +110,13 @@ let approve = false
 const agent = createAgent({ allow: (step) => !step.confirm || approve })
 
 function ledger() {
-  return screen.getByRole("listbox", { name: "Vault ledger" })
+  return screen.getByRole("listbox", { name: "Item table" })
 }
 
 function renderScreen() {
   return render(
     <DialogsProvider>
-      <PortfolioScreen view={view} />
+      <PortfolioScreen view={view} initialView="vault" />
       <ItemDialog options={view.options} />
       <OverlayHost />
     </DialogsProvider>
@@ -146,7 +146,7 @@ test("an agent can find every control on a bin's page", () => {
     "Views",
     "Filter ledger",
     "Ledger filter",
-    "Vault ledger",
+    "Item table",
     "Include items in folders and bins",
     "Edit Evolving Skies",
     "Log sale of Evolving Skies",
@@ -277,6 +277,19 @@ test("a product shows once at its average cost, and its card lists every purchas
   const [itemId, purchaseId, data] = actions.savePurchase.mock.calls[0]
   expect([itemId, purchaseId]).toEqual(["box", null])
   expect(data).toMatchObject({ quantity: "1", price: "100" })
+})
+
+test("a collection page opens on its overview", () => {
+  render(
+    <DialogsProvider>
+      <PortfolioScreen view={view} />
+      <ItemDialog options={view.options} />
+      <OverlayHost />
+    </DialogsProvider>
+  )
+  expect(screen.getByRole("heading", { name: "sealed.value" })).toBeTruthy()
+  expect(screen.getByRole("tab", { name: "Overview" })).toBeTruthy()
+  expect(screen.getByRole("tab", { name: "Table" })).toBeTruthy()
 })
 
 test("the vault view can switch to the collection chart", async () => {

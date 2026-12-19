@@ -19,6 +19,7 @@ export function SectionBar({
 }) {
   return (
     <nav className="tui-sections" aria-label="Show">
+      <p className="tui-toolbar-label">Category</p>
       <SegmentedControl
         aria-label="Singles, graded, or sealed"
         value={section}
@@ -27,9 +28,10 @@ export function SectionBar({
         <SegmentedControlIndicator />
         {SECTIONS.map((value) => {
           const totals = totalsOf(items.filter((item) => inSection(item, value)))
+          const label = value === "all" ? "All" : value[0].toUpperCase() + value.slice(1)
           return (
             <SegmentedControlItem key={value} value={value} aria-label={`${value}: ${totals.count} items, ${compactMoney(totals.value)}`}>
-              <span className="tui-section-name">{value}</span>
+              <span className="tui-section-name">{label}</span>
               <span className="tui-section-meta">
                 {totals.count.toLocaleString("en-US")} · {compactMoney(totals.value)}
               </span>

@@ -272,20 +272,20 @@ function BinderDesk({
           </SegmentedControl>
           {onBack && (
             <Button className="tui-text-btn" aria-label="Back to the bookcase" onClick={onBack}>
-              [bookcase]
+              Bookcase
             </Button>
           )}
           <Button className="tui-text-btn" aria-label="Decorate the cover with stickers" onClick={decorate} disabled={Boolean(draft)}>
-            [stickers]
+            Stickers
           </Button>
           <Button className="tui-text-btn" aria-label="Customize cover" onClick={() => setCustomizing(true)}>
-            [cover]
+            Edit cover
           </Button>
           <Button className="tui-text-btn" aria-label="Add cards" onClick={() => setAdding(true)}>
-            [+ add cards]
+            Add cards
           </Button>
           <Button className="tui-text-btn" aria-label="Add all singles" onClick={() => file(portfolio.id, singles.map((card) => card.id))}>
-            [+ all singles]
+            Add all singles
           </Button>
         </div>
       </header>
@@ -314,11 +314,11 @@ function BinderDesk({
       />
       <nav className="binder-pager" aria-label="Pages">
         <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0 || Boolean(draft)}>
-          [← prev]
+          Previous
         </Button>
         <span className="tui-dim" aria-hidden="true">{label.toLowerCase()}</span>
         <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex || Boolean(draft)}>
-          [next →]
+          Next
         </Button>
       </nav>
       {draft ? (
