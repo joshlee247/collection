@@ -2,6 +2,7 @@
 
 import { confirm } from "@ui-sdk/react/alert-dialog"
 import { Button } from "@ui-sdk/react/button"
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu"
 import { useShortcut } from "@ui-sdk/react/shortcuts"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
@@ -11,13 +12,13 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { deletePortfolio, refreshPrices } from "@/app/actions"
 import { totalsOf } from "@/lib/collection"
-import { countPlaces, findDirectoryNode, flattenDirectory, type DirectoryNode, type PlaceRole } from "@/lib/directory"
+import { bindersWithin, countPlaces, findDirectoryNode, flattenDirectory, type DirectoryNode, type PlaceRole } from "@/lib/directory"
 import { formatCount, formatMoney } from "@/lib/format"
 import { performanceSeries } from "@/lib/performance"
 import { isStale, today } from "@/lib/pricing"
 import type { LocatedItem, PricingState } from "@/lib/queries"
 import type { Portfolio, PortfolioSummary, Purchase } from "@/lib/types"
-import { filterLedger, inSection, ledgerCsv, sectionFrom, VIEWS, type LedgerFilter, type Section, type ViewId } from "@/lib/tui"
+import { filterLedger, inSection, ledgerCsv, sectionFrom, VIEW_LABELS, VIEWS, viewQuery, type LedgerFilter, type Section, type ViewId } from "@/lib/tui"
 import { CardViewer } from "../card-viewer"
 import { useDialogs } from "../dialogs-context"
 import { removeWithUndo } from "../item-row"
@@ -29,7 +30,9 @@ import { MoveDialog } from "./move-dialog"
 import { SaleDialog } from "./sale-dialog"
 import { SetsView } from "./sets-view"
 import { BinderView } from "./binder-view"
-import { BinderReaderContext, type BinderReader } from "./bookcase"
+import { BinderReaderContext, Bookcase, type BinderReader } from "./bookcase"
+import { GridView } from "./grid-view"
+import { PlaceNav } from "./place-nav"
 import { SectionBar } from "./section-bar"
 import { VaultView } from "./vault-view"
 
@@ -52,8 +55,9 @@ function ago(iso: string, now: number) {
 
 function rememberView(value: ViewId) {
   const url = new URL(window.location.href)
-  if (value === "overview") url.searchParams.delete("view")
-  else url.searchParams.set("view", value)
+  const query = viewQuery(value)
+  if (!query) url.searchParams.delete("view")
+  else url.searchParams.set("view", query)
   window.history.replaceState(null, "", `${url.pathname}${url.search}`)
 }
 
@@ -71,30 +75,12 @@ function rememberSection(value: Section) {
 
 function StatusBar({ pricing, value }: { pricing: PricingState; value: number }) {
   const [now, setNow] = useState<number | null>(null)
-  const [fps, setFps] = useState<number | null>(null)
 
   useEffect(() => {
     const tick = () => setNow(Date.now())
     tick()
     const timer = setInterval(tick, 60000)
     return () => clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    let frames = 0
-    let last = performance.now()
-    let raf = 0
-    const tick = (time: number) => {
-      frames += 1
-      if (time - last >= 500) {
-        setFps(Math.round((frames * 1000) / (time - last)))
-        frames = 0
-        last = time
-      }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
   }, [])
 
   const fresh = pricing.refreshedAt && now !== null ? ago(pricing.refreshedAt, now) : null
@@ -109,17 +95,11 @@ function StatusBar({ pricing, value }: { pricing: PricingState; value: number })
         tcgplayer{fresh ? ` · ${fresh}` : pricing.linked === 0 ? " · no linked prices" : ""}
       </span>
       <span className="tui-hints">
-        <span>↑↓ navigate</span>
-        <span>↵ inspect</span>
-        <span className="tui-hint-wide">/ filter</span>
-        <span className="tui-hint-wide">⌘K command</span>
-        <span className="tui-hint-wide">a add</span>
-        <span className="tui-hint-wide">r refresh</span>
-        <span className="tui-hint-wide">tab switch view</span>
+        <span className="tui-hint-wide">⌘K search</span>
+        <span className="tui-hint-wide">A add</span>
       </span>
       <span className="tui-status-value">
         {formatMoney(value)}
-        {fps !== null && <span className="tui-dim"> · {fps} fps</span>}
       </span>
     </footer>
   )
@@ -162,6 +142,7 @@ export function TerminalApp({
   const [checked, setChecked] = useState<string[]>([])
   const [moving, setMoving] = useState<LocatedItem[]>([])
   const [movingPurchase, setMovingPurchase] = useState<Purchase | null>(null)
+  const [placesOpen, setPlacesOpen] = useState(false)
   const started = useRef(false)
 
   const scopeNode = portfolio ? findDirectoryNode(directory, portfolio.portfolio.id) : null
@@ -248,7 +229,8 @@ export function TerminalApp({
 
   function addItem() {
     const id = bag.current.portfolio?.portfolio.id
-    dialogs.item.open({ payload: id ? { portfolioId: id } : {} })
+    const kind = section === "singles" ? "card" : section === "graded" ? "graded" : section === "sealed" ? "sealed" : undefined
+    dialogs.item.open({ payload: { ...(id ? { portfolioId: id } : {}), ...(kind ? { kind } : {}) } })
   }
 
   function createPlace(place: PlaceRole, parentId: string | null) {
@@ -368,8 +350,8 @@ export function TerminalApp({
         <Tabs
           value={view}
           onValueChange={(value) => {
-            if (value === "overview" || value === "vault" || value === "sets" || value === "collections") {
-              chooseView(value)
+            if (value && (VIEWS as readonly string[]).includes(value)) {
+              chooseView(value as ViewId)
               const scroller = document.querySelector(".tui-body")
               if (scroller && typeof scroller.scrollTo === "function") scroller.scrollTo(0, 0)
             }
@@ -381,34 +363,34 @@ export function TerminalApp({
               <i />
               <i />
             </span>
-            <p className="tui-brand">
-              <span aria-hidden="true">▲ </span>
-              <Link href="/">vault</Link>
-              <span aria-hidden="true"> / </span>
+            <p className="tui-here">{portfolio ? portfolio.portfolio.name : "All"}</p>
+            <nav className="tui-brand" aria-label="Breadcrumb">
+              <Link href="/">All collections</Link>
               {portfolio ? (
                 <>
                   {portfolio.trail.map((entry) => (
                     <span key={entry.id}>
-                      <Link href={`/p/${entry.id}`}>{entry.name.toLowerCase()}</Link>
                       <span aria-hidden="true"> / </span>
+                      <Link href={`/p/${entry.id}`}>{entry.name}</Link>
                     </span>
                   ))}
-                  <span>{portfolio.portfolio.name.toLowerCase()}</span>
+                  <span aria-hidden="true"> / </span>
+                  <span>{portfolio.portfolio.name}</span>
                 </>
-              ) : (
-                <span>{crumb}</span>
-              )}
-            </p>
-            <TabsList aria-label="Views">
-              <TabsTab value="overview">overview</TabsTab>
-              <TabsTab value="vault">vault</TabsTab>
-              <TabsTab value="sets">sets</TabsTab>
-              <TabsTab value="collections">collections</TabsTab>
-            </TabsList>
+              ) : crumb ? (
+                <>
+                  <span aria-hidden="true"> / </span>
+                  <span>{crumb}</span>
+                </>
+              ) : null}
+            </nav>
             <div className="tui-title-actions">
               <span className="tui-scope">
                 {scopeLabel} · {totals.count.toLocaleString("en-US")} items
               </span>
+              <Button className="tui-text-btn tui-places-btn" aria-label="Open places" onClick={() => setPlacesOpen(true)}>
+                Places
+              </Button>
               {portfolio && (
                 <>
                   <Button
@@ -428,42 +410,15 @@ export function TerminalApp({
                       )
                     }
                   >
-                    [qr]
+                    QR code
                   </Button>
                   <Button
                     className="tui-text-btn tui-place-btn"
                     aria-label={`Print label for ${portfolio.portfolio.name}`}
                     render={<Link href={`/p/${portfolio.portfolio.id}/label`} />}
                   >
-                    [label]
+                    Print label
                   </Button>
-                  {scopeNode?.role !== "binder" && (
-                    <>
-                  <Button
-                    className="tui-text-btn tui-place-btn"
-                    aria-label={`New folder inside ${portfolio.portfolio.name}`}
-                    onClick={() => createPlace("folder", portfolio.portfolio.id)}
-                  >
-                    [+ folder]
-                  </Button>
-                  <Button
-                    className="tui-text-btn tui-place-btn"
-                    aria-label={`New bin inside ${portfolio.portfolio.name}`}
-                    onClick={() => createPlace("bin", portfolio.portfolio.id)}
-                  >
-                    [+ bin]
-                  </Button>
-                    </>
-                  )}
-                  {scopeNode?.role !== "bin" && scopeNode?.role !== "binder" && (
-                    <Button
-                      className="tui-text-btn tui-place-btn"
-                      aria-label={`New binder inside ${portfolio.portfolio.name}`}
-                      onClick={() => createPlace("binder", portfolio.portfolio.id)}
-                    >
-                      [+ binder]
-                    </Button>
-                  )}
                   <Menu
                     onAction={(action) => {
                       if (action === "edit") {
@@ -481,20 +436,20 @@ export function TerminalApp({
                     }}
                   >
                     <MenuTrigger aria-label={`More actions for ${portfolio.portfolio.name}`} className="tui-quiet">
-                      ···
+                      Organize
                     </MenuTrigger>
                     <MenuContent align="end">
-                      <MenuItem value="edit">Edit</MenuItem>
-                      <MenuItem value="qr" className="tui-menu-phone">QR code</MenuItem>
+                      <MenuItem value="edit">Edit this place</MenuItem>
+                      <MenuItem value="qr">QR code</MenuItem>
                       <MenuItem value="label">Print QR label</MenuItem>
                       {scopeNode?.role !== "binder" && (
                         <>
-                          <MenuItem value="folder" className="tui-menu-phone">New folder</MenuItem>
-                          <MenuItem value="bin" className="tui-menu-phone">New bin</MenuItem>
+                          <MenuItem value="folder">New folder</MenuItem>
+                          <MenuItem value="bin">New bin</MenuItem>
                         </>
                       )}
                       {scopeNode?.role !== "bin" && scopeNode?.role !== "binder" && (
-                        <MenuItem value="binder" className="tui-menu-phone">New binder</MenuItem>
+                        <MenuItem value="binder">New binder</MenuItem>
                       )}
                       <MenuSeparator />
                       <MenuItem value="delete" data-agent-confirm={`Deletes ${portfolio.portfolio.name} and everything in it`}>
@@ -503,6 +458,11 @@ export function TerminalApp({
                     </MenuContent>
                   </Menu>
                 </>
+              )}
+              {!portfolio && (
+                <Button className="tui-text-btn tui-header-new" aria-label="New collection" onClick={() => createPlace("portfolio", null)}>
+                  New collection
+                </Button>
               )}
               <CommandPalette
                 items={filterLedger(shown, "all", "")}
@@ -548,12 +508,34 @@ export function TerminalApp({
                 onOpenItem={openItem}
               />
               <Button data-variant="solid" className="tui-add" aria-label="Add item" onClick={addItem}>
-                + add
+                + Add
               </Button>
             </div>
           </header>
 
+          <div className="tui-shell">
+            <aside className="tui-places-rail">
+              <PlaceNav
+                directory={directory}
+                currentId={portfolio?.portfolio.id}
+                view={view}
+                section={section}
+                onCreate={createPlace}
+              />
+            </aside>
+            <div className="tui-main">
           {sectioned && <SectionBar items={scoped} section={section} onSection={chooseSection} />}
+          <div className="tui-views">
+            <p className="tui-toolbar-label">View</p>
+            <TabsList aria-label="Views">
+              <TabsTab value="overview">{VIEW_LABELS.overview}</TabsTab>
+              <TabsTab value="vault">{VIEW_LABELS.vault}</TabsTab>
+              <TabsTab value="grid">{VIEW_LABELS.grid}</TabsTab>
+              <TabsTab value="binders">{VIEW_LABELS.binders}</TabsTab>
+              <TabsTab value="sets">{VIEW_LABELS.sets}</TabsTab>
+              <TabsTab value="collections">{VIEW_LABELS.collections}</TabsTab>
+            </TabsList>
+          </div>
           <BinderReaderContext.Provider value={readBinder}>
           <div className="tui-body">
             <TabsPanel value="overview">
@@ -643,6 +625,50 @@ export function TerminalApp({
                 empty={shown.length === 0 ? "none" : rows.length === 0 ? "filtered" : null}
               />
             </TabsPanel>
+            <TabsPanel value="grid">
+              <GridView
+                items={rows}
+                onInspect={(item) => dialogs.viewer.open({ payload: { itemId: item.id } })}
+                onMove={(chosen) => {
+                  setMovingPurchase(null)
+                  setMoving(chosen)
+                }}
+                empty={shown.length === 0 ? "none" : rows.length === 0 ? "filtered" : null}
+              />
+            </TabsPanel>
+            <TabsPanel value="binders">
+              {scopeNode?.role === "binder" && portfolio ? (
+                <BinderView
+                  portfolio={portfolio.portfolio}
+                  cards={shown}
+                  singles={singles}
+                  onInspect={(id) => dialogs.viewer.open({ payload: { itemId: id } })}
+                  onEdit={(item) => dialogs.item.open({ payload: { item } })}
+                  onMove={(chosen) => {
+                    setMovingPurchase(null)
+                    setMoving(chosen)
+                  }}
+                  onBack={backToShelf}
+                  customize={customizeCover}
+                />
+              ) : bindersWithin(scopeNode ? [scopeNode] : directory).length === 0 ? (
+                <div className="tui-panel tui-binders-empty">
+                  <h2>Binders</h2>
+                  <p className="tui-empty">No binders here yet. A binder holds raw singles and opens like a book.</p>
+                  {scopeNode?.role !== "bin" && scopeNode?.role !== "binder" && (
+                    <Button
+                      className="tui-text-btn"
+                      aria-label={portfolio ? `New binder inside ${portfolio.portfolio.name}` : "New collection"}
+                      onClick={() => (portfolio ? createPlace("binder", portfolio.portfolio.id) : createPlace("portfolio", null))}
+                    >
+                      {portfolio ? "New binder" : "New collection"}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Bookcase binders={bindersWithin(scopeNode ? [scopeNode] : directory)} />
+              )}
+            </TabsPanel>
             <TabsPanel value="sets">
               <SetsView items={shown} />
             </TabsPanel>
@@ -656,6 +682,8 @@ export function TerminalApp({
             </TabsPanel>
           </div>
           </BinderReaderContext.Provider>
+            </div>
+          </div>
         </Tabs>
 
         <StatusBar pricing={pricing} value={totals.value} />
@@ -666,7 +694,33 @@ export function TerminalApp({
           setMovingPurchase(purchase)
           setMoving([item])
         }}
+        onMove={(item) => {
+          setMovingPurchase(null)
+          setMoving([item])
+        }}
+        onSale={setSale}
       />
+      <Dialog open={placesOpen} onOpenChange={setPlacesOpen}>
+        <DialogBackdrop className="tui-backdrop" />
+        <DialogContent className="tui-sheet tui-places-sheet">
+          <div className="tui-places-sheet-head">
+            <DialogTitle>Places</DialogTitle>
+            <DialogClose className="tui-text-btn">Close</DialogClose>
+          </div>
+          {placesOpen && (
+            <PlaceNav
+              directory={directory}
+              currentId={portfolio?.portfolio.id}
+              view={view}
+              section={section}
+              onCreate={(place, parentId) => {
+                setPlacesOpen(false)
+                createPlace(place, parentId)
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <SaleDialog item={sale} onDone={() => setSale(null)} />
       <MoveDialog
         items={moving}

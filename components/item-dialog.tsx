@@ -68,7 +68,8 @@ export function ItemDialog({
             key={session}
             item={state.payload?.item}
             settings={settings}
-            portfolioId={state.payload?.portfolioId ?? options[0]?.value}
+            portfolioId={state.payload?.portfolioId ?? options.find((option) => !option.binder)?.value ?? options[0]?.value}
+            initialKind={state.payload?.kind}
             options={options}
             onSaved={() => controller.close()}
           />
@@ -109,17 +110,19 @@ type Prefill = Partial<
 export function ItemForm({
   item,
   portfolioId,
+  initialKind,
   options,
   settings: initialSettings = DEFAULT_SETTINGS,
   onSaved,
 }: {
   item?: Item
   portfolioId?: string
+  initialKind?: ItemKind
   options: PortfolioOption[]
   settings?: PurchaseSettings
   onSaved: () => void
 }) {
-  const [kind, setKind] = useState<ItemKind>(item?.kind ?? "card")
+  const [kind, setKind] = useState<ItemKind>(item?.kind ?? initialKind ?? "card")
   const [link, setLinked] = useState<Linked | null>(() => linkedFrom(item))
   // A card link doesn't apply to sealed product and the other way round.
   const linked = link && isSealedId(link.id) === (kind === "sealed") ? link : null
@@ -212,13 +215,13 @@ export function ItemForm({
     <>
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <DialogTitle>{editing ? `edit ${item!.name}` : "add to vault"}</DialogTitle>
+          <DialogTitle>{editing ? `Edit ${item!.name}` : "Add to collection"}</DialogTitle>
           <DialogDescription>
             {editing
               ? several
                 ? "Update the details or where it's stored."
                 : "Update the details, quantity or where it's stored."
-              : "A raw card, a graded slab or a sealed product."}
+              : "Choose a raw card, a graded slab, or a sealed product, then where it lives."}
           </DialogDescription>
         </div>
         <DialogClose aria-label="Close" className="shrink-0">

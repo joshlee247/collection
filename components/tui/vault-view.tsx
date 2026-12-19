@@ -86,7 +86,7 @@ export function VaultView({
               data-tui-filter=""
               value={query}
               onValueChange={onQuery}
-              placeholder="/ filter ledger"
+              placeholder="Search this list"
             />
           </Field>
           <SegmentedControl
@@ -110,7 +110,7 @@ export function VaultView({
             aria-label="Select items"
             onClick={() => onSelectingChange(!selecting)}
           >
-            {selecting ? "selecting" : "select"}
+            {selecting ? "Selecting" : "Select"}
           </Button>
           {includeNested !== null && (
             <Field className="tui-nested">
@@ -136,10 +136,10 @@ export function VaultView({
           <div className="tui-selection" role="toolbar" aria-label="Selected items">
             <span>{checked.length} selected</span>
             <Button className="tui-text-btn" aria-label="Move selected items" onClick={() => onMove(rows.filter((item) => checked.includes(item.id)))}>
-              [m] move
+              Move
             </Button>
             <Button className="tui-text-btn" aria-label="Clear selection" onClick={onClear}>
-              [esc] clear
+              Clear
             </Button>
           </div>
         )}
@@ -178,7 +178,7 @@ export function VaultView({
           </div>
         ) : (
           <Listbox
-            aria-label="Vault ledger"
+            aria-label="Item table"
             value={selected?.id ?? null}
             onValueChange={onSelect}
             className="tui-ledger-list"
@@ -196,11 +196,7 @@ export function VaultView({
                     ["--dot" as string]: paceColor(pace),
                     ["--gain" as string]: figures.gain !== null && figures.gain < 0 ? "#ff5d5d" : "#3dd68c",
                   }}
-                  onDoubleClick={() => onInspect(item)}
-                  // On a phone the inspect pane is far below the list, so a tap opens the card.
-                  onClick={() => {
-                    if (window.matchMedia("(max-width: 720px)").matches) onInspect(item)
-                  }}
+                  onClick={() => onInspect(item)}
                 >
                   <span className="tui-name">
                     <i className="tui-dot" />
@@ -244,10 +240,10 @@ function InspectPane({
   return (
     <aside className="tui-panel tui-inspect" aria-label="Inspect">
       <header className="tui-panel-head">
-        <h2>inspect</h2>
+        <h2>Details</h2>
         <span className="tui-dim">{item ? item.kind : "—"}</span>
       </header>
-      {item ? <InspectBody item={item} onEdit={onEdit} onSale={onSale} onInspect={onInspect} onRemove={onRemove} onMove={onMove} onMovePurchase={onMovePurchase} /> : <p className="tui-empty">Select a row.</p>}
+      {item ? <InspectBody item={item} onEdit={onEdit} onSale={onSale} onInspect={onInspect} onRemove={onRemove} onMove={onMove} onMovePurchase={onMovePurchase} /> : <p className="tui-empty">Choose a row to see its details.</p>}
     </aside>
   )
 }
@@ -301,6 +297,28 @@ function InspectBody({
       <p className={figures.gain !== null && figures.gain < 0 ? "tui-loss" : "tui-gain"}>
         {figures.gain === null ? "—" : `${formatSignedMoney(figures.gain)} ${formatPercent(figures.percent)}`}
       </p>
+      <div className="tui-inspect-actions">
+        <Button className="tui-text-btn" aria-label={`Inspect ${item.name}`} onClick={() => onInspect(item)}>
+          Open
+        </Button>
+        <Button className="tui-text-btn" aria-label={`Move ${item.name}`} onClick={() => onMove([item])}>
+          Move
+        </Button>
+        <Button className="tui-text-btn" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}>
+          Edit
+        </Button>
+        <Button className="tui-text-btn" aria-label={`Log sale of ${item.name}`} onClick={() => onSale(item)}>
+          Sell
+        </Button>
+        <Button
+          className="tui-text-btn"
+          aria-label={`Remove ${item.name}`}
+          data-agent-confirm={`Removes ${item.name} from your collection`}
+          onClick={() => onRemove(item)}
+        >
+          Remove
+        </Button>
+      </div>
       <Trend item={item} />
       <dl className="tui-details">
         <div>
@@ -347,35 +365,13 @@ function InspectBody({
                   aria-label={purchaseMoveName(item.name, purchase, item.purchases)}
                   onClick={() => onMovePurchase(item, purchase)}
                 >
-                  [move]
+                  Move
                 </Button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <div className="tui-inspect-actions">
-        <Button className="tui-text-btn" aria-label={`Move ${item.name}`} onClick={() => onMove([item])}>
-          [m] move
-        </Button>
-        <Button className="tui-text-btn" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}>
-          [e] edit
-        </Button>
-        <Button className="tui-text-btn" aria-label={`Log sale of ${item.name}`} onClick={() => onSale(item)}>
-          [s] log sale
-        </Button>
-        <Button className="tui-text-btn" aria-label={`Inspect ${item.name}`} onClick={() => onInspect(item)}>
-          [enter] inspect
-        </Button>
-        <Button
-          className="tui-text-btn"
-          aria-label={`Remove ${item.name}`}
-          data-agent-confirm={`Removes ${item.name} from your collection`}
-          onClick={() => onRemove(item)}
-        >
-          remove
-        </Button>
-      </div>
     </>
   )
 }

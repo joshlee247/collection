@@ -6,7 +6,7 @@ import type { PortfolioView } from "@/lib/queries"
 
 export function PortfolioScreen({
   view,
-  initialView = "vault",
+  initialView = "overview",
   customizeCover = false,
   initialSection,
 }: {

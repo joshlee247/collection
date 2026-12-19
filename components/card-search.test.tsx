@@ -48,7 +48,7 @@ test("searching links a card and saves it with a live price", async () => {
     </DialogsProvider>
   )
   screen.getByText("open").click()
-  await screen.findByRole("dialog", { name: "add to vault" })
+  await screen.findByRole("dialog", { name: "Add to collection" })
   const search = await agent.act({ steps: [{ ref: "Find card", action: "setQuery", args: ["rayquaza vmax 218"] }] })
   expect(search.ok, search.error?.message).toBe(true)
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/cards/search?q=rayquaza%20vmax%20218", expect.anything()))
@@ -91,7 +91,7 @@ test("a failed search says so instead of showing no results", async () => {
     </DialogsProvider>
   )
   screen.getByText("open").click()
-  await screen.findByRole("dialog", { name: "add to vault" })
+  await screen.findByRole("dialog", { name: "Add to collection" })
   const combobox = agent.snapshot().find((entry) => entry.label === "Find card" && !entry.offPage)!
   await agent.act({ steps: [{ ref: combobox.ref, action: "setQuery", args: ["mew"] }] })
   await waitFor(() => expect(fetchMock).toHaveBeenCalled())

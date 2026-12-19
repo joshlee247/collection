@@ -124,7 +124,7 @@ test("the bookcase turns a spine to its cover and offers to open it", () => {
   act(() => spine.click())
   expect(screen.getByRole("button", { name: "Open Vintage" }).getAttribute("aria-expanded")).toBe("true")
   expect(screen.getByText("2×2 · regular · 5 cards")).toBeTruthy()
-  expect(screen.getByRole("link", { name: "[open binder]" }).getAttribute("href")).toBe("/p/vintage")
+  expect(screen.getByRole("link", { name: "Open binder" }).getAttribute("href")).toBe("/p/vintage")
   expect(screen.getByRole("link", { name: "Customize the cover of Vintage" }).getAttribute("href")).toBe("/p/vintage?cover=1")
 
   // Picking another binder puts the first back on the shelf.
@@ -162,7 +162,7 @@ test("an open binder reads in place and goes back to the shelf", () => {
   act(() => screen.getByRole("button", { name: "back" }).click())
   // Back on the shelf with the same binder still showing its cover.
   expect(screen.getByRole("button", { name: "Open Vintage" })).toBeTruthy()
-  act(() => screen.getByRole("button", { name: "[open binder]" }).click())
+  act(() => screen.getByRole("button", { name: "Open binder" }).click())
   expect(screen.getByText("reading vintage")).toBeTruthy()
 })
 

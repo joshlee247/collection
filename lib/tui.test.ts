@@ -152,6 +152,11 @@ test("a collection page opens on its overview unless the url names another view"
   expect(viewFrom("sets", "overview")).toBe("sets")
   expect(viewFrom("collections", "overview")).toBe("collections")
   expect(viewFrom("portfolios", "overview")).toBe("collections")
+  expect(viewFrom("table", "overview")).toBe("vault")
+  expect(viewFrom("vault", "overview")).toBe("vault")
+  expect(viewFrom("grid", "overview")).toBe("grid")
+  expect(viewFrom("binders", "overview")).toBe("binders")
+  expect(viewFrom("places", "overview")).toBe("collections")
 })
 
 test("braille encodes the top-left dot and a filled column", () => {

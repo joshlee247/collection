@@ -81,9 +81,13 @@ function MarketPanel({ item }: { item: Item }) {
 export function CardViewer({
   items,
   onMovePurchase,
+  onMove,
+  onSale,
 }: {
   items: LocatedItem[]
   onMovePurchase?: (item: LocatedItem, purchase: Purchase) => void
+  onMove?: (item: LocatedItem) => void
+  onSale?: (item: LocatedItem) => void
 }) {
   const { viewer, item: editor } = useDialogs()
 
@@ -180,6 +184,7 @@ export function CardViewer({
                       key={item.id}
                       item={item}
                       onMove={onMovePurchase ? (purchase) => onMovePurchase(item, purchase) : undefined}
+                      moveFrom="from this card"
                     />
 
                     {item.market && <MarketPanel item={item} />}
@@ -187,7 +192,29 @@ export function CardViewer({
                     {item.notes && <p className="m-0 text-sm text-muted-fg">{item.notes}</p>}
 
                     <div className="mt-auto flex flex-wrap items-center justify-end gap-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {onMove && (
+                          <Button
+                            aria-label={`Move ${item.name} from this card`}
+                            onClick={() => {
+                              viewer.close()
+                              onMove(item)
+                            }}
+                          >
+                            Move
+                          </Button>
+                        )}
+                        {onSale && (
+                          <Button
+                            aria-label={`Sell ${item.name} from this card`}
+                            onClick={() => {
+                              viewer.close()
+                              onSale(item)
+                            }}
+                          >
+                            Sell
+                          </Button>
+                        )}
                         <Button
                           onClick={() => {
                             viewer.close()

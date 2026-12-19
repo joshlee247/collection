@@ -71,7 +71,7 @@ export function BinderTable({
   const all = cards.length > 0 && live.length === cards.length
   const total = cards.reduce((sum, card) => sum + figuresOf(card).value, 0)
 
-  if (cards.length === 0) return <p className="tui-empty binder-table-empty">No cards in this binder yet. [+ add cards] files singles into it.</p>
+  if (cards.length === 0) return <p className="tui-empty binder-table-empty">No cards in this binder yet. Add cards files singles into it.</p>
 
   return (
     <div className="binder-table">
@@ -90,7 +90,7 @@ export function BinderTable({
             <span>{live.length} selected</span>
             {onMove && (
               <Button className="tui-text-btn" aria-label="Move selected cards" onClick={() => onMove(chosen)}>
-                [move]
+                Move
               </Button>
             )}
             {homeId && (
@@ -102,7 +102,7 @@ export function BinderTable({
                   setChecked([])
                 }}
               >
-                [take out]
+                Take out
               </Button>
             )}
             <Button
@@ -113,10 +113,10 @@ export function BinderTable({
                 setChecked([])
               }}
             >
-              [remove]
+              Remove
             </Button>
             <Button className="tui-text-btn" aria-label="Clear the selection" onClick={() => setChecked([])}>
-              [clear]
+              Clear
             </Button>
           </>
         ) : (
@@ -166,21 +166,21 @@ export function BinderTable({
               <span className="binder-table-actions">
                 {onEdit && (
                   <Button className="tui-text-btn" aria-label={`Edit ${card.name}`} onClick={() => onEdit(card)}>
-                    [edit]
+                    Edit
                   </Button>
                 )}
                 {onMove && (
                   <Button className="tui-text-btn" aria-label={`Move ${card.name}`} onClick={() => onMove([card])}>
-                    [move]
+                    Move
                   </Button>
                 )}
                 {homeId && (
                   <Button className="tui-text-btn" aria-label={`Take ${card.name} out of the binder`} onClick={() => takeOut([card], homeId)}>
-                    [take out]
+                    Take out
                   </Button>
                 )}
                 <Button className="tui-text-btn tui-danger" aria-label={`Remove ${card.name}`} onClick={() => removeAll([card])}>
-                  [remove]
+                  Remove
                 </Button>
               </span>
             </li>

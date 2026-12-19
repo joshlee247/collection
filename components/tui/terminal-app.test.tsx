@@ -100,7 +100,7 @@ test("an agent can run the terminal views, range, and command palette", async ()
 
   const vault = await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["vault"] }] })
   expect(vault.ok, vault.error?.message).toBe(true)
-  expect(screen.getByRole("listbox", { name: "Vault ledger" })).toBeTruthy()
+  expect(screen.getByRole("listbox", { name: "Item table" })).toBeTruthy()
   expect(screen.getByRole("option", { name: /Charizard V/ })).toBeTruthy()
 
   const sets = await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["sets"] }] })
@@ -123,12 +123,12 @@ test("singles, graded, and sealed each get their own view of the vault", async (
   await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["vault"] }] })
   const graded = await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["graded"] }] })
   expect(graded.ok, graded.error?.message).toBe(true)
-  const ledger = screen.getByRole("listbox", { name: "Vault ledger" })
+  const ledger = screen.getByRole("listbox", { name: "Item table" })
   expect(within(ledger).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Charizard V/)])
   await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["singles"] }] })
-  expect(within(screen.getByRole("listbox", { name: "Vault ledger" })).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Mew ex/)])
+  expect(within(screen.getByRole("listbox", { name: "Item table" })).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Mew ex/)])
   await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["sealed"] }] })
-  expect(within(screen.getByRole("listbox", { name: "Vault ledger" })).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Prismatic ETB/)])
+  expect(within(screen.getByRole("listbox", { name: "Item table" })).getAllByRole("option").map((row) => row.textContent)).toEqual([expect.stringMatching(/Prismatic ETB/)])
   expect(window.location.search).toContain("kind=sealed")
   await agent.act({ steps: [{ ref: "Singles, graded, or sealed", action: "setValue", args: ["all"] }] })
   expect(window.location.search).not.toContain("kind=")
@@ -170,8 +170,10 @@ test("the collections tab lists folders, bins, and their qr codes", async () => 
     </DialogsProvider>
   )
   expect(screen.getByRole("tree", { name: "Collections" })).toBeTruthy()
-  expect(screen.getByRole("button", { name: "New collection" })).toBeTruthy()
-  expect(screen.getByText("collection")).toBeTruthy()
+  expect(screen.getAllByRole("button", { name: "New collection" }).length).toBeGreaterThan(0)
+  expect(screen.getAllByText("collection").length).toBeGreaterThan(0)
+  expect(screen.getByRole("navigation", { name: "Places" })).toBeTruthy()
+  expect(screen.getAllByRole("link", { name: /All collections/ }).length).toBeGreaterThan(0)
   expect(screen.getByRole("link", { name: /^Bin 1$/ }).getAttribute("href")).toBe("/p/bin-1")
   expect(screen.getByRole("link", { name: /^Sealed$/ }).getAttribute("href")).toBe("/p/sealed")
   expect(screen.getByRole("button", { name: "QR code for Bin 1" })).toBeTruthy()
@@ -216,7 +218,8 @@ test("part of a stack and several rows can move into a bin", async () => {
   )
 
   screen.getByRole("option", { name: /Prismatic ETB/ }).click()
-  const opened = await agent.act({ steps: [{ ref: "Move Prismatic ETB", action: "press" }] })
+  expect(await screen.findByRole("dialog", { name: "Prismatic ETB" })).toBeTruthy()
+  const opened = await agent.act({ steps: [{ ref: "Move Prismatic ETB from this card", action: "press" }] })
   expect(opened.ok, opened.error?.message).toBe(true)
   const copies = await agent.act({ steps: [{ ref: "Copies of Prismatic ETB", action: "setValue", args: [1] }] })
   expect(copies.ok, copies.error?.message).toBe(true)
@@ -286,7 +289,8 @@ test("one purchase of a stack can move into a bin", async () => {
     </DialogsProvider>
   )
   screen.getByRole("option", { name: /Prismatic ETB/ }).click()
-  const opened = await agent.act({ steps: [{ ref: "Move the Apr 1, 2026 purchase of Prismatic ETB, 2 at $140.00, shop", action: "press" }] })
+  expect(await screen.findByRole("dialog", { name: "Prismatic ETB" })).toBeTruthy()
+  const opened = await agent.act({ steps: [{ ref: "Move the Apr 1, 2026 purchase of Prismatic ETB, 2 at $140.00, shop from this card", action: "press" }] })
   expect(opened.ok, opened.error?.message).toBe(true)
   expect(screen.getByText(/Move the Apr 1, 2026 purchase of Prismatic ETB/)).toBeTruthy()
   const copies = await agent.act({ steps: [{ ref: "Copies from Apr 1, 2026", action: "setValue", args: [1] }] })
@@ -296,4 +300,32 @@ test("one purchase of a stack can move into a bin", async () => {
   expect(moved.ok, moved.error?.message).toBe(true)
   expect(movePurchaseTo).toHaveBeenCalledWith("box", "p1", "bin-1", 1)
   expect(moveItems).not.toHaveBeenCalled()
+})
+
+test("places, categories, and table, grid, and binders views stay one click away", async () => {
+  render(
+    <DialogsProvider>
+      <TerminalApp
+        items={items}
+        pricing={pricing}
+        initialView="overview"
+        crumb="collection"
+        scopeLabel="collection"
+        directory={places}
+      />
+      <OverlayHost />
+    </DialogsProvider>
+  )
+  expect(screen.getByRole("navigation", { name: "Places" })).toBeTruthy()
+  expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeTruthy()
+  expect(screen.getByRole("tab", { name: "Table" })).toBeTruthy()
+  expect(screen.getByRole("tab", { name: "Grid" })).toBeTruthy()
+  expect(screen.getByRole("tab", { name: "Binders" })).toBeTruthy()
+  const grid = await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["grid"] }] })
+  expect(grid.ok, grid.error?.message).toBe(true)
+  expect(screen.getByRole("list", { name: "Item grid" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "Open Charizard V" })).toBeTruthy()
+  const binders = await agent.act({ steps: [{ ref: "Views", action: "setValue", args: ["binders"] }] })
+  expect(binders.ok, binders.error?.message).toBe(true)
+  expect(screen.getByRole("heading", { name: "Binders" })).toBeTruthy()
 })
