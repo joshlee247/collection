@@ -104,6 +104,49 @@ test("the shut cover takes stickers and saves them", async () => {
   expect(await screen.findByRole("button", { name: "Open Vintage" })).toBeTruthy()
 })
 
+test("sticker changes undo and redo, and the arrange tools reorder and copy", async () => {
+  const { savePortfolio } = await import("@/app/actions")
+  render(
+    <>
+      <BinderView portfolio={portfolio} cards={[card("a", "Mew")]} singles={[]} onInspect={() => {}} stickers />
+      <OverlayHost />
+    </>
+  )
+  act(() => screen.getByRole("button", { name: "Add Fire sticker" }).click())
+  act(() => screen.getByRole("radio", { name: "Holo" }).click())
+  act(() => screen.getByRole("button", { name: "Send Fire to back" }).click())
+  act(() => screen.getByRole("button", { name: "Duplicate Fire" }).click())
+  expect(screen.getAllByRole("button", { name: "Move Fire" })).toHaveLength(2)
+  act(() => screen.getByRole("button", { name: "Undo" }).click())
+  expect(screen.getAllByRole("button", { name: "Move Fire" })).toHaveLength(1)
+  act(() => screen.getByRole("button", { name: "Undo" }).click())
+  act(() => screen.getByRole("button", { name: "Redo" }).click())
+  await act(async () => screen.getByRole("button", { name: "Save stickers" }).click())
+  const sent = vi.mocked(savePortfolio).mock.calls.at(-1)?.[0] as FormData
+  const stickers = JSON.parse(String(sent.get("stickers")))
+  expect(stickers.map((sticker: { stickerId: string; finish?: string }) => [sticker.stickerId, sticker.finish])).toEqual([
+    ["fire", "holo"],
+    ["star", undefined],
+  ])
+})
+
+test("the cover dialog edits the look and hands stickers over to the cover", async () => {
+  render(
+    <>
+      <BinderView portfolio={portfolio} cards={[card("a", "Mew")]} singles={[]} onInspect={() => {}} customize />
+      <OverlayHost />
+    </>
+  )
+  const dialog = await screen.findByRole("dialog")
+  expect(dialog.querySelector("[aria-label^='Add ']")).toBeNull()
+  expect(dialog.querySelector("[aria-label^='Peel off ']")).toBeNull()
+  act(() => screen.getByRole("radio", { name: "Carbon" }).click())
+  act(() => screen.getByRole("button", { name: "Decorate with stickers" }).click())
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(screen.getByRole("button", { name: "Move Star" })).toBeTruthy()
+  expect(document.querySelector(".sticker-board .binder-cover")?.className).toContain("cover-carbon")
+})
+
 const shelf = [
   { portfolio, depth: 1, role: "binder" as const, count: 5, value: 100, path: "Singles / Vintage", children: [] },
   {

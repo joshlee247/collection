@@ -14,12 +14,14 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { toast } from "@ui-sdk/react/toast"
 import { useEffect, useRef, useState } from "react"
 import { addCardsToBinder, savePortfolio } from "@/app/actions"
-import { STICKER_PRESETS, orderedCards, pageCards, pocketPages, pocketsOf } from "@/lib/binder"
+import { COVER_COLORS, orderedCards, pageCards, pocketPages, pocketsOf } from "@/lib/binder"
 import type { LocatedItem } from "@/lib/queries"
-import type { BinderConfig, BinderSticker, Portfolio } from "@/lib/types"
-import { BinderCover, BinderLiner, StickerMark } from "./binder-cover"
+import type { BinderConfig, BinderSticker, CoverTexture, Portfolio } from "@/lib/types"
+import { COVER_TEXTURES } from "@/lib/types"
+import { BinderCover, BinderLiner } from "./binder-cover"
 import { BookStage, type Leaf, type Opening, type Turn } from "./binder-book"
 import { BinderTable } from "./binder-table"
+import { StickerStudio } from "./sticker-studio"
 
 type Layout = "book" | "table"
 const LAYOUT_KEY = "vault-binder-layout"
@@ -105,9 +107,9 @@ function BinderDesk({
   const [narrow, setNarrow] = useState(false)
   const [adding, setAdding] = useState(false)
   const [customizing, setCustomizing] = useState(customize)
-  // The stickers being placed on the shut cover, or null when not decorating.
-  const [draft, setDraft] = useState<BinderSticker[] | null>(stickers ? binder.stickers : null)
-  const [chosen, setChosen] = useState<string | null>(null)
+  // Decorating the shut cover: the look being decorated (the saved one, or one carried over
+  // unsaved from the cover dialog), or null when not decorating.
+  const [decorating, setDecorating] = useState<BinderConfig | null>(stickers ? binder : null)
   // The pages as a book, or the pockets as a table for quick edits; remembered on this device.
   const [layout, setLayout] = useState<Layout>("book")
   const desk = useRef<HTMLElement>(null)
@@ -136,7 +138,7 @@ function BinderDesk({
 
   function chooseLayout(next: Layout) {
     setLayout(next)
-    if (next === "table") setDraft(null)
+    if (next === "table") setDecorating(null)
     try {
       window.localStorage.setItem(LAYOUT_KEY, next)
     } catch {}
@@ -195,9 +197,7 @@ function BinderDesk({
     )
   const liner = (side: "front" | "back") => <BinderLiner name={portfolio.name} binder={binder} side={side} />
   const cover = (live: boolean) =>
-    live && draft ? (
-      <StickerBoard portfolio={portfolio} binder={binder} draft={draft} chosen={chosen} onChoose={setChosen} onChange={setDraft} />
-    ) : live ? (
+    live ? (
       <button type="button" className="binder-cover-btn" aria-label={`Open ${portfolio.name}`} onClick={() => turnTo(1)}>
         <BinderCover name={portfolio.name} binder={binder} />
       </button>
@@ -225,29 +225,34 @@ function BinderDesk({
   const visible = pagesAt(shown)
   const label = shown === 0 ? "Cover" : visible.length === 2 ? `Pages ${visible[0]}–${visible[1]} of ${sheets}` : `Page ${visible[0] ?? sheets} of ${sheets}`
 
-  function decorate() {
+  function decorate(look: BinderConfig = binder) {
     if (layout === "table") chooseLayout("book")
-    setDraft(binder.stickers)
-    turnTo(0)
+    setTurn(null)
+    setIndex(0)
+    setDecorating(look)
+  }
+
+  async function saveStickers(look: BinderConfig, next: BinderSticker[]) {
+    const result = await saveBinder(portfolio, { ...look, stickers: next })
+    if (!result.ok) {
+      toast.error("Couldn't save the stickers", { description: result.error })
+      return false
+    }
+    toast("Stickers saved")
+    setDecorating(null)
+    return true
   }
 
   return (
     <section
       ref={desk}
       tabIndex={-1}
-      className={`binder-desk ${draft ? "is-decorating" : ""}`}
+      className={`binder-desk ${decorating ? "is-decorating" : ""}`}
       aria-label={`${portfolio.name} binder`}
       style={{ ["--cover" as string]: binder.coverColor }}
       onKeyDown={(event) => {
         // Keys pressed in its dialogs (rendered elsewhere in the page) aren't for the pages.
-        if (!event.currentTarget.contains(event.target as Node) || adding || customizing) return
-        if (draft) {
-          if (event.key === "Escape") {
-            event.preventDefault()
-            setDraft(null)
-          }
-          return
-        }
+        if (!event.currentTarget.contains(event.target as Node) || adding || customizing || decorating) return
         if (layout === "table") return
         if (event.key === "ArrowRight") turnTo(shown + 1)
         if (event.key === "ArrowLeft") turnTo(shown - 1)
@@ -275,7 +280,7 @@ function BinderDesk({
               Bookcase
             </Button>
           )}
-          <Button className="tui-text-btn" aria-label="Decorate the cover with stickers" onClick={decorate} disabled={Boolean(draft)}>
+          <Button className="tui-text-btn" aria-label="Decorate the cover with stickers" onClick={() => decorate()} disabled={Boolean(decorating)}>
             Stickers
           </Button>
           <Button className="tui-text-btn" aria-label="Customize cover" onClick={() => setCustomizing(true)}>
@@ -298,6 +303,27 @@ function BinderDesk({
           onEdit={onEdit}
           onMove={onMove}
         />
+      ) : decorating ? (
+        <StickerStudio
+          name={portfolio.name}
+          binder={decorating}
+          stage={(board) => (
+            <BookStage
+              narrow={narrow}
+              thick={decorating.style === "toploader"}
+              index={0}
+              maxIndex={0}
+              turn={null}
+              opening={() => ({ left: null, right: board })}
+              leaf={leaf}
+              locked
+              onBegin={() => {}}
+              onSettle={() => {}}
+            />
+          )}
+          onSave={(next) => saveStickers(decorating, next)}
+          onCancel={() => setDecorating(null)}
+        />
       ) : (
       <>
       <BookStage
@@ -308,34 +334,21 @@ function BinderDesk({
         turn={turn}
         opening={opening_}
         leaf={leaf}
-        locked={Boolean(draft)}
         onBegin={setTurn}
         onSettle={settle}
       />
       <nav className="binder-pager" aria-label="Pages">
-        <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0 || Boolean(draft)}>
+        <Button className="tui-text-btn" aria-label="Previous page" onClick={() => turnTo(shown - 1)} disabled={shown === 0}>
           Previous
         </Button>
         <span className="tui-dim" aria-hidden="true">{label.toLowerCase()}</span>
-        <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex || Boolean(draft)}>
+        <Button className="tui-text-btn" aria-label="Next page" onClick={() => turnTo(shown + 1)} disabled={shown >= maxIndex}>
           Next
         </Button>
       </nav>
-      {draft ? (
-        <StickerTray
-          portfolio={portfolio}
-          binder={binder}
-          draft={draft}
-          chosen={chosen}
-          onChoose={setChosen}
-          onChange={setDraft}
-          onDone={() => setDraft(null)}
-        />
-      ) : (
-        <p className="binder-hint tui-dim">
-          {shown === 0 ? "tap the cover to open it · [stickers] to decorate it" : narrow ? "swipe a page to turn it" : "drag a page to turn it · ← → keys"}
-        </p>
-      )}
+      <p className="binder-hint tui-dim">
+        {shown === 0 ? "tap the cover to open it · [stickers] to decorate it" : narrow ? "swipe a page to turn it" : "drag a page to turn it · ← → keys"}
+      </p>
       <p className="sr-only" aria-live="polite">
         {label}
       </p>
@@ -356,6 +369,10 @@ function BinderDesk({
           portfolio={portfolio}
           binder={binder}
           onClose={() => setCustomizing(false)}
+          onDecorate={(look) => {
+            setCustomizing(false)
+            decorate(look)
+          }}
         />
       )}
     </section>
@@ -378,187 +395,6 @@ async function saveBinder(portfolio: Portfolio, binder: BinderConfig) {
   data.set("stickers", JSON.stringify(binder.stickers))
   data.set("slots", JSON.stringify(binder.slots))
   return savePortfolio(data)
-}
-
-// A new sticker goes on the clearest bit of the cover, away from the title and the others.
-function newSticker(preset: (typeof STICKER_PRESETS)[number], existing: BinderSticker[]): BinderSticker {
-  const n = existing.length
-  const spots = [0.3, 0.5, 0.7].flatMap((x) => [0.38, 0.52, 0.66, 0.8].map((y) => ({ x, y })))
-  const room = (spot: { x: number; y: number }) => Math.min(1, ...existing.map((sticker) => Math.hypot(sticker.x - spot.x, (sticker.y - spot.y) * 1.35)))
-  const spot = spots.reduce((best, candidate) => (room(candidate) > room(best) + 0.001 ? candidate : best))
-  return {
-    id: `s${Date.now().toString(36)}-${preset.id}`,
-    stickerId: preset.id,
-    label: preset.label,
-    x: spot.x,
-    y: spot.y,
-    scale: 1,
-    rotation: preset.id.startsWith("tape") ? -8 : ((n * 37) % 21) - 10,
-  }
-}
-
-// The shut cover, with its stickers loose to drag about. Arrow keys nudge the one in focus.
-function StickerBoard({
-  portfolio,
-  binder,
-  draft,
-  chosen,
-  onChoose,
-  onChange,
-}: {
-  portfolio: Portfolio
-  binder: BinderConfig
-  draft: BinderSticker[]
-  chosen: string | null
-  onChoose: (id: string) => void
-  onChange: (next: BinderSticker[]) => void
-}) {
-  const board = useRef<HTMLDivElement>(null)
-
-  function place(id: string, clientX: number, clientY: number) {
-    const bounds = board.current?.getBoundingClientRect()
-    if (!bounds) return
-    const x = Math.min(0.97, Math.max(0.03, (clientX - bounds.left) / bounds.width))
-    const y = Math.min(0.97, Math.max(0.03, (clientY - bounds.top) / bounds.height))
-    onChange(draft.map((sticker) => (sticker.id === id ? { ...sticker, x, y } : sticker)))
-  }
-
-  return (
-    <div ref={board} className="binder-sticker-board">
-      <BinderCover name={portfolio.name} binder={{ ...binder, stickers: [] }}>
-        {draft.map((sticker) => (
-          <button
-            key={sticker.id}
-            type="button"
-            className={`binder-drag ${sticker.id === chosen ? "is-chosen" : ""}`}
-            style={{ left: `${sticker.x * 100}%`, top: `${sticker.y * 100}%` }}
-            aria-pressed={sticker.id === chosen}
-            onFocus={() => onChoose(sticker.id)}
-            aria-label={`Move ${sticker.label || sticker.stickerId}`}
-            onPointerDown={(event) => {
-              event.stopPropagation()
-              event.currentTarget.setPointerCapture(event.pointerId)
-              event.currentTarget.focus()
-            }}
-            onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && place(sticker.id, event.clientX, event.clientY)}
-            onKeyDown={(event) => {
-              const step = event.shiftKey ? 0.08 : 0.02
-              const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
-              const move = moves[event.key]
-              if (!move) return
-              event.preventDefault()
-              event.stopPropagation()
-              onChange(
-                draft.map((entry) =>
-                  entry.id === sticker.id
-                    ? { ...entry, x: Math.min(0.97, Math.max(0.03, entry.x + move[0])), y: Math.min(0.97, Math.max(0.03, entry.y + move[1])) }
-                    : entry,
-                ),
-              )
-            }}
-          >
-            <StickerMark sticker={{ ...sticker, x: 0.5, y: 0.5 }} />
-          </button>
-        ))}
-      </BinderCover>
-    </div>
-  )
-}
-
-// Under the shut cover while decorating: the sticker sheet to peel from, and the last sticker's tools.
-function StickerTray({
-  portfolio,
-  binder,
-  draft,
-  chosen,
-  onChoose,
-  onChange,
-  onDone,
-}: {
-  portfolio: Portfolio
-  binder: BinderConfig
-  draft: BinderSticker[]
-  chosen: string | null
-  onChoose: (id: string | null) => void
-  onChange: (next: BinderSticker[]) => void
-  onDone: () => void
-}) {
-  const [pending, setPending] = useState(false)
-  // The sticker the tools work on: the one last touched, or the newest.
-  const last = draft.find((sticker) => sticker.id === chosen) ?? draft.at(-1) ?? null
-  const patch = (next: Partial<BinderSticker>) => last && onChange(draft.map((sticker) => (sticker.id === last.id ? { ...sticker, ...next } : sticker)))
-  const name = last ? last.label || last.stickerId : ""
-
-  async function save() {
-    setPending(true)
-    const result = await saveBinder(portfolio, { ...binder, stickers: draft })
-    setPending(false)
-    if (!result.ok) {
-      toast.error("Couldn't save the stickers", { description: result.error })
-      return
-    }
-    toast("Stickers saved")
-    onDone()
-  }
-
-  return (
-    <div className="binder-tray" role="group" aria-label="Stickers">
-      <p className="tui-dim">tap a sticker to stick it on, then drag it where you want it</p>
-      <ul className="binder-tray-sheet">
-        {STICKER_PRESETS.map((preset) => (
-          <li key={preset.id}>
-            <button
-              type="button"
-              className={`binder-tray-item ${preset.id.startsWith("tape") ? "is-tape" : ""}`}
-              aria-label={`Add ${preset.label} sticker`}
-              disabled={draft.length >= 24}
-              onClick={() => {
-                const sticker = newSticker(preset, draft)
-                onChange([...draft, sticker])
-                onChoose(sticker.id)
-              }}
-            >
-              <span className="binder-tray-art">
-                <StickerMark sticker={{ id: preset.id, stickerId: preset.id, label: preset.label, x: 0.5, y: 0.5, scale: 1, rotation: 0 }} />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="binder-tray-tools">
-        {last && (
-          <>
-            <span className="tui-dim">{name}</span>
-            <Button className="tui-text-btn" aria-label={`Shrink ${name}`} onClick={() => patch({ scale: Math.max(0.4, last.scale - 0.15) })}>
-              [−]
-            </Button>
-            <Button className="tui-text-btn" aria-label={`Enlarge ${name}`} onClick={() => patch({ scale: Math.min(2.4, last.scale + 0.15) })}>
-              [+]
-            </Button>
-            <Button className="tui-text-btn" aria-label={`Turn ${name} left`} onClick={() => patch({ rotation: Math.max(-180, last.rotation - 15) })}>
-              [↺]
-            </Button>
-            <Button className="tui-text-btn" aria-label={`Turn ${name} right`} onClick={() => patch({ rotation: Math.min(180, last.rotation + 15) })}>
-              [↻]
-            </Button>
-            <Button className="tui-text-btn" aria-label={`Peel off ${name}`} onClick={() => {
-                onChange(draft.filter((sticker) => sticker.id !== last.id))
-                onChoose(null)
-              }}>
-              [peel off]
-            </Button>
-          </>
-        )}
-        <span className="binder-tray-spacer" />
-        <Button className="tui-text-btn" aria-label="Cancel stickers" onClick={onDone}>
-          [cancel]
-        </Button>
-        <Button data-variant="solid" aria-label="Save stickers" disabled={pending} onClick={() => save()}>
-          {pending ? "saving…" : "done"}
-        </Button>
-      </div>
-    </div>
-  )
 }
 
 async function file(binderId: string, ids: string[]) {
@@ -664,28 +500,30 @@ function AddCards({
   )
 }
 
-function CustomizeCover({ portfolio, binder, onClose }: { portfolio: Portfolio; binder: BinderConfig; onClose: () => void }) {
+const TEXTURE_LABELS: Record<CoverTexture, string> = {
+  leather: "Leather",
+  vinyl: "Vinyl",
+  nylon: "Nylon",
+  carbon: "Carbon",
+  linen: "Linen",
+  holo: "Holo",
+}
+
+// The cover's look: grid, style, material, colour and spine. Stickers are placed on the cover
+// itself, so this hands over to that rather than editing them here.
+function CustomizeCover({
+  portfolio,
+  binder,
+  onClose,
+  onDecorate,
+}: {
+  portfolio: Portfolio
+  binder: BinderConfig
+  onClose: () => void
+  onDecorate: (look: BinderConfig) => void
+}) {
   const [draft, setDraft] = useState(binder)
   const [pending, setPending] = useState(false)
-  const cover = useRef<HTMLDivElement>(null)
-
-  function moveSticker(id: string, event: React.PointerEvent<HTMLButtonElement>) {
-    const bounds = cover.current?.getBoundingClientRect()
-    if (!bounds) return
-    const x = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width))
-    const y = Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height))
-    setDraft((current) => ({
-      ...current,
-      stickers: current.stickers.map((sticker) => (sticker.id === id ? { ...sticker, x, y } : sticker)),
-    }))
-  }
-
-  function patch(id: string, next: Partial<BinderSticker>) {
-    setDraft((current) => ({
-      ...current,
-      stickers: current.stickers.map((sticker) => (sticker.id === id ? { ...sticker, ...next } : sticker)),
-    }))
-  }
 
   async function save() {
     setPending(true)
@@ -704,23 +542,10 @@ function CustomizeCover({ portfolio, binder, onClose }: { portfolio: Portfolio; 
       <DialogBackdrop className="tui-backdrop" />
       <DialogContent className="tui-sheet tui-sheet-wide">
         <DialogTitle>customize cover</DialogTitle>
-        <DialogDescription>Color, texture, spine, and stickers stay on this binder.</DialogDescription>
+        <DialogDescription>Grid, style, material, colour and spine stay on this binder.</DialogDescription>
         <div className="binder-customize">
-          <div ref={cover} className="binder-customize-cover">
-            <BinderCover name={portfolio.name} binder={{ ...draft, stickers: [] }} />
-            {draft.stickers.map((sticker) => (
-              <button
-                key={sticker.id}
-                type="button"
-                className="binder-drag"
-                style={{ left: `${sticker.x * 100}%`, top: `${sticker.y * 100}%` }}
-                aria-label={`Drag ${sticker.label || sticker.stickerId}`}
-                onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-                onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && moveSticker(sticker.id, event)}
-              >
-                <StickerMark sticker={{ ...sticker, x: 0.5, y: 0.5 }} />
-              </button>
-            ))}
+          <div className="binder-customize-cover">
+            <BinderCover name={portfolio.name} binder={draft} />
           </div>
           <div className="binder-customize-fields">
             <Field>
@@ -739,66 +564,50 @@ function CustomizeCover({ portfolio, binder, onClose }: { portfolio: Portfolio; 
               </select>
             </Field>
             <Field>
-              <FieldLabel>Cover texture</FieldLabel>
-              <select aria-label="Cover texture" value={draft.texture} onChange={(event) => setDraft({ ...draft, texture: event.target.value as BinderConfig["texture"] })}>
-                <option value="leather">leather</option>
-                <option value="vinyl">vinyl</option>
-                <option value="nylon">nylon</option>
-                <option value="carbon">carbon</option>
-                <option value="linen">linen</option>
-                <option value="holo">holo</option>
-              </select>
+              <FieldLabel>Cover material</FieldLabel>
+              <SegmentedControl
+                className="binder-materials"
+                value={draft.texture}
+                onValueChange={(value) => value && setDraft({ ...draft, texture: value as CoverTexture })}
+              >
+                <SegmentedControlIndicator />
+                {COVER_TEXTURES.map((texture) => (
+                  <SegmentedControlItem key={texture} value={texture} aria-label={TEXTURE_LABELS[texture]}>
+                    <span className={`material-swatch cover-${texture}`} style={{ ["--cover" as string]: draft.coverColor }} aria-hidden="true" />
+                    <span className="material-swatch-label">{TEXTURE_LABELS[texture]}</span>
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
             </Field>
             <Field>
               <FieldLabel>Cover color</FieldLabel>
-              <input aria-label="Cover color" type="color" value={draft.coverColor} onChange={(event) => setDraft({ ...draft, coverColor: event.target.value })} />
+              <div className="binder-colors">
+                {COVER_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className="binder-color-chip"
+                    style={{ background: color }}
+                    aria-label={`Cover color ${color}`}
+                    aria-pressed={draft.coverColor.toLowerCase() === color}
+                    onClick={() => setDraft({ ...draft, coverColor: color })}
+                  />
+                ))}
+                <input aria-label="Cover color" type="color" value={draft.coverColor} onChange={(event) => setDraft({ ...draft, coverColor: event.target.value })} />
+              </div>
             </Field>
             <Field>
               <FieldLabel>Spine label</FieldLabel>
               <input aria-label="Spine label" value={draft.spine} onChange={(event) => setDraft({ ...draft, spine: event.target.value.slice(0, 24) })} />
             </Field>
-            <div className="binder-sticker-tools">
-              {STICKER_PRESETS.map((preset) => (
-                <Button
-                  key={preset.id}
-                  className="tui-text-btn"
-                  aria-label={`Add ${preset.label} sticker`}
-                  onClick={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      stickers: [
-                        ...current.stickers,
-                        { id: `s${current.stickers.length + 1}-${preset.id}`, stickerId: preset.id, label: preset.label, x: 0.3 + (current.stickers.length % 4) * 0.15, y: 0.35, scale: 1, rotation: preset.id.startsWith("tape") ? -8 : 0 },
-                      ],
-                    }))
-                  }
-                >
-                  {preset.label}
-                </Button>
-              ))}
+            <div className="binder-customize-actions">
+              <Button className="tui-text-btn" aria-label="Decorate with stickers" onClick={() => onDecorate(draft)}>
+                [decorate with stickers]
+              </Button>
+              <Button data-variant="solid" aria-label="Save cover" disabled={pending} onClick={() => save()}>
+                {pending ? "Saving…" : "Save cover"}
+              </Button>
             </div>
-            <ul className="binder-sticker-list">
-              {draft.stickers.map((sticker) => (
-                <li key={sticker.id}>
-                  <span>{sticker.label || sticker.stickerId}</span>
-                  <Button className="tui-text-btn" aria-label={`Enlarge ${sticker.label || sticker.stickerId}`} onClick={() => patch(sticker.id, { scale: Math.min(2.4, sticker.scale + 0.2) })}>
-                    [+]
-                  </Button>
-                  <Button className="tui-text-btn" aria-label={`Shrink ${sticker.label || sticker.stickerId}`} onClick={() => patch(sticker.id, { scale: Math.max(0.4, sticker.scale - 0.2) })}>
-                    [−]
-                  </Button>
-                  <Button className="tui-text-btn" aria-label={`Rotate ${sticker.label || sticker.stickerId}`} onClick={() => patch(sticker.id, { rotation: Math.max(-180, Math.min(180, sticker.rotation + 15)) })}>
-                    [rotate]
-                  </Button>
-                  <Button className="tui-text-btn" aria-label={`Delete ${sticker.label || sticker.stickerId}`} onClick={() => setDraft((current) => ({ ...current, stickers: current.stickers.filter((entry) => entry.id !== sticker.id) }))}>
-                    [delete]
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            <Button data-variant="solid" aria-label="Save cover" disabled={pending} onClick={() => save()}>
-              {pending ? "Saving…" : "Save cover"}
-            </Button>
           </div>
         </div>
       </DialogContent>
