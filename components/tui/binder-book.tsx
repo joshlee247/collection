@@ -230,7 +230,7 @@ export function BookStage({
 
   return (
     <div
-      className={`binder-stage ${narrow ? "is-narrow" : ""} ${turn ? "is-turning" : ""}`}
+      className={`binder-stage ${narrow ? "is-narrow" : ""} ${thick ? "is-thick" : ""} ${turn ? "is-turning" : ""}`}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={() => release(false)}

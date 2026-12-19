@@ -1,5 +1,5 @@
-import type { BinderConfig, BinderGrid, BinderSticker, BinderStyle, CoverTexture, Item } from "./types"
-import { BINDER_GRIDS, BINDER_STYLES, COVER_TEXTURES } from "./types"
+import type { BinderConfig, BinderGrid, BinderSticker, BinderStyle, CoverTexture, Item, StickerFinish } from "./types"
+import { BINDER_GRIDS, BINDER_STYLES, COVER_TEXTURES, STICKER_FINISHES } from "./types"
 
 export const COVER_COLORS = ["#141414", "#6e1d2c", "#1c3d6e", "#1d4a32", "#c4b49a", "#4c1d95"] as const
 
@@ -57,6 +57,7 @@ function stickerOf(raw: Partial<BinderSticker> | null | undefined, index: number
     if (!Number.isFinite(n)) return fallback
     return Math.min(max, Math.max(min, n))
   }
+  const finish = STICKER_FINISHES.includes(raw.finish as StickerFinish) ? (raw.finish as StickerFinish) : undefined
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 40) : `s${index + 1}`,
     stickerId: firstEdition ? "first-edition" : raw.stickerId,
@@ -65,6 +66,7 @@ function stickerOf(raw: Partial<BinderSticker> | null | undefined, index: number
     y: num(raw.y, 0.5, 0, 1),
     scale: num(raw.scale, 1, 0.4, 2.4),
     rotation: num(raw.rotation, 0, -180, 180),
+    ...(finish ? { finish } : {}),
   }
 }
 

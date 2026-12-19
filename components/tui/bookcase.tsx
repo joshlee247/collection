@@ -5,6 +5,7 @@ import Link from "next/link"
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { formatCount } from "@/lib/format"
 import type { DirectoryNode } from "@/lib/directory"
+import { coverTone, grainAlpha, isLightCover } from "@/lib/stickers"
 import type { BinderConfig } from "@/lib/types"
 import { BinderCover } from "./binder-cover"
 
@@ -19,7 +20,7 @@ export const BinderReaderContext = createContext<BinderReader | null>(null)
 // grows to `lift` times its height, and the books beside it slide apart to make room.
 const GAP = 2
 const PAD = 16
-const ASPECT = 0.78 // cover width / height
+const ASPECT = 0.74 // cover width / height
 
 type Metrics = { height: number; cover: number; lift: number; room: number; info: number }
 
@@ -229,7 +230,11 @@ export function Bookcase({ binders: nodes, title = "Binders" }: { binders: Direc
                   >
                     <span className="book-lift">
                       <span className="book-body">
-                        <span className={`book-face book-spine binder-tex binder-tex-${binder.texture}`} style={{ backgroundColor: binder.coverColor }}>
+                        <span
+                          className={`book-face book-spine cover-${binder.texture} ${isLightCover(coverTone(binder)) ? "is-light" : ""}`}
+                          style={{ "--cover": binder.coverColor, "--grain-a": grainAlpha(coverTone(binder)).toFixed(2) } as React.CSSProperties}
+                        >
+                          <span className="book-spine-grain" aria-hidden="true" />
                           <span className="book-spine-title">{binder.spine || name}</span>
                           <span className="book-spine-badge">{binder.grid.replace("x", "×")}</span>
                         </span>
