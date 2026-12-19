@@ -3,6 +3,10 @@ import {
   CollectionError,
   addItem,
   addPortfolio,
+  addPurchase,
+  moveCopies,
+  movePurchase,
+  updateItem,
   buildTree,
   emptyCollection,
   itemsWithin,
@@ -13,6 +17,10 @@ import {
   removeItem,
   totalsOf,
 } from "./collection"
+
+function findQuantity(collection: ReturnType<typeof sample>, id: string) {
+  return collection.items.find((item) => item.id === id)?.quantity
+}
 
 function sample() {
   const c = emptyCollection()
@@ -95,6 +103,98 @@ describe("collection", () => {
     removePortfolio(c, "sealed")
     expect(c.portfolios.map((p) => p.id)).toEqual(["slabs"])
     expect(c.items.map((i) => i.id)).toEqual(["slab"])
+  })
+
+  test("moving a whole stack changes its bin, and a partial stack splits the newest copies", () => {
+    const c = sample()
+    const now = "2026-06-01T00:00:00.000Z"
+    addPurchase(c, "box", { date: "2026-05-01", quantity: 2, price: 200, note: "" }, now)
+    expect(findQuantity(c, "box")).toBe(4)
+    const moved = moveCopies(c, "box", "bin-2", 2, now, "box-moved")
+    expect(moved.portfolioId).toBe("bin-2")
+    expect(moved.quantity).toBe(2)
+    expect(moved.purchasePrice).toBe(200)
+    expect(findQuantity(c, "box")).toBe(2)
+    expect(c.items.find((item) => item.id === "box")?.portfolioId).toBe("bin-1")
+  })
+
+  test("moving onto the same product in the destination merges the purchases", () => {
+    const c = sample()
+    const now = "2026-06-01T00:00:00.000Z"
+    const copy = parseItemInput(c, {
+      kind: "sealed",
+      name: "Evolving Skies",
+      portfolioId: "bin-2",
+      quantity: "1",
+      purchasePrice: "90",
+      marketValue: "720",
+    })
+    addItem(c, copy, "already", now)
+    moveCopies(c, "box", "bin-2", 2, now, "unused")
+    expect(c.items.find((item) => item.id === "box")).toBeUndefined()
+    expect(c.items.find((item) => item.id === "already")).toMatchObject({ portfolioId: "bin-2", quantity: 3 })
+  })
+
+  test("editing where a stack is stored moves every copy", () => {
+    const c = sample()
+    const box = c.items.find((item) => item.id === "box")!
+    const { id: _id, createdAt: _created, updatedAt: _updated, market: _market, priceHistory: _history, purchases: _purchases, ...input } = box
+    updateItem(c, "box", { ...input, portfolioId: "bin-2" }, "2026-06-01T00:00:00.000Z")
+    expect(c.items.find((item) => item.id === "box")).toMatchObject({ portfolioId: "bin-2", quantity: 2 })
+  })
+
+  test("part of one purchase moves on its own and keeps what was paid", () => {
+    const c = sample()
+    const now = "2026-06-01T00:00:00.000Z"
+    addPurchase(c, "box", { date: "2026-05-01", quantity: 2, price: 200, note: "later" }, now)
+    const early = c.items.find((item) => item.id === "box")!.purchases.find((purchase) => purchase.price === 140)!
+    early.note = "shop"
+    expect(() => movePurchase(c, "box", early.id, "bin-2", 3, now, "too-many")).toThrow("how many")
+    const moved = movePurchase(c, "box", early.id, "bin-2", 1, now, "lot-moved")
+    expect(moved).toMatchObject({ id: "lot-moved", portfolioId: "bin-2", quantity: 1, purchasePrice: 140 })
+    expect(moved.purchases).toEqual([expect.objectContaining({ date: "2026-01-01", quantity: 1, price: 140, note: "shop" })])
+    const left = c.items.find((item) => item.id === "box")!
+    expect(left).toMatchObject({ portfolioId: "bin-1", quantity: 3 })
+    expect(left.purchases.find((purchase) => purchase.price === 140)).toMatchObject({ quantity: 1, note: "shop", date: "2026-01-01" })
+    expect(left.purchases.find((purchase) => purchase.price === 200)).toMatchObject({ quantity: 2, note: "later", date: "2026-05-01" })
+  })
+
+  test("a whole purchase joins the same product and keeps its own lot", () => {
+    const c = sample()
+    const now = "2026-06-01T00:00:00.000Z"
+    addPurchase(c, "box", { date: "2026-05-01", quantity: 2, price: 200, note: "later" }, now)
+    const copy = parseItemInput(c, {
+      kind: "sealed",
+      name: "Evolving Skies",
+      portfolioId: "bin-2",
+      quantity: "1",
+      purchasePrice: "90",
+    })
+    addItem(c, copy, "already", now)
+    const later = c.items.find((item) => item.id === "box")!.purchases.find((purchase) => purchase.note === "later")!
+    movePurchase(c, "box", later.id, "bin-2", 2, now, "unused")
+    const source = c.items.find((item) => item.id === "box")!
+    const dest = c.items.find((item) => item.id === "already")!
+    expect(source.purchases.map((purchase) => purchase.price)).toEqual([140])
+    expect(source.quantity).toBe(2)
+    expect(dest.quantity).toBe(3)
+    expect(dest.purchases).toEqual(
+      expect.arrayContaining([expect.objectContaining({ date: "2026-05-01", quantity: 2, price: 200, note: "later" })]),
+    )
+  })
+
+  test("moving a slab's only purchase keeps the grade on that slab", () => {
+    const c = sample()
+    const purchase = c.items.find((item) => item.id === "slab")!.purchases[0]
+    const moved = movePurchase(c, "slab", purchase.id, "bin-1", 1, "2026-06-01T00:00:00.000Z", "unused")
+    expect(moved).toMatchObject({ id: "slab", portfolioId: "bin-1", grader: "PSA", grade: "10", quantity: 1 })
+  })
+
+  test("a slab moves as its own row", () => {
+    const c = sample()
+    const moved = moveCopies(c, "slab", "bin-1", 1, "2026-06-01T00:00:00.000Z", "unused")
+    expect(moved).toMatchObject({ id: "slab", portfolioId: "bin-1", quantity: 1 })
+    expect(() => moveCopies(c, "slab", "bin-1", 1, "2026-06-01T00:00:00.000Z", "unused")).toThrow("already stored")
   })
 
   test("a removed item can be restored once", () => {

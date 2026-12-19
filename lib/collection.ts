@@ -1,3 +1,4 @@
+import { binderFromRaw } from "./binder"
 import { changeCount, costOf, nextPurchaseId, syncPurchases, withPurchases } from "./lots"
 import { normalizeSettings } from "./msrp"
 import { isSealedId } from "./sealed"
@@ -25,8 +26,11 @@ export function emptyCollection(): Collection {
 
 // Collections saved before live prices existed lack the pricing fields.
 export function normalizeCollection(raw: Partial<Collection>): Collection {
-  return {
-    portfolios: Array.isArray(raw.portfolios) ? raw.portfolios : [],
+  return keepBindersToSingles({
+    portfolios: (Array.isArray(raw.portfolios) ? raw.portfolios : []).map((portfolio) => {
+      const binder = normalizeStoredBinder(portfolio.binder)
+      return binder ? { ...portfolio, binder } : { ...portfolio, binder: undefined }
+    }),
     items: (Array.isArray(raw.items) ? raw.items : []).map((item) =>
       withPurchases({
         ...item,
@@ -39,7 +43,34 @@ export function normalizeCollection(raw: Partial<Collection>): Collection {
     ),
     pricesRefreshedAt: raw.pricesRefreshedAt ?? null,
     settings: normalizeSettings(raw.settings),
+  })
+}
+
+// Binders hold raw cards only: a slab doesn't fit a pocket and sealed product sits on the shelf.
+export const BINDER_ONLY_SINGLES = "Graded cards and sealed product can't go in a binder. Binders hold raw singles only."
+
+export function fitsBinder(kind: Item["kind"]) {
+  return kind === "card"
+}
+
+function assertFits(collection: Collection, kind: Item["kind"], portfolioId: string) {
+  const place = collection.portfolios.find((portfolio) => portfolio.id === portfolioId)
+  if (place?.binder && !fitsBinder(kind)) throw new CollectionError(BINDER_ONLY_SINGLES)
+}
+
+// Anything graded or sealed that was filed in a binder before that rule moves out to the place
+// the binder sits in, and leaves its pocket.
+function keepBindersToSingles(collection: Collection): Collection {
+  const byId = new Map(collection.portfolios.map((portfolio) => [portfolio.id, portfolio]))
+  for (const item of collection.items) {
+    const binder = byId.get(item.portfolioId)
+    if (!binder?.binder || fitsBinder(item.kind)) continue
+    let home = binder.parentId ? byId.get(binder.parentId) : undefined
+    while (home?.binder) home = home.parentId ? byId.get(home.parentId) : undefined
+    binder.binder = { ...binder.binder, slots: binder.binder.slots.filter((slot) => slot !== item.id) }
+    if (home) item.portfolioId = home.id
   }
+  return collection
 }
 
 export function descendantIds(collection: Collection, id: string): string[] {
@@ -220,6 +251,7 @@ export function addItem(
   id: string,
   now: string
 ): Item {
+  assertFits(collection, input.kind, input.portfolioId)
   const purchase: Purchase = {
     id: "p1",
     date: bought || now.slice(0, 10),
@@ -239,17 +271,21 @@ export function updateItem(
   now: string
 ): Item {
   const item = findItem(collection, id)
+  assertFits(collection, input.kind, input.portfolioId)
   if (item.cardId !== input.cardId) {
     item.market = null
     item.priceHistory = []
   }
-  const { bought, quantity, purchasePrice, ...details } = input
+  const { bought, quantity, purchasePrice, portfolioId, ...details } = input
+  const previousPortfolio = item.portfolioId
   Object.assign(item, details, { updatedAt: now })
   // With one purchase the form edits it; with more, they're changed one by one on the card.
   if (item.purchases.length === 1) {
     Object.assign(item.purchases[0], { quantity, price: purchasePrice }, bought === undefined ? {} : { date: bought })
   }
-  return syncPurchases(item)
+  syncPurchases(item)
+  if (portfolioId === previousPortfolio) return item
+  return moveCopies(collection, item.id, portfolioId, item.quantity, now, `${item.id}-moved`)
 }
 
 export function setQuantity(
@@ -265,6 +301,132 @@ export function setQuantity(
   changeCount(item, quantity, now.slice(0, 10))
   item.updatedAt = now
   return item
+}
+
+// Pulls copies off the newest purchases first, the same order a sale uses.
+function takeCopies(item: Item, quantity: number): Purchase[] {
+  let left = quantity
+  const taken: Purchase[] = []
+  for (let i = item.purchases.length - 1; i >= 0 && left > 0; i--) {
+    const lot = item.purchases[i]
+    const count = Math.min(lot.quantity, left)
+    if (count <= 0) continue
+    taken.unshift({ ...lot, quantity: count })
+    lot.quantity -= count
+    left -= count
+  }
+  const held = item.purchases.filter((purchase) => purchase.quantity > 0)
+  item.purchases = held.length ? held : item.purchases.slice(0, 1)
+  return taken
+}
+
+function placeOf(collection: Collection, source: Item, portfolioId: string) {
+  const key = productKey({ ...source, portfolioId })
+  if (key === null) return undefined
+  return collection.items.find((item) => item.id !== source.id && productKey(item) === key)
+}
+
+// Moves copies into another portfolio, folder, or bin. A whole row just changes place, or
+// folds into the same product already stored there. A partial stack splits its newest
+// purchases onto a new row, or onto that same product.
+export function moveCopies(
+  collection: Collection,
+  itemId: string,
+  destinationId: string,
+  quantity: number,
+  now: string,
+  newId: string
+): Item {
+  const source = findItem(collection, itemId)
+  if (!collection.portfolios.some((portfolio) => portfolio.id === destinationId)) {
+    throw new CollectionError("Choose a portfolio, folder, or bin.")
+  }
+  if (source.portfolioId === destinationId) throw new CollectionError("It's already stored there.")
+  assertFits(collection, source.kind, destinationId)
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > source.quantity) {
+    throw new CollectionError("Choose how many copies to move.")
+  }
+  if (quantity === source.quantity) {
+    const existing = placeOf(collection, source, destinationId)
+    if (existing) return mergeInto(collection, existing, source, now)
+    source.portfolioId = destinationId
+    source.updatedAt = now
+    return source
+  }
+  const taken = takeCopies(source, quantity).map((purchase, index) => ({ ...purchase, id: `p${index + 1}` }))
+  source.updatedAt = now
+  syncPurchases(source)
+  const existing = placeOf(collection, source, destinationId)
+  if (existing) {
+    for (const purchase of taken) existing.purchases.push({ ...purchase, id: nextPurchaseId(existing) })
+    existing.updatedAt = now
+    return syncPurchases(existing)
+  }
+  const created: Item = {
+    ...source,
+    id: newId,
+    portfolioId: destinationId,
+    purchases: taken,
+    createdAt: now,
+    updatedAt: now,
+  }
+  collection.items.push(created)
+  return syncPurchases(created)
+}
+
+// Moves one purchase, or some of its copies, without touching the product's other lots.
+// The date, price, and note stay with those copies. Grade and condition stay with the product.
+export function movePurchase(
+  collection: Collection,
+  itemId: string,
+  purchaseId: string,
+  destinationId: string,
+  quantity: number,
+  now: string,
+  newId: string
+): Item {
+  const source = findItem(collection, itemId)
+  if (!collection.portfolios.some((portfolio) => portfolio.id === destinationId)) {
+    throw new CollectionError("Choose a portfolio, folder, or bin.")
+  }
+  if (source.portfolioId === destinationId) throw new CollectionError("It's already stored there.")
+  assertFits(collection, source.kind, destinationId)
+  const purchase = source.purchases.find((entry) => entry.id === purchaseId && entry.quantity > 0)
+  if (!purchase) throw new CollectionError("That purchase no longer exists.")
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > purchase.quantity) {
+    throw new CollectionError("Choose how many copies to move.")
+  }
+  const held = source.purchases.filter((entry) => entry.quantity > 0)
+  if (quantity === source.quantity && held.length === 1) {
+    return moveCopies(collection, itemId, destinationId, quantity, now, newId)
+  }
+  const lot: Purchase = {
+    id: purchase.id,
+    date: purchase.date,
+    quantity,
+    price: purchase.price,
+    note: purchase.note,
+  }
+  purchase.quantity -= quantity
+  source.purchases = source.purchases.filter((entry) => entry.quantity > 0)
+  source.updatedAt = now
+  syncPurchases(source)
+  const existing = placeOf(collection, source, destinationId)
+  if (existing) {
+    existing.purchases.push({ ...lot, id: nextPurchaseId(existing) })
+    existing.updatedAt = now
+    return syncPurchases(existing)
+  }
+  const created: Item = {
+    ...source,
+    id: newId,
+    portfolioId: destinationId,
+    purchases: [lot],
+    createdAt: now,
+    updatedAt: now,
+  }
+  collection.items.push(created)
+  return syncPurchases(created)
 }
 
 // --- Purchases -----------------------------------------------------------------------------------
@@ -397,11 +559,16 @@ export function findPortfolio(collection: Collection, id: string): Portfolio {
   return portfolio
 }
 
+function normalizeStoredBinder(value: unknown) {
+  if (value == null) return undefined
+  return binderFromRaw({ binder: JSON.stringify(value) }) ?? undefined
+}
+
 export function parsePortfolioInput(
   collection: Collection,
   raw: Record<string, unknown>,
   selfId?: string
-): Pick<Portfolio, "name" | "description" | "parentId"> {
+): Pick<Portfolio, "name" | "description" | "parentId" | "binder"> {
   const name = text(raw.name, 80)
   if (!name) throw new CollectionError("Give the portfolio a name.")
   const parent = text(raw.parentId)
@@ -415,12 +582,13 @@ export function parsePortfolioInput(
       throw new CollectionError("A portfolio can't go inside itself.")
     }
   }
-  return { name, description: text(raw.description, 500), parentId }
+  const binder = raw.place === "binder" || raw.grid != null || raw.binder != null ? binderFromRaw(raw, name) : undefined
+  return { name, description: text(raw.description, 500), parentId, ...(binder ? { binder } : {}) }
 }
 
 export function addPortfolio(
   collection: Collection,
-  input: Pick<Portfolio, "name" | "description" | "parentId">,
+  input: Pick<Portfolio, "name" | "description" | "parentId" | "binder">,
   id: string,
   now: string
 ): Portfolio {
@@ -432,11 +600,37 @@ export function addPortfolio(
 export function updatePortfolio(
   collection: Collection,
   id: string,
-  input: Pick<Portfolio, "name" | "description" | "parentId">
+  input: Pick<Portfolio, "name" | "description" | "parentId" | "binder">
 ): Portfolio {
   const portfolio = findPortfolio(collection, id)
-  Object.assign(portfolio, input)
+  const { binder, ...details } = input
+  Object.assign(portfolio, details)
+  if (binder) portfolio.binder = binder
   return portfolio
+}
+
+export function fileInBinder(collection: Collection, binderId: string, itemId: string, now: string, newId: string): Item {
+  const binder = findPortfolio(collection, binderId)
+  if (!binder.binder) throw new CollectionError("That isn't a binder.")
+  const source = findItem(collection, itemId)
+  if (!fitsBinder(source.kind)) throw new CollectionError(BINDER_ONLY_SINGLES)
+  const filed =
+    source.portfolioId === binderId
+      ? source
+      : moveCopies(collection, itemId, binderId, source.quantity > 1 ? 1 : source.quantity, now, newId)
+  if (!binder.binder.slots.includes(filed.id)) binder.binder.slots = [...binder.binder.slots, filed.id]
+  return filed
+}
+
+export function fileSingles(collection: Collection, binderId: string, ids: string[], now: string) {
+  let filed = 0
+  for (const id of ids) {
+    const item = collection.items.find((entry) => entry.id === id)
+    if (!item || !fitsBinder(item.kind) || item.portfolioId === binderId) continue
+    fileInBinder(collection, binderId, id, now, `${id}-binder-${filed}`)
+    filed += 1
+  }
+  return filed
 }
 
 export function removePortfolio(collection: Collection, id: string): Portfolio {

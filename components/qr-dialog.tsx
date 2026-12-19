@@ -11,12 +11,24 @@ import {
   DialogTrigger,
 } from "@ui-sdk/react/dialog"
 import { toast } from "@ui-sdk/react/toast"
-import { CopyIcon, DownloadIcon, PrinterIcon, QrCodeIcon, XIcon } from "lucide-react"
+import { CopyIcon, DownloadIcon, PrinterIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import type { Portfolio } from "@/lib/types"
 import { QrCode, qrSvg, usePortfolioUrl } from "./qr"
 
-export function QrDialog({ portfolio, path }: { portfolio: Portfolio; path: string }) {
+export function QrDialog({
+  portfolio,
+  path,
+  open,
+  onOpenChange,
+  hideTrigger = false,
+}: {
+  portfolio: Portfolio
+  path: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
+}) {
   const url = usePortfolioUrl(portfolio.id)
 
   async function download() {
@@ -36,18 +48,19 @@ export function QrDialog({ portfolio, path }: { portfolio: Portfolio; path: stri
   }
 
   return (
-    <Dialog presentation="auto">
-      <DialogTrigger>
-        <QrCodeIcon aria-hidden="true" />
-        QR code
-      </DialogTrigger>
-      <DialogBackdrop />
-      <DialogContent className="sm:w-[24rem]">
+    <Dialog presentation="auto" {...(open === undefined ? {} : { open, onOpenChange })}>
+      {hideTrigger ? null : (
+        <DialogTrigger className="tui-text-btn" aria-label={`QR code for ${portfolio.name}`}>
+          QR code
+        </DialogTrigger>
+      )}
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent className="tui-sheet">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <DialogTitle>QR code for {portfolio.name}</DialogTitle>
             <DialogDescription>
-              Stick it on the bin. Scanning it opens this portfolio, ready to
+              Stick it on the place. Scanning it opens this collection, folder, or bin, ready to
               add or remove items.
             </DialogDescription>
           </div>

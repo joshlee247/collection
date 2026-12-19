@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
+import { readKeyAllows } from "./lib/llm-access"
 import { authConfig, SESSION_COOKIE, verifyToken } from "./lib/session"
 
 export async function proxy(request: NextRequest) {
@@ -7,6 +8,8 @@ export async function proxy(request: NextRequest) {
   if (await verifyToken(request.cookies.get(SESSION_COOKIE)?.value, config.secret, Date.now())) {
     return NextResponse.next()
   }
+  // The read-only LLM exports also open with the read key.
+  if (readKeyAllows(request.nextUrl)) return NextResponse.next()
   const { pathname, search } = request.nextUrl
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 })

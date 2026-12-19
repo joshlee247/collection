@@ -146,7 +146,7 @@ export function buildSearchQuery(text: string) {
   return [name, ...parts].join(" ")
 }
 
-function valueOn(history: PricePoint[], date: string) {
+export function valueOn(history: PricePoint[], date: string) {
   let found: number | null = null
   for (const point of history) {
     if (point.date <= date) found = point.market

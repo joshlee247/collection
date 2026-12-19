@@ -1,3 +1,4 @@
+import { normalizeBinder } from "./binder"
 import { withPurchases } from "./lots"
 import { normalizeSettings } from "./msrp"
 import type { Collection, Item, Portfolio } from "./types"
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS items (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE items ADD COLUMN IF NOT EXISTS purchases jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS binder jsonb;
 CREATE INDEX IF NOT EXISTS items_portfolio_id ON items (portfolio_id);
 CREATE INDEX IF NOT EXISTS items_card_id ON items (card_id) WHERE card_id <> '';
 CREATE TABLE IF NOT EXISTS app_meta (
@@ -63,12 +65,14 @@ const json = <T>(value: unknown, fallback: T): T =>
   value === null || value === undefined ? fallback : typeof value === "string" ? JSON.parse(value) : (value as T)
 
 function toPortfolio(row: Record<string, unknown>): Portfolio {
+  const binder = normalizeBinder(json(row.binder, null))
   return {
     id: String(row.id),
     name: String(row.name),
     description: String(row.description ?? ""),
     parentId: row.parent_id === null ? null : String(row.parent_id),
     createdAt: iso(row.created_at),
+    ...(binder ? { binder } : {}),
   }
 }
 
@@ -119,9 +123,9 @@ export async function loadCollection(db: Queryable): Promise<Collection> {
 
 async function upsertPortfolio(db: Queryable, p: Portfolio) {
   await db.query(
-    `INSERT INTO portfolios (id, name, description, parent_id, created_at) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, parent_id = EXCLUDED.parent_id`,
-    [p.id, p.name, p.description, p.parentId, p.createdAt]
+    `INSERT INTO portfolios (id, name, description, parent_id, created_at, binder) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, parent_id = EXCLUDED.parent_id, binder = EXCLUDED.binder`,
+    [p.id, p.name, p.description, p.parentId, p.createdAt, p.binder ? JSON.stringify(p.binder) : null]
   )
 }
 

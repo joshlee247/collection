@@ -15,7 +15,7 @@ import { formatMoney, itemDetail, unitValue } from "@/lib/format"
 import { costOf } from "@/lib/lots"
 import type { LocatedItem } from "@/lib/queries"
 import { followsMarket, variantLabel } from "@/lib/pricing"
-import { KIND_LABELS, type Item } from "@/lib/types"
+import { KIND_LABELS, type Item, type Purchase } from "@/lib/types"
 import { Change, cx } from "./card"
 import { useDialogs, type ViewerPayload } from "./dialogs-context"
 import { removeWithUndo } from "./item-row"
@@ -78,13 +78,23 @@ function MarketPanel({ item }: { item: Item }) {
   )
 }
 
-export function CardViewer({ items }: { items: LocatedItem[] }) {
+export function CardViewer({
+  items,
+  onMovePurchase,
+  onMove,
+  onSale,
+}: {
+  items: LocatedItem[]
+  onMovePurchase?: (item: LocatedItem, purchase: Purchase) => void
+  onMove?: (item: LocatedItem) => void
+  onSale?: (item: LocatedItem) => void
+}) {
   const { viewer, item: editor } = useDialogs()
 
   return (
     <Dialog controller={viewer} presentation="auto">
-      <DialogBackdrop />
-      <DialogContent<ViewerPayload> keepMounted className="viewer">
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent<ViewerPayload> keepMounted className="viewer tui-sheet">
         {(state) => {
           const item = items.find((entry) => entry.id === state.payload?.itemId)
           if (!item) {
@@ -170,14 +180,41 @@ export function CardViewer({ items }: { items: LocatedItem[] }) {
                       <Figure label="Language">{item.language || "English"}</Figure>
                     </dl>
 
-                    <PurchaseList key={item.id} item={item} />
+                    <PurchaseList
+                      key={item.id}
+                      item={item}
+                      onMove={onMovePurchase ? (purchase) => onMovePurchase(item, purchase) : undefined}
+                      moveFrom="from this card"
+                    />
 
                     {item.market && <MarketPanel item={item} />}
 
                     {item.notes && <p className="m-0 text-sm text-muted-fg">{item.notes}</p>}
 
                     <div className="mt-auto flex flex-wrap items-center justify-end gap-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {onMove && (
+                          <Button
+                            aria-label={`Move ${item.name} from this card`}
+                            onClick={() => {
+                              viewer.close()
+                              onMove(item)
+                            }}
+                          >
+                            Move
+                          </Button>
+                        )}
+                        {onSale && (
+                          <Button
+                            aria-label={`Sell ${item.name} from this card`}
+                            onClick={() => {
+                              viewer.close()
+                              onSale(item)
+                            }}
+                          >
+                            Sell
+                          </Button>
+                        )}
                         <Button
                           onClick={() => {
                             viewer.close()

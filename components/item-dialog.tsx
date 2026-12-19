@@ -61,14 +61,15 @@ export function ItemDialog({
         if (open) setSession((value) => value + 1)
       }}
     >
-      <DialogBackdrop />
-      <DialogContent<ItemPayload> keepMounted className="sm:w-[40rem]">
+      <DialogBackdrop className="tui-backdrop" />
+      <DialogContent<ItemPayload> keepMounted className="tui-sheet tui-sheet-wide">
         {(state) => (
           <ItemForm
             key={session}
             item={state.payload?.item}
             settings={settings}
-            portfolioId={state.payload?.portfolioId ?? options[0]?.value}
+            portfolioId={state.payload?.portfolioId ?? options.find((option) => !option.binder)?.value ?? options[0]?.value}
+            initialKind={state.payload?.kind}
             options={options}
             onSaved={() => controller.close()}
           />
@@ -109,17 +110,19 @@ type Prefill = Partial<
 export function ItemForm({
   item,
   portfolioId,
+  initialKind,
   options,
   settings: initialSettings = DEFAULT_SETTINGS,
   onSaved,
 }: {
   item?: Item
   portfolioId?: string
+  initialKind?: ItemKind
   options: PortfolioOption[]
   settings?: PurchaseSettings
   onSaved: () => void
 }) {
-  const [kind, setKind] = useState<ItemKind>(item?.kind ?? "card")
+  const [kind, setKind] = useState<ItemKind>(item?.kind ?? initialKind ?? "card")
   const [link, setLinked] = useState<Linked | null>(() => linkedFrom(item))
   // A card link doesn't apply to sealed product and the other way round.
   const linked = link && isSealedId(link.id) === (kind === "sealed") ? link : null
@@ -138,6 +141,9 @@ export function ItemForm({
   const several = purchases.length > 1
   const value = <K extends keyof Prefill>(key: K) => (key in prefill ? prefill[key] : item?.[key])
   const followsLive = kind !== "graded" && Boolean(linked) && live
+  // Binders hold raw singles, so a slab or sealed product can't be stored in one.
+  const places = kind === "card" ? options : options.filter((option) => !option.binder)
+  const home = item?.portfolioId ?? portfolioId
 
   function linkProduct(product: SealedResult) {
     setLinked({
@@ -215,7 +221,7 @@ export function ItemForm({
               ? several
                 ? "Update the details or where it's stored."
                 : "Update the details, quantity or where it's stored."
-              : "A raw card, a graded slab or a sealed product."}
+              : "Choose a raw card, a graded slab, or a sealed product, then where it lives."}
           </DialogDescription>
         </div>
         <DialogClose aria-label="Close" className="shrink-0">
@@ -409,10 +415,16 @@ export function ItemForm({
           )}
 
           <SelectField
+            key={kind === "card" ? "any" : "no-binders"}
             label="Stored in"
             name="portfolioId"
-            options={options}
-            defaultValue={item?.portfolioId ?? portfolioId}
+            options={places}
+            defaultValue={places.some((option) => option.value === home) ? home : places[0]?.value}
+            description={
+              kind === "card"
+                ? "Collection, folder, bin, or binder. The whole stack moves, and joins the same product if it's already there."
+                : "Collection, folder, or bin. Graded cards and sealed product don't go in binders."
+            }
             required
           />
 

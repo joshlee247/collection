@@ -10,7 +10,7 @@ export function DashboardActions({ canAddItem }: { canAddItem: boolean }) {
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => dialogs.portfolio.open({ payload: { parentId: null } })}>
         <FolderPlusIcon aria-hidden="true" />
-        New portfolio
+        New collection
       </Button>
       {canAddItem && (
         <Button onClick={() => dialogs.item.open({ payload: {} })}>

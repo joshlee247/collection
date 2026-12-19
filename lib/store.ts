@@ -61,6 +61,14 @@ function getStore(): Store {
   return (store = fileStore())
 }
 
+// For the read-only exports (the LLM report): the route checks access itself, since a read key
+// can stand in for a signed-in session there.
+export async function readCollectionChecked(allowed: () => Promise<boolean>): Promise<Collection | null> {
+  await connection()
+  if (!(await allowed())) return null
+  return getStore().read()
+}
+
 export async function readCollection(): Promise<Collection> {
   await connection()
   await requireSession()

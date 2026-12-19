@@ -251,8 +251,12 @@ a[data-slot="button"] {
 
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"] {
-  border-color: var(--ui-border);
-  background: var(--card);
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  background: #050505;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-shadow: none;
 }
 
 [data-slot="dialog-content"] {
@@ -276,6 +280,7 @@ a[data-slot="button"] {
 
 [data-slot="dialog-content"][data-presentation="sheet"] {
   width: 100%;
+  border-radius: 0;
 }
 
 [data-slot="dialog-backdrop"] {
@@ -284,14 +289,11 @@ a[data-slot="button"] {
 
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"] {
-  transition:
-    opacity 200ms ease,
-    scale 200ms ease;
+  transition: opacity 160ms ease;
 
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
-    scale: 0.97;
   }
 }
 
@@ -310,17 +312,23 @@ a[data-slot="button"] {
 }
 
 [data-slot="menu-content"],
-[data-slot="select-content"] {
-  border-color: var(--ui-border);
-  background: var(--card);
+[data-slot="select-content"],
+[data-slot="popover-content"] {
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  background: #050505;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-shadow: none;
 }
 
 [data-slot="toast"] {
-  border-color: oklch(0.37 0.01 286 / 0.5);
-  border-radius: 999px;
-  background: oklch(0.21 0.006 286 / 0.85);
-  backdrop-filter: blur(8px);
-  font-size: var(--ui-font-size);
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  background: #050505;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
 }
 
 [data-slot="switch"][data-checked] {
@@ -438,8 +446,60 @@ a[data-slot="button"] {
 
 .slab-3d__body {
   transform-style: preserve-3d;
-  transform: rotateX(var(--rx, -6deg)) rotateY(var(--ry, -18deg));
+  transform: scale(var(--zoom, 1)) rotateX(var(--rx, -6deg)) rotateY(var(--ry, -18deg));
   will-change: transform;
+}
+
+.slab-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-top: 10px;
+  border: 1px solid #3a3a3a;
+  background: #000;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tui-screen .slab-zoom-btn[data-slot="button"],
+.slab-zoom-btn[data-slot="button"] {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  color: #ededed;
+  font: inherit;
+  font-size: 13px;
+}
+
+.tui-screen .slab-zoom-btn[data-slot="button"]:hover:not([data-disabled]),
+.slab-zoom-btn[data-slot="button"]:hover:not([data-disabled]) {
+  background: #161616;
+  color: #fff;
+}
+
+.tui-screen .slab-zoom-reset[data-slot="button"],
+.slab-zoom-reset[data-slot="button"] {
+  min-width: 3.4rem;
+  border-right: 1px solid #3a3a3a;
+  border-left: 1px solid #3a3a3a;
+  color: #fff;
+}
+
+.tui-screen .slab-zoom-compact .slab-zoom-btn[data-slot="button"],
+.slab-zoom-compact .slab-zoom-btn[data-slot="button"] {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+}
+
+@media (max-width: 720px) {
+  .tui-screen .slab-zoom-btn[data-slot="button"],
+  .slab-zoom-btn[data-slot="button"] {
+    min-width: 44px;
+    height: 44px;
+  }
 }
 
 .slab-3d__face {
@@ -545,7 +605,7 @@ a[data-slot="button"] {
 .search-results {
   &[data-presentation="popover"] {
     width: var(--anchor-width);
-    max-width: calc(100vw - 2rem);
+    max-width: calc(100% - 2rem);
     max-height: min(22rem, var(--available-height));
   }
 
@@ -585,7 +645,2788 @@ a[data-slot="button"] {
   }
 }
 
+.tui-bar {
+  background: #000;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tui-screen {
+  --tui-line: #2a2a2a;
+  --tui-muted: #9a9a9a;
+  --tui-green: #3dd68c;
+  --tui-red: #ff5d5d;
+  --tui-cyan: #3ee0ff;
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100dvh;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  background: #000;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 8px;
+}
+
+.tui-window {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #303030;
+  background: #000;
+}
+
+.tui-screen [data-slot="tabs"] {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tui-titlebar,
+.tui-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--tui-line);
+}
+
+.tui-status {
+  border-top: 1px solid var(--tui-line);
+  border-bottom: 0;
+  color: var(--tui-muted);
+  font-size: 12px;
+}
+
+.tui-dots {
+  display: inline-flex;
+  gap: 6px;
+
+  & i {
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  & i:nth-child(1) { background: #ff5f57; }
+  & i:nth-child(2) { background: #febc2e; }
+  & i:nth-child(3) { background: #28c840; }
+}
+
+.tui-brand {
+  margin: 0;
+  min-width: 0;
+  color: #fff;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+
+  & a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  & a:hover { text-decoration: underline; }
+}
+
+.tui-screen [data-slot="tabs-list"] {
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tui-screen [data-slot="tabs-tab"] {
+  height: auto;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tui-muted);
+  font-size: 13px;
+  text-transform: lowercase;
+}
+
+.tui-screen [data-slot="tabs-tab"][data-selected] {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 -1px 0 #fff;
+}
+
+.tui-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tui-scope { color: var(--tui-muted); }
+
+.tui-screen :is([data-slot="button"], [data-slot="dialog-trigger"], [data-slot="dialog-close"], [data-slot="menu-trigger"]) {
+  height: auto;
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tui-search[data-slot="dialog-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding-inline: 8px;
+  border: 1px solid #3a3a3a;
+  background: #050505;
+  color: var(--tui-muted);
+}
+
+.tui-add[data-slot="button"] {
+  height: 26px;
+  padding-inline: 10px;
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.tui-add[data-slot="button"]:hover:not([data-disabled]) {
+  background: #e8e8e8;
+  color: #000;
+}
+
+.tui-quiet[data-slot="menu-trigger"],
+.tui-text-btn[data-slot="button"],
+.tui-text-btn[data-slot="dialog-close"],
+.tui-mini[data-slot="button"] {
+  border-color: transparent;
+  background: transparent;
+  color: #d0d0d0;
+}
+
+.tui-text-btn[data-slot="button"]:hover:not([data-disabled]),
+.tui-mini[data-slot="button"]:hover:not([data-disabled]) {
+  background: #161616;
+  color: #fff;
+}
+
+.tui-mini[data-slot="button"] {
+  width: 22px;
+  padding: 0;
+}
+
+.tui-qr [data-slot="dialog-trigger"] {
+  height: 26px;
+  border-color: transparent;
+  background: transparent;
+  color: #d0d0d0;
+  text-transform: lowercase;
+}
+
+.tui-qr svg { display: none; }
+
+.tui-body {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+.tui-body [data-slot="tabs-panel"][data-selected] {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.tui-overview { flex: 1; min-height: min-content; }
+.tui-vault,
+.tui-sets { flex: 1; min-height: 0; }
+
+.tui-panel {
+  border: 1px solid var(--tui-line);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.tui-panel h2,
+.tui-panel h3 {
+  margin: 0;
+  color: #f3f3f3;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tui-panel-head,
+.tui-value-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tui-kicker,
+.tui-dim { color: var(--tui-muted); }
+
+.tui-kicker { margin: 8px 0 0; }
+
+.tui-hero {
+  margin: 8px 0 0;
+  color: #fff;
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.tui-cursor {
+  display: inline-block;
+  width: 0.45ch;
+  height: 0.78em;
+  margin-left: 3px;
+  background: #fff;
+  vertical-align: -2px;
+  animation: tui-blink 1.05s steps(1) infinite;
+}
+
+@keyframes tui-blink {
+  50% { opacity: 0; }
+}
+
+.tui-gain { color: var(--tui-green); }
+.tui-loss { color: var(--tui-red); }
+
+.tui-value-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.tui-screen [data-slot="segmented-control"] {
+  position: relative;
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  isolation: isolate;
+}
+
+.tui-screen [data-slot="segmented-control-indicator"] {
+  position: absolute;
+  z-index: -1;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 2px;
+  background: #fff;
+}
+
+.tui-screen [data-slot="segmented-control-indicator"][data-activation-direction="none"] {
+  transition: none;
+}
+
+.tui-screen [data-slot="segmented-control-item"] {
+  position: relative;
+  z-index: 1;
+  height: auto;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--tui-muted);
+  font-size: 12px;
+  text-transform: lowercase;
+}
+
+.tui-screen [data-slot="segmented-control-item"][data-checked] {
+  color: #000;
+}
+
+/* Singles, graded and sealed: one strip under the title bar that scopes every view. */
+.tui-sections {
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--tui-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tui-sections::-webkit-scrollbar { display: none; }
+.tui-sections [data-slot="segmented-control"] { display: inline-flex; min-width: max-content; }
+.tui-sections [data-slot="segmented-control-item"] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.tui-section-name { color: inherit; font-size: 13px; }
+.tui-section-meta { opacity: 0.7; font-size: 11px; }
+
+.tui-stats {
+  display: grid;
+  margin: 0;
+  gap: 4px 16px;
+  text-align: right;
+}
+
+.tui-stats div { display: contents; }
+
+.tui-stats dt { color: var(--tui-muted); }
+.tui-stats dd { margin: 0; }
+
+.tui-chart {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  gap: 6px 8px;
+  margin-top: 16px;
+}
+
+.tui-yaxis {
+  position: relative;
+  grid-row: 1;
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-yaxis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.tui-plot {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tui-braille {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  font: inherit;
+  line-height: 1;
+  white-space: pre;
+}
+
+.tui-braille-market { color: var(--tui-cyan); }
+.tui-braille-cost { color: #6d7f96; }
+
+.tui-xaxis {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-legend {
+  display: flex;
+  grid-column: 2;
+  gap: 14px;
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+.tui-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+}
+
+.tui-swatch-market { background: var(--tui-cyan); }
+.tui-swatch-paid { background: #6d7f96; }
+
+.tui-inside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0 0;
+}
+
+.tui-inside a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.tui-inside a:hover { text-decoration: underline; }
+
+.tui-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+}
+
+.tui-overview-tree {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.tui-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.tui-side {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tui-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.tui-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--row-dot, currentColor);
+}
+
+.tui-dot-live { background: var(--tui-green); }
+
+.tui-table { display: flex; flex-direction: column; margin-top: 10px; }
+
+.tui-performer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 4.2rem 4.6rem 3rem;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 3px 0;
+  text-align: left;
+}
+
+.tui-screen .tui-performer[data-slot="button"] {
+  display: grid;
+  height: auto;
+  justify-content: stretch;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  white-space: normal;
+}
+
+.tui-performer-head { color: var(--tui-muted); font-size: 11px; }
+
+.tui-alloc { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+.tui-alloc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.tui-blocks { letter-spacing: -0.08em; line-height: 1; }
+
+.tui-grail { border-color: #e879f9; }
+
+.tui-stage {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-height: 180px;
+  margin: 8px 0;
+}
+
+.tui-stage > * { width: min(100%, 190px); }
+
+.tui-stage-inspect > * { width: min(100%, 220px); }
+
+.tui-grail-meta,
+.tui-grail-actions,
+.tui-inspect-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tui-grail-actions { margin-top: 8px; }
+
+.tui-strong { margin: 0; color: #fff; }
+
+.tui-signals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tui-signals li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tui-vault {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 100%;
+  padding: 12px;
+}
+
+.tui-ledger {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.tui-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.tui-filter { min-width: min(100%, 220px); }
+
+.tui-screen .tui-filter [data-slot="input"] {
+  height: 28px;
+  border: 0;
+  border-bottom: 1px solid #333;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+}
+
+.tui-count { margin: 0 0 0 auto; color: var(--tui-muted); }
+
+.tui-nested { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+
+.tui-ledger-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(8rem, 1.7fr) minmax(6rem, 1fr) 2.6rem 6.2rem 6.2rem 5.2rem 3.2rem;
+  gap: 8px;
+  align-items: center;
+}
+
+.tui-ledger-head {
+  padding: 6px 8px;
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-screen [data-slot="listbox"].tui-ledger-list {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-height: calc(100dvh - 180px);
+  flex-direction: column;
+  align-items: stretch;
+  overflow: auto;
+  outline: none;
+}
+
+.tui-screen [data-slot="listbox-item"].tui-ledger-grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 0;
+  color: #e8e8e8;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tui-row { --row-set: var(--set); --row-dot: var(--dot); --row-gain: var(--gain); }
+.tui-row .tui-set { color: var(--row-set); }
+.tui-row .tui-gain-cell { color: var(--row-gain); }
+
+.tui-screen [data-slot="listbox-item"]:hover:not([data-selected]) { background: #141414; }
+
+.tui-screen [data-slot="listbox-item"][data-selected] {
+  --row-set: #000;
+  --row-dot: #111;
+  --row-gain: #111;
+  background: #fff;
+  color: #000;
+}
+
+.tui-screen [data-slot="listbox-item"]:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: -1px;
+}
+
+.tui-inspect {
+  display: flex;
+  max-height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+
+.tui-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.tui-tag {
+  border: 1px solid #333;
+  padding: 1px 6px;
+  color: #d0d0d0;
+  font-size: 11px;
+  text-transform: lowercase;
+}
+
+.tui-inspect-name h3 { font-size: 16px; }
+
+.tui-inspect-price {
+  margin: 0;
+  color: #fff;
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.tui-spark {
+  margin: 6px 0 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--tui-cyan);
+  font: inherit;
+  line-height: 1;
+  white-space: pre;
+}
+
+.tui-lots {
+  min-width: 0;
+}
+
+.tui-lots h3 {
+  margin: 8px 0 0;
+  color: var(--tui-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tui-lots ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tui-lot,
+.tui-purchase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 4px 0;
+  border-top: 1px solid #2a2a2a;
+}
+
+.tui-lot-meta {
+  min-width: 0;
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}
+
+.tui-purchase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.tui-lot-form {
+  display: flex;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid #333;
+  background: #000;
+  padding: 12px;
+}
+
+.tui-details {
+  display: grid;
+  margin: 0;
+  gap: 4px;
+}
+
+.tui-details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tui-details dt { color: var(--tui-muted); }
+.tui-details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.tui-inspect-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: auto; }
+
+.tui-sets {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+}
+
+.tui-exp {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.tui-exp-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 2rem minmax(0, 1.5fr) 2.4rem 7rem 5.4rem 5.2rem;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.tui-exp-head { color: var(--tui-muted); font-size: 11px; }
+
+.tui-eras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 14px 0 0;
+}
+
+.tui-set-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-content: start;
+}
+
+.tui-set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid;
+  padding: 10px;
+  background: #050505;
+}
+
+.tui-set-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tui-set-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: lowercase;
+}
+
+.tui-set-value { margin: 0; color: #fff; font-size: 22px; }
+
+.tui-set-card footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 72px;
+}
+
+.tui-thumb,
+.tui-thumb-empty {
+  width: 100%;
+  height: 72px;
+  background: #111 center / contain no-repeat;
+}
+
+.tui-thumb-empty {
+  display: grid;
+  place-items: center;
+  background: #111;
+  font-size: 20px;
+}
+
+.tui-empty { margin: 12px 0; color: var(--tui-muted); }
+
+.tui-live,
+.tui-hints,
+.tui-status-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tui-hints { gap: 12px; }
+.tui-status-value { margin-left: auto; color: #fff; }
+
+.tui-backdrop { background: #000000b8; }
+
+.tui-palette[data-slot="dialog-content"] {
+  position: relative;
+  width: min(40rem, calc(100% - 2rem));
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #eee;
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.tui-palette [data-slot="command"] { width: 100%; }
+
+.tui-shade {
+  position: absolute;
+  z-index: 0;
+  top: 10px;
+  right: 0;
+  bottom: 0;
+  left: 10px;
+  background-color: #161616;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 2px, #3a3a3a 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 2px, #3a3a3a 2px 3px);
+  pointer-events: none;
+}
+
+.tui-palette-face {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 10px);
+  margin-bottom: 10px;
+  border: 1px solid #4a4a4a;
+  background: #050505;
+}
+
+.tui-palette-head,
+.tui-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.tui-prompt { justify-content: flex-start; border-bottom: 1px solid #2a2a2a; }
+
+.tui-palette [data-slot="command-input"],
+.tui-palette input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  outline: none;
+}
+
+.tui-palette [data-slot="dialog-title"] {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tui-palette [data-slot="command-list"] {
+  max-height: min(24rem, 50dvh);
+  overflow: auto;
+  padding: 4px 0 8px;
+}
+
+.tui-palette [data-slot="command-group-label"] {
+  padding: 8px 12px 4px;
+  color: var(--tui-muted);
+  font-size: 11px;
+  text-transform: lowercase;
+}
+
+.tui-palette [data-slot="command-item"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 12px;
+  color: #eee;
+}
+
+.tui-palette [data-slot="command-item"][data-highlighted] {
+  background: #fff;
+  color: #000;
+}
+
+.tui-palette [data-slot="command-item"][data-highlighted] .tui-dim,
+.tui-palette [data-slot="command-item"][data-highlighted] .tui-gain,
+.tui-palette [data-slot="command-item"][data-highlighted] .tui-loss {
+  color: #000;
+}
+
+.tui-key {
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-palette [data-slot="command-empty"] { padding: 12px; color: var(--tui-muted); }
+
+.tui-sale[data-slot="dialog-content"] {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.tui-sale-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.tui-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 4px 8px;
+  border: 1px solid #3a3a3a;
+  color: #fff;
+}
+
+.tui-sheet [data-slot="listbox"].tui-move-list {
+  width: 100%;
+  max-width: 100%;
+  max-height: 16rem;
+  overflow: auto;
+  border: 1px solid #333;
+  border-radius: 0;
+  background: #000;
+}
+
+.tui-sheet [data-slot="listbox-item"] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 0;
+}
+
+.tui-sheet [data-slot="listbox-item"][data-selected] {
+  background: #fff;
+  color: #000;
+}
+
+@media (max-width: 980px) {
+  .tui-overview,
+  .tui-vault,
+  .tui-sets { grid-template-columns: 1fr; }
+  .tui-side { grid-column: 1; grid-row: auto; }
+  .tui-lower { grid-template-columns: 1fr; }
+  .tui-screen [data-slot="tree-label"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .tui-tree-role,
+  .tui-tree-count,
+  .tui-tree-value { display: none; }
+}
+
+@media (max-width: 720px) {
+  .tui-screen { padding: 0; }
+  .tui-window { border-width: 0; }
+  .tui-scope,
+  .tui-search-label,
+  .tui-hint-wide,
+  .tui-col-opt,
+  .tui-col-set { display: none; }
+  .tui-hero { font-size: 32px; }
+  .tui-ledger-grid { grid-template-columns: minmax(7rem, 1fr) 2.2rem 5rem 4.6rem; }
+  .tui-set-cards { grid-template-columns: 1fr; }
+  .tui-exp { overflow-x: auto; }
+  .tui-exp-row { grid-template-columns: 1.6rem minmax(7rem, 1fr) 2.2rem 6rem 4.4rem 4.6rem; min-width: 28rem; }
+  .tui-stats dd { text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tui-cursor { animation: none; }
+}
+
+.tui-sheet[data-slot="dialog-content"] {
+  --ui-radius: 0;
+  width: min(32rem, calc(100% - 2rem));
+  border-radius: 0;
+  background: #050505;
+}
+
+.tui-sheet-wide[data-slot="dialog-content"] {
+  width: min(42rem, calc(100% - 2rem));
+}
+
+.tui-sheet:not(.viewer) {
+  box-shadow: 8px 8px 0 #1c1c1c;
+}
+
+.tui-sheet [data-slot="dialog-title"],
+[data-slot="alert-dialog-title"] {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+.tui-sheet [data-slot="dialog-description"],
+[data-slot="alert-dialog-description"] {
+  color: #9a9a9a;
+  font-size: 12px;
+}
+
+.tui-sheet :is(
+  [data-slot="input"],
+  [data-slot="textarea"],
+  [data-slot="select-trigger"],
+  [data-slot="number-input"],
+  [data-slot="number-input-group"],
+  [data-slot="number-input-control"],
+  [data-slot="combobox"],
+  [data-slot="combobox-input"],
+  [data-slot="date-input"],
+  [data-slot="date-input-segment"],
+  [data-slot="input-group"]
+),
+[data-slot="alert-dialog-content"] :is([data-slot="input"], [data-slot="textarea"]) {
+  border-radius: 0;
+  border-color: #333;
+  background: #000;
+  color: #fff;
+  font-family: inherit;
+}
+
+.tui-sheet [data-slot="number-input"] {
+  /* keep the stepper from stretching into a bar */
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.tui-sheet [data-slot="number-input-group"] {
+  width: fit-content;
+  border: 1px solid #333;
+  border-radius: 0;
+  background: #000;
+}
+
+.tui-sheet [data-slot="field-label"],
+.tui-sheet [data-slot="dialog-description"] {
+  font-family: inherit;
+}
+
+.tui-sheet [data-slot="segmented-control"] {
+  position: relative;
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  isolation: isolate;
+}
+
+.tui-sheet [data-slot="segmented-control-indicator"] {
+  position: absolute;
+  z-index: -1;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 0;
+  background: #fff;
+}
+
+.tui-sheet [data-slot="segmented-control-item"] {
+  position: relative;
+  z-index: 1;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #9a9a9a;
+  font-family: inherit;
+  text-transform: lowercase;
+}
+
+.tui-sheet [data-slot="segmented-control-item"][data-checked] {
+  color: #000;
+}
+
+.tui-sheet :is([data-slot="button"], [data-slot="dialog-close"]),
+[data-slot="alert-dialog-content"] [data-slot="alert-dialog-close"] {
+  border-radius: 0;
+  border-color: #3a3a3a;
+  background: transparent;
+  color: #ddd;
+  font-family: inherit;
+}
+
+.tui-sheet [data-slot="button"][data-variant="solid"],
+[data-slot="alert-dialog-close"][value="confirm"] {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.tui-sheet [data-slot="button"][data-variant="solid"]:hover:not([data-disabled]),
+[data-slot="alert-dialog-close"][value="confirm"]:hover {
+  background: #e8e8e8;
+  color: #000;
+}
+
+[data-slot="dialog-content"].viewer {
+  width: min(60rem, calc(100% - 2rem));
+  border-radius: 0;
+  background: #000;
+  color: #ededed;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.viewer [data-slot="dialog-title"] {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tui-screen [data-slot="tree-group"] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tui-screen [data-slot="tree"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+.tui-screen [data-slot="tree-item"],
+.tui-screen [data-slot="tree-label"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.tui-screen [data-slot="tree-label"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 5.5rem 2.5rem 5.5rem max-content;
+  height: auto;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.tui-screen [data-slot="tree-label"][data-selected],
+.tui-screen [data-slot="tree-label"][data-current] {
+  background: transparent;
+  color: inherit;
+}
+
+.tui-screen [data-slot="tree-label"][data-current] .tui-tree-name {
+  text-decoration: underline;
+}
+
+.tui-tree-guide {
+  color: #6d6d6d;
+  white-space: pre;
+}
+
+.tui-tree-name {
+  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+}
+
+.tui-tree-name:hover { text-decoration: underline; }
+
+.tui-tree-role { width: 5.5rem; }
+
+.tui-tree-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.tui-places { margin: 12px; }
+
+.tui-place-strip,
+.tui-inside {
+  align-items: baseline;
+}
+
+@media (max-width: 720px) {
+  .tui-screen [data-slot="tree-label"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .tui-tree-role,
+  .tui-tree-count,
+  .tui-tree-value { display: none; }
+  .tui-sheet[data-slot="dialog-content"],
+  .tui-sheet-wide[data-slot="dialog-content"],
+  [data-slot="dialog-content"].viewer,
+  .tui-palette[data-slot="dialog-content"] {
+    width: calc(100% - 1.25rem);
+    max-width: calc(100% - 1.25rem);
+    max-height: calc(100dvh - 1.25rem);
+  }
+  .tui-ledger-grid { grid-template-columns: minmax(0, 1fr) 2.2rem 4.4rem 4.2rem; }
+}
+
 /* iOS zooms the page into any field whose text is under 16px when it's focused. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.binder-desk {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+/* The binder as a table: one row per pocket, with its actions right there. */
+.binder-desk-actions [data-slot="segmented-control"] { margin-right: 4px; border: 1px solid #333; }
+.binder-desk-actions [data-slot="segmented-control-item"] { padding: 3px 10px; }
+.tui-danger[data-slot="button"] { color: #ff8a8a; }
+.tui-danger[data-slot="button"]:hover:not([data-disabled]) { color: #ffb0b0; }
+
+.binder-table { display: flex; min-width: 0; flex-direction: column; }
+.binder-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--tui-line);
+}
+.binder-table-list { margin: 0; padding: 0; list-style: none; }
+.binder-table-row {
+  display: grid;
+  grid-template-columns: 1.25rem 3.6rem 2.4rem minmax(0, 1fr) 2.6rem 6rem 4.6rem 20.5rem;
+  gap: 4px 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 8px;
+  border-bottom: 1px solid #161616;
+}
+.binder-table-row.is-checked { background: #111; }
+.binder-table-list .binder-table-row:hover { background: #0c0c0c; }
+.binder-table-head { padding-block: 8px; border-bottom-color: var(--tui-line); color: var(--tui-muted); font-size: 11px; }
+.binder-table-num { text-align: right; font-variant-numeric: tabular-nums; }
+.binder-table-pocket { font-size: 11px; white-space: nowrap; }
+.binder-table-thumb {
+  display: block;
+  width: 2.4rem;
+  aspect-ratio: 63 / 88;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #1a1a1a;
+}
+.binder-table-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.binder-table-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.binder-table-card > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.binder-table-card .tui-dim { font-size: 11px; }
+.binder-table-card:hover .binder-table-name { text-decoration: underline; }
+.binder-table-card:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
+.binder-table-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 2px; }
+.binder-table-empty { padding: 24px 8px; }
+
+/* Page turning sits under the book, where a thumb is on a phone. */
+.binder-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+.binder-pager > span { min-width: 9.5rem; text-align: center; }
+
+.binder-desk-bar,
+.binder-desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* --- The binder on the desk: a real one, open or shut, turning its pages. --- */
+
+@font-face { font-family: "Jost"; font-weight: 600; font-display: swap; src: url("/fonts/jost-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 700; font-display: swap; src: url("/fonts/jost-latin-700-normal.woff2") format("woff2"); }
+
+/* Modelled on a Vault X Exo-Tec zip binder: one padded board, wrapped round a spine and stitched
+   round its edge, with the name heat-debossed tone on tone. A zip binder's black coil and the
+   back cover's edge show past the board on the right and bottom, and its rubber pull pokes out
+   past the top by the spine. A strap binder has no rim, softer corners and an elastic strap.
+
+   Materials are baked relief tiles (scripts/make-binder-textures.py): a shade tile that is black
+   at alpha 1 - shade, and a highlight tile that is white at alpha spec. Laid over the cover colour
+   with plain alpha they multiply and screen, so the cover needs no SVG filters or blend modes.
+   --tile is the tile's size; custom properties resolve where they're used, so cqw in them means
+   the cover's width. (On .binder-cover itself cqw would mean the page's, so its radii are in %.) */
+.binder-cover {
+  --tile: 34cqw;
+  --tex-shade: url("/images/binder/tex/exotec-shade.webp");
+  --tex-spec: url("/images/binder/tex/exotec-spec.webp");
+  --face: var(--cover, #222);
+  --spine-w: 5.6cqw;
+  --lip-t: 0cqw;
+  --lip-r: 0cqw;
+  --lip-b: 0cqw;
+  --r-in: 1.6cqw;
+  --r-out: 5cqw;
+  --thread: color-mix(in oklab, var(--face) 82%, #fff);
+  --deboss: color-mix(in oklab, var(--face) 60%, #000);
+  --deboss-lit: color-mix(in oklab, var(--face) 72%, #fff);
+  --rim: rgb(255 255 255 / 0.36);
+  --wall: rgb(0 0 0 / 0.7);
+  --pull: color-mix(in oklab, var(--face) 84%, #fff);
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 0.74;
+  overflow: visible;
+  border-radius: 1.6% 5% 5% 1.6% / 1.18% 3.7% 3.7% 1.18%;
+  color: #f5f5f5;
+}
+/* The rim is two tokens: about 0.9 / 1.0 would be razor thin, but then a zip binder can't be told
+   from a strap one on the shelf. */
+.binder-cover.is-toploader {
+  --lip-t: 0.3cqw;
+  --lip-r: 1.5cqw;
+  --lip-b: 1.7cqw;
+  --r-out: 6.8cqw;
+  border-radius: 1.6% 8% 8% 1.6% / 1.18% 5.92% 5.92% 1.18%;
+}
+.binder-cover.is-light {
+  --thread: color-mix(in oklab, var(--face) 80%, #000);
+  --deboss: color-mix(in oklab, var(--face) 80%, #241200);
+  --deboss-lit: color-mix(in oklab, var(--face) 90%, #241200);
+  --rim: rgb(255 255 255 / 0.42);
+  --wall: rgb(0 0 0 / 0.34);
+  --pull: color-mix(in oklab, var(--face) 96%, #fff);
+}
+.cover-holo { --face: color-mix(in oklab, var(--cover) 30%, #cfd3dc); }
+
+.cover-vinyl,
+.cover-carbon,
+.cover-holo {
+  --sheen: linear-gradient(112deg, transparent 30%, rgb(255 255 255 / 0.16) 37%, rgb(255 255 255 / 0.04) 45%, transparent 52%);
+}
+/* Exo-Tec keeps the saved key "leather". */
+.cover-leather { --tile: max(26cqw, 96px); --tex-shade: url("/images/binder/tex/exotec-shade.webp"); --tex-spec: url("/images/binder/tex/exotec-spec.webp"); }
+.cover-vinyl { --tex-shade: url("/images/binder/tex/vinyl-shade.webp"); --tex-spec: url("/images/binder/tex/vinyl-spec.webp"); }
+/* Weaves keep each thread at least 3 device pixels wide, or they band; the floor holds on the shelf. */
+.cover-nylon { --tile: max(22cqw, 64px); --tex-shade: url("/images/binder/tex/nylon-shade.webp"); --tex-spec: none; }
+.cover-carbon { --tile: 26cqw; --tex-shade: url("/images/binder/tex/carbon-shade.webp"); --tex-spec: url("/images/binder/tex/carbon-spec.webp"); }
+.cover-linen { --tile: max(24cqw, 72px); --tex-shade: url("/images/binder/tex/linen-shade.webp"); --tex-spec: none; }
+.cover-holo { --tile: 12cqw; --tex-shade: url("/images/binder/tex/holo-shade.webp"); --tex-spec: url("/images/binder/tex/holo-spec.webp"); }
+
+/* Everything that is the binder itself clips here, so the pull can poke out past the edge. */
+.cover-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
+}
+.cover-body > * { position: absolute; pointer-events: none; }
+
+/* The zip: black tape and coil, set back under the board's lip. Only its right and bottom show,
+   with the back cover's edge past it. Under the spine the cover wraps round instead. */
+.cover-gusset {
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(color-mix(in oklab, var(--face) 60%, #000), color-mix(in oklab, var(--face) 60%, #000)) 0 0 / var(--spine-w) 100% no-repeat,
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.05) 0 0.1cqw, transparent 0.1cqw 0.28cqw),
+    #0a0a0b;
+  box-shadow: inset 0 0 0 0.42cqw color-mix(in oklab, var(--face) 74%, #000);
+}
+.cover-coil { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.cover-mat {
+  overflow: hidden;
+  background-color: var(--cover);
+}
+.cover-holo .cover-mat {
+  background:
+    repeating-linear-gradient(115deg, rgb(255 122 184 / 0.55) 0, rgb(255 226 122 / 0.55) 12cqw, rgb(141 255 160 / 0.55) 24cqw, rgb(122 230 255 / 0.55) 37cqw, rgb(165 144 255 / 0.55) 51cqw, rgb(255 122 184 / 0.55) 66cqw),
+    color-mix(in oklab, var(--cover) 30%, #cfd3dc);
+}
+
+/* The padded board: one piece across the spine, inset from the rim on a zip binder. */
+.cover-panel,
+.cover-panel-over {
+  inset: var(--lip-t) var(--lip-r) var(--lip-b) 0;
+  border-radius: var(--r-in) var(--r-out) var(--r-out) var(--r-in);
+}
+.is-toploader .cover-panel { box-shadow: 0.15cqw 0.3cqw 0.45cqw rgb(0 0 0 / 0.85), 0 0 0 0.1cqw rgb(0 0 0 / 0.4); }
+
+.cover-grain,
+.cover-spec,
+.cover-panel-over::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--tex-shade) 0 0 / round(var(--tile), 1px);
+  pointer-events: none;
+}
+.cover-grain { opacity: var(--grain-a, 1); }
+.cover-spec {
+  background-image: var(--tex-spec);
+  -webkit-mask-image: radial-gradient(130% 95% at 18% 4%, #000, rgb(0 0 0 / 0.5) 45%, rgb(0 0 0 / 0.16));
+  mask-image: radial-gradient(130% 95% at 18% 4%, #000, rgb(0 0 0 / 0.5) 45%, rgb(0 0 0 / 0.16));
+}
+.cover-holo .cover-spec { -webkit-mask-image: none; mask-image: none; opacity: 0.8; }
+/* On the shelf the highlights are smaller than a pixel: they'd only shimmer. */
+@container (max-width: 220px) {
+  .cover-spec { display: none; }
+}
+
+/* Spine: the cover wraps round it, lit like a cylinder, creased at 5.6cqw (62.2% of 9cqw). */
+.cover-hinge {
+  top: var(--lip-t);
+  bottom: var(--lip-b);
+  left: 0;
+  width: 9cqw;
+  border-radius: var(--r-in) 0 0 var(--r-in);
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.4) 0,
+    rgb(0 0 0 / 0.1) 8%,
+    rgb(255 255 255 / 0.12) 24%,
+    rgb(255 255 255 / 0.17) 40%,
+    rgb(255 255 255 / 0.07) 54%,
+    rgb(0 0 0 / 0.2) 60%,
+    rgb(0 0 0 / 0.5) 62.2%,
+    rgb(0 0 0 / 0.26) 64.5%,
+    rgb(255 255 255 / 0.12) 69%,
+    rgb(255 255 255 / 0.03) 82%,
+    transparent
+  );
+}
+
+/* Stitching, drawn on the cover's 100 × 135.14 grid. */
+.cover-trim {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The name, heat-debossed tone on tone: a catchlight on the bottom-right lip, the wall in shadow
+   at the top left. drop-shadow, not text-shadow, which would paint through the clipped text. */
+.binder-cover-title,
+.binder-grid-badge {
+  font-family: "Jost", var(--font-inter), system-ui, sans-serif;
+  filter:
+    drop-shadow(max(0.1cqw, 0.5px) max(0.13cqw, 0.6px) 0 var(--rim))
+    drop-shadow(min(-0.06cqw, -0.35px) min(-0.08cqw, -0.45px) max(0.04cqw, 0.25px) var(--wall));
+}
+.binder-cover-title {
+  right: 27cqw;
+  bottom: calc(9.5cqw - 0.26em);
+  left: 13.2cqw;
+  background: linear-gradient(172deg, var(--deboss) 8%, var(--deboss-lit) 118%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: var(--title, 8.6cqw);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-transform: lowercase;
+}
+.binder-cover.is-regular .binder-cover-title { right: 35cqw; }
+
+.binder-grid-badge {
+  right: 6.6cqw;
+  bottom: 8.6cqw;
+  border: max(0.3cqw, 1px) solid var(--deboss);
+  border-radius: 0.9cqw;
+  padding: 0.3cqw 1.3cqw 0.2cqw;
+  color: var(--deboss);
+  font-size: 3.3cqw;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+.binder-cover.is-regular .binder-grid-badge { right: 17cqw; }
+
+/* Stickers are placed on the whole cover, so saved positions keep their meaning, and are cut off
+   at the board's edge, over the stitch and the deboss. */
+.cover-stickers {
+  inset: 0;
+  clip-path: inset(var(--lip-t) var(--lip-r) var(--lip-b) 0 round var(--r-in) var(--r-out) var(--r-out) var(--r-in));
+}
+
+/* Over the stickers: the grain, faintly, as it shows through thin vinyl, and the padded board's
+   light: the edge rolls over past the stitch and the face swells a little. */
+.cover-panel-over::before { opacity: 0.1; content: ""; }
+.cover-panel-over::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0.45cqw 0.5cqw -0.25cqw rgb(255 255 255 / 0.24),
+    inset 0 -0.55cqw 0.6cqw -0.25cqw rgb(0 0 0 / 0.5),
+    inset -0.5cqw 0 0.6cqw -0.25cqw rgb(0 0 0 / 0.42),
+    inset 0 -2.6cqw 2.8cqw -1.8cqw rgb(0 0 0 / 0.28),
+    inset -2.4cqw 0 2.6cqw -1.8cqw rgb(0 0 0 / 0.22);
+  background:
+    var(--sheen, linear-gradient(transparent, transparent)),
+    radial-gradient(125% 85% at 22% 8%, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.025) 45%, transparent 66%),
+    linear-gradient(158deg, transparent 48%, rgb(0 0 0 / 0.16));
+  content: "";
+}
+
+/* The pull: colour-matched rubber, out past the top edge by the spine. The bail tucks under the
+   board's lip, so only the tab shows. */
+.cover-zip-pull {
+  position: absolute;
+  top: -4.5cqw;
+  left: 15cqw;
+  width: 4.6cqw;
+  height: 11cqw;
+  rotate: 15deg;
+  transform-origin: 50% 80%;
+  filter: drop-shadow(0.2cqw 0.35cqw 0.3cqw rgb(0 0 0 / 0.5));
+  pointer-events: none;
+}
+.cover-zip-pull svg,
+.binder-zip-pull svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* The elastic strap that keeps a portfolio shut: ribbed lengthwise, darker where it wraps round. */
+.cover-strap {
+  top: 0;
+  right: 8.5cqw;
+  bottom: 0;
+  width: 6.2cqw;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.55), transparent 2.2cqw, transparent calc(100% - 2.2cqw), rgb(0 0 0 / 0.6)),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 0.14cqw, rgb(0 0 0 / 0.25) 0.14cqw 0.3cqw),
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.04) 0 0.1cqw, transparent 0.1cqw 0.42cqw),
+    linear-gradient(90deg, #060606, #2c2c2e 30%, #1d1d1f 60%, #040404);
+  box-shadow: 0.8cqw 0.3cqw 1cqw rgb(0 0 0 / 0.55), -0.2cqw 0 0.35cqw rgb(0 0 0 / 0.4);
+}
+
+/* Only the falloff toward the edges; the board carries the key light. */
+.cover-light {
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(150% 115% at 45% 40%, transparent 62%, rgb(0 0 0 / 0.22));
+}
+
+/* Stickers: printed vinyl, die-cut with a white border and lit from the cover (see sticker.tsx).
+   Size comes from width, not a transform, so the border and the cut edge stay the same thickness. */
+.binder-sticker {
+  position: absolute;
+  display: block;
+  translate: -50% -50%;
+}
+.binder-sticker.is-die-cut { width: calc(17.19cqw * var(--s, 1)); aspect-ratio: 1; }
+.binder-sticker svg { display: block; width: 100%; height: 100%; overflow: visible; isolation: isolate; }
+.binder-sticker.is-holo .sticker-art { mix-blend-mode: multiply; }
+@supports not (mix-blend-mode: multiply) {
+  .binder-sticker.is-holo .sticker-art { opacity: 0.86; }
+}
+
+.binder-sticker.is-tape {
+  font-size: calc(3.9cqw * var(--s, 1));
+  filter: drop-shadow(0.08cqw 0.14cqw 0.1cqw rgb(0 0 0 / 0.55));
+}
+
+/* A strip of embossed label tape, cut with a dispenser's serrated blade at both ends. */
+.binder-tape-text {
+  display: block;
+  padding: 0.26em 0.9em;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.1) 0 0.18cqw, rgb(0 0 0 / 0.05) 0.18cqw 0.4cqw),
+    linear-gradient(180deg, rgb(255 255 255 / 0.28), transparent 35%, rgb(0 0 0 / 0.1)),
+    rgb(233 219 178 / 0.93);
+  clip-path: polygon(0 0, 0.3em 12%, 0 24%, 0.3em 36%, 0 48%, 0.3em 60%, 0 72%, 0.3em 84%, 0 100%, 100% 100%, calc(100% - 0.3em) 88%, 100% 76%, calc(100% - 0.3em) 64%, 100% 52%, calc(100% - 0.3em) 40%, 100% 28%, calc(100% - 0.3em) 16%, 100% 0);
+  color: rgb(20 20 22 / 0.88);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* In the sticker sheet: filling its tile. */
+.binder-sticker.is-fit { position: relative; translate: none; }
+.binder-sticker.is-die-cut.is-fit { width: 100%; }
+.binder-sticker.is-tape.is-fit { font-size: 11px; }
+
+/* Pressed on: a new sticker lands a little big and settles. */
+.binder-sticker.is-new { animation: sticker-press 150ms ease-out; }
+@keyframes sticker-press {
+  from { scale: 1.15; }
+  to { scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .binder-sticker.is-new { animation: none; }
+}
+
+/* The desk the binder lies on: lit from above, so its shadow shows. */
+.binder-stage {
+  --page-ar: 0.74; /* one side of the open binder, width / height */
+  --book-h: min(68vh, 660px);
+  --sheet-y: 2.6%;
+  --sheet-out: 3.8%;
+  --sheet-in: 1.8%;
+  position: relative;
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  place-items: center;
+  overflow: clip;
+  padding: 24px 0 34px;
+  background: radial-gradient(ellipse 62% 72% at 50% 44%, #26262a, #121214 58%, #050505 86%);
+  perspective: 2600px;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.binder-book {
+  position: relative;
+  width: min(100%, calc(var(--book-h) * var(--page-ar) * 2));
+  aspect-ratio: calc(var(--page-ar) * 2);
+  transform-style: preserve-3d;
+}
+
+/* Shut, the cover (on the right half) sits in the middle of the desk. */
+.binder-book.is-closed { transform: translateX(-25%); }
+
+/* The stage clips, and a zip binder's pull rises past the cover's top and hangs below the spine. */
+.binder-stage.is-thick { --sheet-y: 3.2%; --sheet-out: 5%; padding-top: 28px; padding-bottom: 50px; }
+.binder-stage.is-narrow { --book-h: min(66vh, 560px); padding: 16px 0 24px; }
+.binder-stage.is-narrow.is-thick { padding: 26px 0 44px; }
+.binder-stage.is-narrow .binder-book { width: min(100%, calc(var(--book-h) * var(--page-ar))); aspect-ratio: var(--page-ar); }
+.binder-stage.is-narrow .binder-book.is-closed { transform: none; }
+
+.binder-shadow {
+  position: absolute;
+  top: 3%;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3%;
+  box-shadow: 0 0.3vh 0.4vh rgb(0 0 0 / 0.85), 0.8vh 2.2vh 3vh rgb(0 0 0 / 0.7), 1.6vh 4.5vh 7vh rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+.binder-book.is-closed .binder-shadow { left: 50%; }
+.binder-stage.is-narrow .binder-shadow { left: 0; }
+
+/* Each half is a board. Inside, a Vault X is black whatever the cover, edged by the cover itself. */
+.binder-half {
+  --board: #0b0b0c;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  min-width: 0;
+  background-color: var(--board);
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.03) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 24px rgb(0 0 0 / 0.55);
+}
+
+/* Outer corners match the shut cover. On a zip binder the frame draws the cover's edge. */
+.binder-half.is-left { left: 0; }
+.binder-half.is-right { right: 0; }
+.binder-half.is-left,
+.binder-liner.is-front { border-radius: 5% 0 0 5% / 3.7% 0 0 3.7%; }
+.binder-half.is-right,
+.binder-liner.is-back { border-radius: 0 5% 5% 0 / 0 3.7% 3.7% 0; }
+.binder-stage.is-thick .binder-half.is-left,
+.binder-stage.is-thick .binder-liner.is-front { border-radius: 7% 0 0 7% / 5.18% 0 0 5.18%; }
+.binder-stage.is-thick .binder-half.is-right,
+.binder-stage.is-thick .binder-liner.is-back { border-radius: 0 7% 7% 0 / 0 5.18% 5.18% 0; }
+.binder-stage.is-thick .binder-half,
+.binder-stage.is-thick .binder-liner { box-shadow: inset 0 0 24px rgb(0 0 0 / 0.55); }
+.binder-stage.is-narrow .binder-half { width: 100%; }
+.binder-stage.is-narrow .binder-half.is-right { border-radius: 1.6% 5% 5% 1.6% / 1.18% 3.7% 3.7% 1.18%; }
+.binder-stage.is-narrow.is-thick .binder-half.is-right { border-radius: 1.6% 7% 7% 1.6% / 1.18% 5.18% 5.18% 1.18%; }
+.binder-book.is-closed .binder-half.is-right { background: none; box-shadow: none; }
+
+/* Pages curve down into the spine. */
+.binder-half::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  content: "";
+}
+.binder-half.is-left::after { background: linear-gradient(90deg, transparent 78%, rgb(0 0 0 / 0.18) 92%, rgb(0 0 0 / 0.5)); }
+.binder-half.is-right::after { background: linear-gradient(270deg, transparent 78%, rgb(0 0 0 / 0.18) 92%, rgb(0 0 0 / 0.5)); }
+.binder-book.is-closed .binder-half::after,
+.binder-stage.is-narrow .binder-half::after { display: none; }
+
+.binder-half > .binder-cover-btn,
+.binder-half > .sticker-board,
+.binder-half > .binder-liner,
+.binder-slice > .binder-cover,
+.binder-slice > .binder-liner {
+  position: absolute;
+  inset: 0;
+}
+
+.binder-cover-btn {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 1.6% 5% 5% 1.6% / 1.18% 3.7% 3.7% 1.18%;
+  background: none;
+  cursor: pointer;
+}
+.binder-cover-btn:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.binder-cover-btn:has(.is-toploader) { border-radius: 1.6% 8% 8% 1.6% / 1.18% 5.92% 5.92% 1.18%; }
+
+.binder-cover-btn > .binder-cover,
+.sticker-board > .binder-cover,
+.binder-half > .binder-cover,
+.binder-slice > .binder-cover {
+  width: 100%;
+  height: 100%;
+}
+
+/* A sheet of pockets, a little inside the board, with the spine side the narrower margin. */
+.binder-sheet {
+  position: absolute;
+  top: var(--sheet-y);
+  right: var(--sheet-out);
+  bottom: var(--sheet-y);
+  left: var(--sheet-in);
+  background: #111;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
+
+.binder-half.is-left > .binder-sheet,
+.binder-face.is-back .binder-sheet { right: var(--sheet-in); left: var(--sheet-out); }
+.binder-stage.is-narrow .binder-sheet,
+.binder-stage.is-narrow .binder-face.is-back .binder-sheet { right: 3.5%; left: 3.5%; }
+.binder-stage.is-narrow.is-thick .binder-sheet,
+.binder-stage.is-narrow.is-thick .binder-face.is-back .binder-sheet { right: 5%; left: 3.5%; }
+
+/* The back of a sheet: the same backing through the same plastic, its seams showing. */
+.binder-sheet.is-back {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 2px), rgb(0 0 0 / 0.6) calc(33.3% - 2px) calc(33.3% - 1px), rgb(255 255 255 / 0.07) calc(33.3% - 1px) 33.3%),
+    repeating-linear-gradient(180deg, transparent 0 calc(33.3% - 1px), rgb(200 200 200 / 0.18) calc(33.3% - 1px) 33.3%),
+    #232323;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 0 0 2px rgb(0 0 0 / 0.55);
+}
+
+/* The pages not yet turned (and those already turned), seen edge-on past the sheet. */
+.binder-stack {
+  position: absolute;
+  top: 3%;
+  bottom: 3%;
+  background: repeating-linear-gradient(90deg, #2f2f2f 0 1px, #0b0b0b 1px 2px);
+}
+.binder-stack.is-right { right: calc(var(--sheet-out) - var(--stack-r, 0px)); width: var(--stack-r, 0px); border-radius: 0 2px 2px 0; }
+.binder-stack.is-left { left: calc(var(--sheet-out) - var(--stack-l, 0px)); width: var(--stack-l, 0px); border-radius: 2px 0 0 2px; }
+.binder-stage.is-narrow .binder-stack { display: none; }
+
+.binder-gutter {
+  position: absolute;
+  top: -0.4%;
+  bottom: -0.4%;
+  left: 50%;
+  z-index: 1;
+  width: 3.4%;
+  border-radius: 3px;
+  transform: translateX(-50%);
+  /* The woven spine band the pages are sewn into. */
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 2px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.9), #1d1d1d 22%, #2a2a2a 50%, #1d1d1d 78%, rgb(0 0 0 / 0.9));
+  pointer-events: none;
+}
+
+.binder-gutter::before {
+  position: absolute;
+  top: 1.5%;
+  bottom: 1.5%;
+  left: 30%;
+  right: 30%;
+  border-right: 1px dashed rgb(255 255 255 / 0.14);
+  border-left: 1px dashed rgb(255 255 255 / 0.14);
+  content: "";
+}
+
+/* The inside of a cover. */
+.binder-liner {
+  background-color: #0d0d0e;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 90px 90px;
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--cover, #222) 78%, black), inset 0 0 30px rgb(0 0 0 / 0.6);
+}
+
+.binder-liner-stitch {
+  position: absolute;
+  inset: 4.5%;
+  border: 1px dashed rgb(255 255 255 / 0.16);
+  border-radius: 2%;
+}
+
+.binder-stage.is-thick .binder-liner-stitch { inset: 6.2% 6.6%; border-color: rgb(255 255 255 / 0.1); }
+
+/* A zip binder open: its boards framed by the tape and coil, with the cover's edge outermost, and
+   the pull parked at the foot of the spine. Drawn for the right-hand board, mirrored for the left. */
+.binder-zip-frame { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.binder-half.is-left > .binder-zip-frame,
+.binder-liner.is-front > .binder-zip-frame { scale: -1 1; }
+.binder-book.is-closed .binder-zip-frame { display: none; }
+
+.binder-zip-pull {
+  --pull: color-mix(in oklab, var(--cover, #222) 92%, #fff);
+  position: absolute;
+  top: 96.9%;
+  left: 50%;
+  z-index: 5;
+  width: 2.2%;
+  aspect-ratio: 4.6 / 15;
+  translate: -30% 0;
+  rotate: -28deg;
+  transform-origin: 50% 8%;
+  filter: drop-shadow(2px 4px 3px rgb(0 0 0 / 0.55));
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.binder-stage.is-narrow .binder-zip-pull { left: 0; width: 4.4%; }
+.binder-book.is-closed .binder-zip-pull { opacity: 0; }
+/* The lid's pull leaves as the turn starts, and the open binder's takes over. */
+.binder-leaf-root .cover-zip-pull { display: none; }
+
+.binder-liner-mark {
+  position: absolute;
+  right: 0;
+  bottom: 9%;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  color: rgb(255 255 255 / 0.2);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.binder-liner-mark span:first-child { font-size: 16px; font-weight: 700; }
+
+/* Pocket pages, made like the real thing: a dark backing, a clear plastic sheet over it
+   welded into columns and stitched into rows, and the plastic catching the light in streaks. */
+.binder-sheet { container-type: size; }
+
+.binder-page {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(var(--n, 3), minmax(0, 1fr));
+  gap: 0;
+  height: 100%;
+  min-width: 0;
+  padding: 2.4cqw 2.6cqw;
+  /* A plain dark backing. */
+  background: #232323;
+  /* The plastic sheet's welded edge, then the page's own edge. */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 0 0 2px rgb(0 0 0 / 0.55),
+    inset 0 0 0 3px rgb(255 255 255 / 0.04),
+    0 1px 3px rgb(0 0 0 / 0.75);
+}
+
+/* Thread round the pocket area, where the sheet is stitched shut. */
+.binder-page::before {
+  position: absolute;
+  inset: 1.4cqw 1.5cqw;
+  border: 1px solid transparent;
+  border-image: repeating-linear-gradient(90deg, rgb(205 205 205 / 0.42) 0 3px, transparent 3px 6px) 1;
+  pointer-events: none;
+  content: "";
+}
+
+/* Light across the whole sheet: a broad sheen from the top left and long vertical streaks where
+   the plastic isn't quite flat. */
+.binder-page::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, transparent 0 18%, rgb(255 255 255 / 0.035) 24%, transparent 29%, transparent 61%, rgb(255 255 255 / 0.05) 66%, rgb(255 255 255 / 0.015) 70%, transparent 73%),
+    radial-gradient(120% 70% at 12% 0%, rgb(255 255 255 / 0.07), transparent 60%),
+    linear-gradient(180deg, transparent 70%, rgb(0 0 0 / 0.14));
+  pointer-events: none;
+  content: "";
+}
+
+.binder-page.is-blank { display: block; }
+
+.binder-pocket {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  /* The weld between columns: a dark seam with the plastic's lit edge beside it. */
+  box-shadow:
+    inset -1px 0 0 rgb(0 0 0 / 0.7),
+    inset -2px 0 0 rgb(255 255 255 / 0.09),
+    inset -4px 0 3px -2px rgb(0 0 0 / 0.35),
+    inset 1px 0 0 rgb(255 255 255 / 0.05);
+  color: rgb(255 255 255 / 0.16);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Stitched thread between rows, with the shadow the thread throws. */
+.binder-pocket::before {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, rgb(210 210 210 / 0.5) 0 3px, transparent 3px 6px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  content: "";
+}
+
+/* The plastic over each pocket: a faint haze, the lit lip of its opening, the doubled edge
+   where the sleeve folds, and streaks of glare that differ pocket to pocket. */
+.binder-pocket::after {
+  --glare: 6%;
+  --glare-2: 88%;
+  --glare-a: 0.1;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, transparent calc(var(--glare) - 2%), rgb(255 255 255 / var(--glare-a)) var(--glare), rgb(255 255 255 / 0.02) calc(var(--glare) + 4%), transparent calc(var(--glare) + 8%)),
+    linear-gradient(90deg, transparent calc(var(--glare-2) - 3%), rgb(255 255 255 / 0.05) var(--glare-2), rgb(255 255 255 / 0.13) calc(var(--glare-2) + 3%), transparent calc(var(--glare-2) + 4.5%)),
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.015) 7%, transparent 14%, transparent 88%, rgb(255 255 255 / 0.03)),
+    linear-gradient(rgb(255 255 255 / 0.025), rgb(255 255 255 / 0.025));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  pointer-events: none;
+  content: "";
+}
+
+.binder-pocket:nth-child(3n + 2)::after { --glare: 14%; --glare-2: 80%; --glare-a: 0.06; }
+.binder-pocket:nth-child(4n + 3)::after { --glare: 3%; --glare-2: 91%; --glare-a: 0.14; }
+.binder-pocket:nth-child(5n + 1)::after { --glare: 22%; --glare-a: 0.05; }
+/* Here and there the plastic has a crease. */
+.binder-pocket:nth-child(7n + 4)::after {
+  background:
+    linear-gradient(97deg, transparent 52%, rgb(255 255 255 / 0.07) 55%, rgb(0 0 0 / 0.12) 56%, transparent 59%),
+    linear-gradient(90deg, transparent calc(var(--glare) - 2%), rgb(255 255 255 / var(--glare-a)) var(--glare), transparent calc(var(--glare) + 8%)),
+    linear-gradient(90deg, transparent calc(var(--glare-2) - 3%), rgb(255 255 255 / 0.13) calc(var(--glare-2) + 3%), transparent calc(var(--glare-2) + 4.5%)),
+    linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 14%),
+    linear-gradient(rgb(255 255 255 / 0.025), rgb(255 255 255 / 0.025));
+}
+
+/* Each card sits in its case: the sleeve or toploader photo from joshlee.io/cards laid over it,
+   sized to the pocket at the photo's own proportions. */
+.binder-pocket { container-type: size; }
+.binder-case {
+  --case: 0.7388;
+  --fill: 0.94;
+  position: relative;
+  display: block;
+  width: min(calc(var(--fill) * 100cqw), calc(var(--fill) * 100cqh * var(--case)));
+  aspect-ratio: var(--case);
+  filter: drop-shadow(0 0.5px 1px rgb(0 0 0 / 0.8));
+}
+.binder-page.is-toploader .binder-case { --case: 0.7507; --fill: 0.96; }
+.binder-case-card,
+.binder-case-name {
+  position: absolute;
+  top: 50%;
+  left: 50.5%;
+  width: 95%;
+  aspect-ratio: 63 / 88;
+  translate: -50% -50%;
+  border-radius: 4.5% / 3.2%;
+}
+.binder-case-card { object-fit: cover; }
+.binder-case-name {
+  display: grid;
+  place-items: center;
+  padding: 8%;
+  background: #2c2c2c;
+  font-size: 0.7em;
+}
+/* In a toploader the card floats inside the rigid rim, nudged right of the glare like on joshlee.io. */
+.binder-page.is-toploader .binder-case-card,
+.binder-page.is-toploader .binder-case-name { left: 51.5%; width: 83%; }
+.binder-case-plastic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* The photo is shot with the open end at the bottom; flipped, the opening is at the top. */
+  scale: 1 -1;
+  pointer-events: none;
+  user-select: none;
+}
+/* An empty toploader waits in the pocket, its plus sign showing through. */
+.binder-pocket.is-empty .binder-case { position: absolute; opacity: 0.55; }
+.binder-pocket-plus { position: relative; z-index: 1; }
+
+.binder-pocket.is-empty { color: rgb(255 255 255 / 0.14); font-size: 1.1em; }
+@media (hover: hover) {
+  .binder-pocket:hover::after { background-color: rgb(255 255 255 / 0.05); }
+}
+.binder-pocket:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* The turning leaf: slices hinged one to the next, each lit by how far it faces away. */
+.binder-cast {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.binder-leaf-root {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.binder-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+
+.binder-strip.binder-leaf { left: 50%; }
+.binder-stage.is-narrow .binder-strip.binder-leaf { left: 0; }
+.binder-strip:not(.binder-leaf) { left: 100%; width: 100%; }
+
+.binder-face {
+  position: absolute;
+  top: 0;
+  right: -0.6px;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.binder-face.is-back { transform: rotateY(180deg); }
+
+.binder-slice {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.binder-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The board's edge, seen as the cover stands up. */
+.binder-board-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 5px;
+  transform: rotateY(-90deg);
+  transform-origin: left center;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--cover, #222) 70%, black), color-mix(in oklab, var(--cover, #222) 42%, black));
+}
+/* A zip binder's boards are deep, and the black coil runs round their edge. */
+.binder-stage.is-thick .binder-board-edge {
+  width: 9px;
+  background:
+    repeating-linear-gradient(180deg, #303136 0 1px, #050506 1px 2.4px) 50% 0 / 2px 100% no-repeat,
+    linear-gradient(90deg, color-mix(in oklab, var(--cover, #222) 80%, #000) 0 1.5px, #0a0a0b 1.5px calc(100% - 1.5px), color-mix(in oklab, var(--cover, #222) 62%, #000) 0);
+}
+
+.binder-hint { margin: 0; text-align: center; }
+
+/* Decorating the cover: the cover and the sticker panel side by side on a wide desk, the panel
+   docked under the cover on a phone. Both stay in view without scrolling. */
+.binder-desk.is-decorating .binder-desk-actions { display: none; }
+.sticker-studio { container: studio / inline-size; min-width: 0; }
+.sticker-studio-grid { display: grid; gap: 14px; min-width: 0; }
+.sticker-studio .binder-stage { --book-h: min(calc(100dvh - 260px), 660px); }
+@container studio (min-width: 860px) {
+  .sticker-studio-grid { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+  .sticker-panel { position: sticky; top: 12px; }
+}
+
+.sticker-board { touch-action: none; outline: none; }
+.sticker-hits { position: absolute; inset: 0; }
+.sticker-hit {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: grab;
+}
+.sticker-hit.is-tape { border-radius: 0; }
+.sticker-hit:active { cursor: grabbing; }
+.sticker-hit:focus { outline: none; }
+
+/* The picked sticker's frame: its real size and turn, dashed white with a dark line outside so it
+   shows on a pale cover too. */
+.sticker-frame {
+  position: absolute;
+  translate: -50% -50%;
+  border: 1px dashed #fff;
+  outline: 1px solid rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+.sticker-hits:has(.sticker-hit:focus-visible) .sticker-frame { border-style: solid; }
+.sticker-handle {
+  position: absolute;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(0 0 0 / 0.55);
+  color: #000;
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: auto;
+  touch-action: none;
+}
+.sticker-handle::after { content: var(--glyph); }
+.sticker-handle.is-peel { --glyph: "×"; top: 0; left: 0; translate: -50% -50%; cursor: pointer; }
+.sticker-handle.is-turn { --glyph: "↻"; right: 0; bottom: 0; translate: 50% 50%; cursor: nwse-resize; }
+@media (pointer: coarse) {
+  .sticker-handle::before { position: absolute; inset: -13px; content: ""; }
+}
+
+.sticker-panel {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "count undo redo" "body body body" "clear cancel done";
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #262626;
+  background: #0b0b0b;
+}
+.sticker-panel-count { grid-area: count; }
+.sticker-panel-undo { grid-area: undo; }
+.sticker-panel-redo { grid-area: redo; }
+.sticker-panel-body { display: grid; min-width: 0; grid-area: body; gap: 12px; }
+.sticker-panel-clear { grid-area: clear; justify-self: start; }
+.sticker-panel-cancel { grid-area: cancel; }
+.sticker-panel-done { grid-area: done; }
+.sticker-panel-hint { margin: 0; font-size: 12px; }
+
+.sticker-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 42px);
+  gap: 4px;
+  justify-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sticker-sheet li.is-tape { grid-column: span 2; }
+.sticker-tile {
+  container-type: inline-size;
+  display: grid;
+  width: 100%;
+  height: 42px;
+  place-items: center;
+  padding: 5px;
+  border: 1px solid #1f1f1f;
+  background: radial-gradient(circle at 30% 20%, #1d1d20, #111113);
+  cursor: pointer;
+}
+.sticker-tile:hover:not(:disabled) { border-color: #555; }
+.sticker-tile:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.sticker-tile:disabled { cursor: not-allowed; opacity: 0.4; }
+
+.sticker-inspector { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid #222; }
+.sticker-inspector-head { display: flex; align-items: center; justify-content: space-between; color: #fff; }
+.sticker-finishes[data-slot="segmented-control"] { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid #333; }
+.sticker-finishes [data-slot="segmented-control-item"] { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 5px 0 3px; }
+.sticker-swatch { container-type: inline-size; display: block; width: 28px; }
+.sticker-swatch-label { font-size: 10px; }
+.sticker-dials { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.sticker-slider,
+.sticker-slider [data-slot="slider"] { min-width: 0; }
+.sticker-slider-row { display: flex; align-items: center; gap: 2px; font-size: 12px; }
+.sticker-slider-row [data-slot="slider-value"] { margin-left: auto; padding-right: 2px; color: var(--tui-dim, #8a8a8a); }
+.sticker-slider-row [data-slot="button"] { min-width: 22px; padding-inline: 4px; }
+.sticker-tools[data-slot="toolbar"] {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sticker-tools [data-slot="toolbar-separator"] { width: 1px; height: 16px; margin-inline: 4px; background: #333; }
+.sticker-label-input { width: 100%; border: 1px solid #333; border-radius: 0; background: #000; color: #fff; font: inherit; text-transform: uppercase; }
+
+@media (prefers-reduced-motion: reduce) {
+  .binder-book { transition: none; }
+}
+
+/* On a phone the panel docks along the bottom edge under the cover: a strip of stickers to add,
+   or the picked sticker's controls, with cancel, undo and done under the thumb. */
+@media (max-width: 720px) {
+  .sticker-studio .binder-stage.is-narrow { --book-h: min(calc(100dvh - 470px), 400px); padding: 8px 0 12px; }
+  .sticker-studio .binder-stage.is-narrow.is-thick { --book-h: min(calc(100dvh - 486px), 400px); padding-top: 24px; }
+  .sticker-panel {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    max-height: 46dvh;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "body body body" "cancel undo done";
+    margin-inline: -12px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-inline: 0;
+    border-bottom: 0;
+    background: rgb(8 8 8 / 0.96);
+    backdrop-filter: blur(12px);
+  }
+  .sticker-panel-count,
+  .sticker-panel-redo,
+  .sticker-panel-clear,
+  .sticker-panel-hint,
+  .sticker-panel.has-selection .sticker-sheet { display: none; }
+  .sticker-panel-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  .sticker-panel > [data-slot="button"] { min-height: 44px; justify-content: center; }
+  .sticker-sheet {
+    grid-auto-columns: 52px;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: 52px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .sticker-tile { height: 52px; padding: 6px; }
+  .sticker-inspector { gap: 8px; padding-top: 0; border-top: 0; }
+  .sticker-swatch-label { display: none; }
+  .sticker-dials { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .sticker-finishes [data-slot="segmented-control-item"] { padding: 4px 0; }
+}
+
+/* --- Bookcase: binders stand on a shelf by their spines; picking one turns it to face you. --- */
+
+.bookcase.tui-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 12px 0 14px;
+  background: #000;
+}
+
+.bookcase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+}
+
+.bookcase-head h2 .tui-dim { margin-inline-start: 6px; font-weight: 400; }
+.bookcase-arrows { display: flex; gap: 4px; }
+
+.bookcase-scroller {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.bookcase-scroller::-webkit-scrollbar { display: none; }
+
+.bookcase-row {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 0 var(--pad);
+  list-style: none;
+  gap: var(--gap);
+}
+
+/* The shelf the books stand on. */
+.bookcase-row::after {
+  position: absolute;
+  top: var(--stage-h);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #2c2c2c 6%, #2c2c2c 94%, transparent);
+  content: "";
+}
+
+.book {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t: 0.5s;
+  position: relative;
+  flex: none;
+  width: var(--spine-w);
+  transition: width var(--t) var(--ease);
+}
+
+.book.is-open { width: var(--open-w); }
+
+.book-stage {
+  position: relative;
+  height: var(--stage-h);
+}
+
+.book-btn {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--spine-w);
+  height: var(--spine-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  translate: -50% 0;
+  perspective: 1100px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-x pan-y;
+}
+
+.book-btn:focus-visible { outline: none; }
+
+.book.is-open .book-btn {
+  width: calc(var(--cover-w) * var(--lift));
+  height: calc(var(--spine-h) * var(--lift));
+}
+
+/* Lifts on hover, and grows from the shelf when picked. */
+.book-lift {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: var(--spine-h);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  transition: transform var(--t) var(--ease);
+}
+
+.book:not(.is-open) .book-btn:hover .book-lift,
+.book:not(.is-open) .book-btn:focus-visible .book-lift {
+  transform: translateY(-8px);
+  transition-duration: 0.28s;
+}
+
+.book.is-open .book-lift { transform: scale(var(--lift)); }
+
+/* The book itself: the spine faces you, the front cover is its right-hand side. Turning it a
+   quarter turn shows the cover. */
+.book-body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform var(--t) var(--ease);
+}
+
+.book.is-open .book-body { transform: rotateY(-90deg); }
+
+.book-face {
+  position: absolute;
+  bottom: 0;
+  height: var(--spine-h);
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+.book-spine {
+  left: calc(var(--spine-w) / -2);
+  display: flex;
+  width: var(--spine-w);
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 9px;
+  background-color: var(--cover);
+  color: #f4f4f4;
+  transform: translateZ(calc(var(--cover-w) / 2));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --stitch: color-mix(in oklab, var(--cover) 80%, #fff);
+}
+
+.book-spine.cover-holo {
+  background:
+    repeating-linear-gradient(115deg, rgb(255 122 184 / 0.55) 0, rgb(255 226 122 / 0.55) 16px, rgb(141 255 160 / 0.55) 32px, rgb(122 230 255 / 0.55) 50px, rgb(165 144 255 / 0.55) 68px, rgb(255 122 184 / 0.55) 88px),
+    color-mix(in oklab, var(--cover) 30%, #cfd3dc);
+}
+/* The same baked grain as the cover, at one fixed size. */
+.book-spine-grain {
+  position: absolute;
+  inset: 0;
+  background: var(--tex-shade) 0 0 / 120px;
+  opacity: var(--grain-a, 1);
+  pointer-events: none;
+}
+.book-spine.cover-leather .book-spine-grain { background-size: 96px; }
+.book-spine.is-light { --stitch: color-mix(in oklab, var(--cover) 74%, #000); color: color-mix(in oklab, var(--cover) 46%, #000); }
+.book-spine.is-light .book-spine-title { text-shadow: 0 1px 0 rgb(255 255 255 / 0.3); }
+.book-spine.is-light .book-spine-badge { border-color: currentColor; }
+
+/* Lit like a rounded spine: brighter down the middle, falling off to both edges, with the
+   cover's perimeter stitch crossing it near both ends. */
+.book-spine::before,
+.book-spine::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.book-spine::before {
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.12) 22%, rgb(255 255 255 / 0.16) 48%, rgb(0 0 0 / 0.08) 72%, rgb(0 0 0 / 0.6));
+}
+
+.book-spine::after {
+  background:
+    repeating-linear-gradient(90deg, var(--stitch) 0 3px, transparent 3px 5px) 1px 6px / calc(100% - 2px) 1px no-repeat,
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.5) 0 3px, transparent 3px 5px) 1px 7px / calc(100% - 2px) 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--stitch) 0 3px, transparent 3px 5px) 1px calc(100% - 7px) / calc(100% - 2px) 1px no-repeat,
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.5) 0 3px, transparent 3px 5px) 1px calc(100% - 6px) / calc(100% - 2px) 1px no-repeat;
+}
+
+.book-spine-title {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  font-family: "Jost", var(--font-inter), system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+  text-transform: lowercase;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.book-spine-badge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-top: 8px;
+  padding: 1px 2px;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  font-size: 7.5px;
+  line-height: 1.1;
+}
+
+.book.is-thick .book-spine-title { font-size: 12px; }
+.book.is-thick .book-spine-badge { font-size: 8.5px; }
+
+.book-front {
+  left: calc(var(--cover-w) / -2);
+  width: var(--cover-w);
+  overflow: visible;
+  transform: rotateY(90deg) translateZ(calc(var(--spine-w) / 2));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+.book-front-art {
+  position: absolute;
+  inset: 0;
+}
+
+.book-front-art .binder-cover {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+/* Soft light on the floor under a lifted or picked book (shadows don't show on black). */
+.book-floor {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: calc(var(--spine-w) * 1.6);
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.16), transparent);
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity 0.3s, width var(--t) var(--ease);
+  pointer-events: none;
+}
+
+.book:has(.book-btn:hover) .book-floor,
+.book:has(.book-btn:focus-visible) .book-floor { opacity: 1; }
+
+.book.is-open .book-floor {
+  width: calc(var(--cover-w) * var(--lift) * 1.25);
+  height: 22px;
+  bottom: -11px;
+  opacity: 1;
+}
+
+.book.is-open .book-face.book-front {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Its full name, over the spine you're pointing at. */
+.book-tip {
+  position: absolute;
+  bottom: calc(var(--spine-h) + 18px);
+  left: 50%;
+  z-index: 3;
+  max-width: 14rem;
+  padding: 4px 8px;
+  background: #fff;
+  color: #000;
+  font-size: 11px;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  translate: -50% 4px;
+  transition: opacity 0.18s, translate 0.18s;
+  white-space: nowrap;
+}
+
+.book-tip::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 5px solid transparent;
+  border-top-color: #fff;
+  translate: -50% 0;
+  content: "";
+}
+
+.book:not(.is-open):has(.book-btn:hover) .book-tip,
+.book:not(.is-open):has(.book-btn:focus-visible) .book-tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* The picked binder's name, size and actions, under it. */
+.book-info {
+  display: flex;
+  height: var(--info-h);
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 14px;
+  overflow: hidden;
+  text-align: center;
+  opacity: 0;
+  translate: 0 6px;
+  transition: opacity 0.2s, translate 0.2s;
+}
+
+.book.is-open .book-info {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 0.3s 0.22s, translate 0.35s 0.22s var(--ease);
+}
+
+.book-info p { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-info-title { color: #fff; font-weight: 700; }
+.book-info-actions { display: flex; gap: 6px; margin-top: 4px; }
+
+/* A thin track with a white handle, when the shelf is wider than the screen. */
+.bookcase-track {
+  position: relative;
+  height: 4px;
+  margin: 0 14px;
+  border-radius: 2px;
+  background: #161616;
+}
+
+.bookcase-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 24px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.bookcase.is-reading { padding: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book-lift,
+  .book-body,
+  .book-info,
+  .book-floor { transition-duration: 0.01s !important; transition-delay: 0s !important; }
+}
+
+.binder-customize { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 16px; min-width: 0; }
+.binder-customize-cover { position: relative; align-self: start; min-width: 0; margin-top: 10px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.7)); }
+.binder-customize-fields { display: grid; gap: 10px; min-width: 0; }
+.binder-customize-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.binder-materials[data-slot="segmented-control"] { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid #333; }
+.binder-materials [data-slot="segmented-control-item"] { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 5px 2px; }
+.material-swatch {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+  background: var(--tex-shade) 0 0 / 60px, var(--cover);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+.material-swatch.cover-leather { background-size: 96px, auto; }
+.material-swatch.cover-holo {
+  background:
+    var(--tex-shade) 0 0 / 24px,
+    repeating-linear-gradient(115deg, rgb(255 122 184 / 0.55) 0, rgb(255 226 122 / 0.55) 6px, rgb(141 255 160 / 0.55) 12px, rgb(122 230 255 / 0.55) 18px, rgb(165 144 255 / 0.55) 24px, rgb(255 122 184 / 0.55) 30px),
+    color-mix(in oklab, var(--cover) 30%, #cfd3dc);
+}
+.material-swatch-label { font-size: 10px; }
+.binder-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.binder-color-chip { width: 26px; height: 26px; padding: 0; border: 1px solid #444; cursor: pointer; }
+.binder-color-chip[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
+.binder-pick { margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
+.binder-pick label { display: flex; gap: 8px; padding: 4px 0; }
+.binder-color, .binder-customize-fields input, .binder-customize-fields select {
+  border: 1px solid #333;
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  font: inherit;
+}
+
+@media (max-width: 720px) {
+  .binder-customize { grid-template-columns: 1fr; }
+}
+
 @media (pointer: coarse) {
   input,
   textarea,
@@ -593,4 +3434,361 @@ a[data-slot="button"] {
   [data-slot="select-trigger"] {
     font-size: max(16px, 1em);
   }
+}
+
+
+/* --- Phones: a compact title bar, views on a tab bar at the thumb, and rows that fit. --- */
+.tui-screen [data-slot="menu-item"].tui-menu-phone { display: none; }
+
+@media (max-width: 720px) {
+  .tui-dots,
+  .tui-place-btn,
+  .tui-status { display: none; }
+  .tui-screen [data-slot="menu-item"].tui-menu-phone { display: flex; }
+
+  .tui-titlebar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  }
+  .tui-brand {
+    flex: 1;
+    overflow: hidden;
+    font-size: 14px;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tui-title-actions { flex: none; flex-wrap: nowrap; gap: 4px; margin-left: 0; }
+  .tui-search[data-slot="dialog-trigger"] { height: 34px; padding-inline: 10px; }
+  .tui-search [data-slot="dialog-shortcut"],
+  .tui-search kbd { display: none; }
+  .tui-search .tui-search-label { display: inline; }
+  .tui-add[data-slot="button"] { height: 34px; padding-inline: 12px; }
+  .tui-quiet[data-slot="menu-trigger"] { min-width: 34px; height: 34px; }
+
+  /* The views become a tab bar along the bottom edge. */
+  .tui-window { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .tui-screen [data-slot="tabs-list"] {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--tui-line);
+    background: rgb(0 0 0 / 0.94);
+    backdrop-filter: blur(12px);
+  }
+  .tui-screen [data-slot="tabs-tab"] {
+    justify-content: center;
+    height: 56px;
+    padding: 0;
+    font-size: 13px;
+  }
+  .tui-screen [data-slot="tabs-tab"][data-selected] { box-shadow: inset 0 2px 0 #fff; }
+
+  .tui-sections { padding: 8px 12px; }
+  .tui-sections [data-slot="segmented-control"] { display: grid; grid-template-columns: repeat(4, minmax(4.4rem, 1fr)); width: 100%; min-width: 0; }
+  .tui-sections [data-slot="segmented-control-item"] {
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 4px 6px;
+  }
+
+  /* The headline numbers: value first, then the stats as a two-column grid. */
+  .tui-value-top { flex-direction: column; align-items: stretch; }
+  .tui-value-side { align-items: stretch; }
+  .tui-value-side [data-slot="segmented-control"] { align-self: flex-start; }
+  .tui-value-side [data-slot="segmented-control-item"] { min-height: 32px; padding-inline: 10px; }
+  .tui-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; text-align: left; }
+  .tui-stats div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tui-stats div:last-child { grid-column: 1 / -1; }
+  .tui-stats dt { font-size: 11px; }
+
+  /* Ledger rows on two lines: the full name, then set, copies, value and gain. */
+  .tui-ledger-head { display: none; }
+  .tui-screen [data-slot="listbox"].tui-ledger-list { max-height: none; overflow: visible; }
+  .tui-screen .tui-ledger-grid.tui-row {
+    flex: none;
+    height: auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    row-gap: 3px;
+    min-height: 52px;
+    padding-block: 8px;
+  }
+  .tui-row .tui-name { grid-column: 1 / -1; }
+  .tui-row .tui-name .truncate { white-space: normal; overflow: visible; text-overflow: clip; }
+  .tui-row .tui-col-set { display: block; color: var(--tui-muted); font-size: 11px; }
+  .tui-row .tui-col-qty { color: var(--tui-muted); }
+  .tui-row .tui-col-qty::before { content: "×"; }
+  .tui-toolbar { gap: 8px; }
+  .tui-filter { flex: 1 1 100%; }
+
+  /* The binder: its actions in one scrolling row, and big page-turn buttons under the book. */
+  .binder-desk { padding: 10px 8px; }
+  .binder-desk-bar { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 6px; }
+  .binder-desk-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -8px; padding-inline: 8px; }
+  .binder-desk-actions::-webkit-scrollbar { display: none; }
+  .binder-desk-actions [data-slot="button"] { flex: none; min-height: 36px; }
+  .binder-pager { justify-content: space-between; }
+  .binder-pager [data-slot="button"] { min-height: 44px; padding-inline: 14px; border: 1px solid #333; }
+  .binder-pager > span { min-width: 0; }
+
+  /* Table rows: picture and name, the value beside them, and the actions on a line below. */
+  .binder-table-head { display: none; }
+  .binder-table-row {
+    grid-template-columns: 1.25rem 2.6rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check thumb card value"
+      "check thumb pocket gain"
+      "actions actions actions actions";
+    gap: 2px 10px;
+    padding: 10px 4px;
+  }
+  .binder-table-row > [data-slot="checkbox"] { grid-area: check; }
+  .binder-table-thumb { grid-area: thumb; width: 2.6rem; }
+  .binder-table-card { grid-area: card; }
+  .binder-table-card > span { white-space: normal; }
+  .binder-table-pocket { grid-area: pocket; }
+  .binder-table-qty { display: none; }
+  .binder-table-row > .binder-table-num:not(.binder-table-gain):not(.binder-table-qty) { grid-area: value; }
+  .binder-table-gain { grid-area: gain; }
+  .binder-table-actions { grid-area: actions; justify-content: flex-start; margin-top: 4px; overflow-x: auto; }
+  .binder-table-actions [data-slot="button"] { flex: none; min-height: 36px; }
+  .binder-table-tools [data-slot="button"] { min-height: 36px; }
+}
+
+/* --- Clearer navigation: places on the side, categories and views in one toolbar. --- */
+
+.tui-shell {
+  display: grid;
+  grid-template-columns: minmax(12.5rem, 16rem) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+.tui-places-rail {
+  min-width: 0;
+  overflow: auto;
+  border-right: 1px solid var(--tui-line);
+  background: #000;
+}
+
+.tui-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.tui-place-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.tui-place-nav-label,
+.tui-toolbar-label {
+  margin: 0;
+  color: var(--tui-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tui-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tui-place-list li { padding-left: calc(var(--depth, 0) * 12px); }
+
+.tui-place-link {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px;
+  color: #ededed;
+  text-decoration: none;
+}
+
+.tui-place-link:hover,
+.tui-place-link[aria-current="page"] {
+  background: #141414;
+  color: #fff;
+}
+
+.tui-place-link[aria-current="page"] { box-shadow: inset 2px 0 0 #fff; }
+
+.tui-place-link-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tui-place-link-meta {
+  color: var(--tui-muted);
+  font-size: 11px;
+}
+
+.tui-place-new { align-self: flex-start; min-height: 36px; }
+
+.tui-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--tui-line);
+}
+
+.tui-sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tui-brand a { text-decoration: underline; text-underline-offset: 2px; }
+
+.tui-places-btn { display: none; }
+.tui-header-new { display: none; }
+.tui-here { display: none; }
+
+.tui-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.tui-grid-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--tui-line);
+}
+
+.tui-grid-open {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 0;
+  text-align: left;
+}
+
+.tui-grid-art {
+  display: grid;
+  min-height: 8.5rem;
+  place-items: center;
+}
+
+.tui-grid-name {
+  overflow: hidden;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tui-grid-empty,
+.tui-binders-empty { margin: 12px; }
+
+.tui-places-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tui-inspect-actions { margin: 10px 0; }
+
+.tui-screen .tui-text-btn[data-slot="button"],
+.tui-quiet[data-slot="menu-trigger"] {
+  min-height: 32px;
+}
+
+@media (max-width: 1400px) {
+  .tui-ledger-grid { grid-template-columns: minmax(8rem, 1.7fr) minmax(5rem, 1fr) 2.6rem 6.2rem 5.2rem; }
+  .tui-ledger-grid > :nth-child(5),
+  .tui-ledger-grid > :nth-child(7) { display: none; }
+}
+
+@media (max-width: 980px) {
+  .tui-shell { grid-template-columns: 1fr; }
+  .tui-places-rail { display: none; }
+  .tui-places-btn { display: inline-flex; }
+  .tui-header-new { display: inline-flex; }
+}
+
+@media (max-width: 720px) {
+  .tui-window { padding-bottom: 0; }
+  .tui-screen [data-slot="tabs-list"] {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    grid-template-columns: none;
+    padding: 0;
+    border-top: 0;
+    background: transparent;
+    backdrop-filter: none;
+  }
+  .tui-screen [data-slot="tabs-tab"] {
+    height: 36px;
+    padding: 0 8px;
+  }
+  .tui-screen [data-slot="tabs-tab"][data-selected] { box-shadow: inset 0 -1px 0 #fff; }
+  .tui-screen [data-slot="tree-label"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "guide name"
+      "guide actions";
+    align-items: start;
+  }
+  .tui-tree-guide { grid-area: guide; }
+  .tui-tree-name {
+    grid-area: name;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tui-tree-actions {
+    grid-area: actions;
+    margin-left: 0;
+  }
+  .tui-tree-actions [data-slot="button"] { min-height: 36px; }
+  .tui-place-btn { display: none; }
+  .tui-header-new { display: none; }
+  .tui-brand { display: none; }
+  .tui-here { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+  .tui-titlebar { overflow: hidden; }
+  .tui-add[data-slot="button"] { flex: none; }
+  .tui-exp { overflow-x: hidden; }
+  .tui-exp-row { min-width: 0; width: 100%; gap: 6px; grid-template-columns: 1.4rem minmax(0, 1fr) 2rem 4.6rem 4.2rem; }
+  .tui-exp-row > :nth-child(4) { display: none; }
+  .tui-exp-row > :nth-child(5),
+  .tui-exp-row > :nth-child(6) { text-align: right; }
 }

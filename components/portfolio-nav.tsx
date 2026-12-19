@@ -70,14 +70,14 @@ export function PortfolioNav({
   if (tree.length === 0) {
     return (
       <p className="px-3 py-2 text-sm text-muted-fg">
-        No portfolios yet. Create one for each bin or binder.
+        No collections yet. Create one for each closet, shelf, or case.
       </p>
     )
   }
 
   return (
     <Tree
-      aria-label="Portfolios"
+      aria-label="Collections"
       mode="none"
       current={current}
       defaultExpanded={defaultExpanded}
