@@ -40,6 +40,9 @@ export type BinderStyle = (typeof BINDER_STYLES)[number]
 export const COVER_TEXTURES = ["leather", "vinyl", "nylon", "carbon", "linen", "holo"] as const
 export type CoverTexture = (typeof COVER_TEXTURES)[number]
 
+export const STICKER_FINISHES = ["gloss", "matte", "holo", "foil", "puffy", "clear"] as const
+export type StickerFinish = (typeof STICKER_FINISHES)[number]
+
 export type BinderSticker = {
   id: string
   stickerId: string
@@ -48,6 +51,8 @@ export type BinderSticker = {
   y: number
   scale: number
   rotation: number
+  // Missing on stickers saved before finishes existed; they render as gloss.
+  finish?: StickerFinish
 }
 
 export type BinderConfig = {

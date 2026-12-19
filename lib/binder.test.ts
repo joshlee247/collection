@@ -81,6 +81,19 @@ test("a saved 1st ED tape becomes the Edition 1 stamp; other tape keeps its labe
   ])
 })
 
+test("a sticker's finish survives a save, and a sticker saved before finishes still loads", () => {
+  const raw = JSON.stringify([
+    { id: "a", stickerId: "pokeball", label: "Pokéball", x: 0.3, y: 0.4, scale: 1, rotation: 10, finish: "holo" },
+    { id: "b", stickerId: "star", label: "Star", x: 0.6, y: 0.6, scale: 1.2, rotation: 0 },
+    { id: "c", stickerId: "fire", label: "Fire", x: 0.5, y: 0.5, scale: 1, rotation: 0, finish: "glitter" },
+  ])
+  const first = binderFromRaw({ place: "binder", grid: "3x3", style: "regular", texture: "leather", coverColor: "#141414", spine: "", stickers: raw, slots: "[]" })
+  expect(first?.stickers.map((sticker) => sticker.finish)).toEqual(["holo", undefined, undefined])
+  expect(first?.stickers[1]).not.toHaveProperty("finish")
+  const again = normalizeBinder(JSON.parse(JSON.stringify(first)))
+  expect(again?.stickers).toEqual(first?.stickers)
+})
+
 test("binders take raw singles only, and graded or sealed already in one moves out", () => {
   const now = "2026-06-01T00:00:00.000Z"
   const collection = emptyCollection()

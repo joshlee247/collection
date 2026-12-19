@@ -1,6 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef } from "react"
+import { ZipFrame, ZipperPull } from "./cover-trim"
 
 // One turn of a leaf, from one opening of the book to the next. `drag` while a hand holds it.
 export type Turn = { from: number; to: number; drag: boolean }
@@ -230,7 +231,7 @@ export function BookStage({
 
   return (
     <div
-      className={`binder-stage ${narrow ? "is-narrow" : ""} ${turn ? "is-turning" : ""}`}
+      className={`binder-stage ${narrow ? "is-narrow" : ""} ${thick ? "is-thick" : ""} ${turn ? "is-turning" : ""}`}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={() => release(false)}
@@ -252,17 +253,24 @@ export function BookStage({
         <div ref={shadow} className="binder-shadow" aria-hidden="true" />
         {!narrow && left && (
           <div className="binder-half is-left">
+            {thick && <ZipFrame />}
             <span className="binder-stack is-left" aria-hidden="true" />
             {left}
             <div className="binder-cast" ref={(el) => void (casts.current.left = el)} aria-hidden="true" />
           </div>
         )}
         <div className="binder-half is-right">
+          {thick && <ZipFrame />}
           {!shut && <span className="binder-stack is-right" aria-hidden="true" />}
           {right}
           <div className="binder-cast" ref={(el) => void (casts.current.right = el)} aria-hidden="true" />
         </div>
         {!narrow && (left || turn) && <div className="binder-gutter" aria-hidden="true" />}
+        {thick && (
+          <span className="binder-zip-pull" aria-hidden="true">
+            <ZipperPull bail />
+          </span>
+        )}
         {turn && (
           <div className="binder-leaf-root" inert aria-hidden="true">
             {strip(0)}
