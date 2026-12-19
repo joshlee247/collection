@@ -19,6 +19,21 @@ export function purchaseDate(date: string) {
     : "Date unknown"
 }
 
+// Two lots bought the same day, for the same price, need different names.
+export function purchaseMoveName(name: string, purchase: Purchase, purchases: Purchase[]) {
+  const price = purchase.price === null ? "no price" : formatMoney(purchase.price)
+  const same = purchases.filter(
+    (entry) =>
+      entry.date === purchase.date &&
+      entry.quantity === purchase.quantity &&
+      entry.price === purchase.price &&
+      entry.note === purchase.note,
+  )
+  const which = same.length > 1 ? ` (${same.findIndex((entry) => entry.id === purchase.id) + 1})` : ""
+  const note = purchase.note ? `, ${purchase.note}` : ""
+  return `Move the ${purchaseDate(purchase.date)} purchase of ${name}, ${purchase.quantity} at ${price}${note}${which}`
+}
+
 const today = () => new Date().toLocaleDateString("en-CA")
 
 function PurchaseForm({
@@ -56,7 +71,7 @@ function PurchaseForm({
     <form
       onSubmit={submit}
       aria-label={purchase ? `Edit purchase from ${purchaseDate(purchase.date)}` : "Add a purchase"}
-      className="flex flex-col gap-4 rounded-xl border border-line bg-black/20 p-4"
+      className="tui-lot-form"
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field>
@@ -89,7 +104,15 @@ function PurchaseForm({
 
 // Every time the item was bought, with what was paid. The item's quantity and average paid
 // follow from these.
-export function PurchaseList({ item }: { item: Item }) {
+export function PurchaseList({
+  item,
+  onMove,
+  moveFrom,
+}: {
+  item: Item
+  onMove?: (purchase: Purchase) => void
+  moveFrom?: string
+}) {
   const [editing, setEditing] = useState<string | null>(null)
   const [, startTransition] = useTransition()
   const priced = item.purchases.filter((p) => p.price !== null && p.quantity > 0)
@@ -139,11 +162,8 @@ export function PurchaseList({ item }: { item: Item }) {
               <PurchaseForm item={item} purchase={purchase} onDone={() => setEditing(null)} />
             </li>
           ) : (
-            <li
-              key={purchase.id}
-              className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 border-b border-line py-2.5 last:border-0"
-            >
-              <div className="min-w-0">
+            <li key={purchase.id} className="tui-purchase">
+              <div className="tui-lot-meta">
                 <div className="text-sm">{purchaseDate(purchase.date)}</div>
                 <div className="text-xs text-muted-fg tabular-nums">
                   {purchase.quantity} × {purchase.price === null ? "no price" : formatMoney(purchase.price)}
@@ -153,7 +173,16 @@ export function PurchaseList({ item }: { item: Item }) {
               <div className="text-end text-sm font-medium tabular-nums">
                 {purchase.price === null ? "—" : formatMoney(purchase.price * purchase.quantity)}
               </div>
-              <div className="flex">
+              <div className="tui-purchase-actions">
+                {onMove && (
+                  <Button
+                    className="tui-text-btn"
+                    aria-label={`${purchaseMoveName(item.name, purchase, item.purchases)}${moveFrom ? ` ${moveFrom}` : ""}`}
+                    onClick={() => onMove(purchase)}
+                  >
+                    Move
+                  </Button>
+                )}
                 <Button
                   data-variant="ghost"
                   aria-label={`Edit purchase from ${purchaseDate(purchase.date)}`}

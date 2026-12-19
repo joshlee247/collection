@@ -214,6 +214,31 @@ and leaves items where you've moved them. Collectr's product ids are
 TCGplayer's, so imported products are linked and follow live prices. Purchase prices aren't in Collectr's
 showcase, so they're left blank.
 
+## Asking an AI about it
+
+The collection has plain-text exports made for LLMs such as Claude or Grok:
+
+| URL               | What it is                                                                 |
+| ----------------- | -------------------------------------------------------------------------- |
+| `/llms.txt`       | What the site is and where its data is ([llmstxt.org](https://llmstxt.org)) |
+| `/collection.md`  | Every holding as Markdown: totals, signals, and a table per section        |
+| `/api/collection` | The same data as JSON                                                      |
+
+Add `?section=singles`, `graded` or `sealed` to the last two for one section.
+Each holding has its copies, what was paid, the market price, value, gain,
+multiple, share of the collection, 7, 30 and 90 day price change, days held,
+TCGplayer low and mid prices, and for sealed product its market price against
+MSRP.
+
+Give an AI tool the link and ask, for example: "Read
+https://your-site/collection.md. Which holdings would you sell, and why?"
+
+These exports show what you paid, and they follow the app's lock: with the
+passcode off, anyone with the link can read them. With the passcode on, set
+`LLM_READ_KEY` to a long random string (16 characters or more) and add
+`?key=…` to the link you give the AI tool. The key opens these exports and
+nothing else. Search engines are asked not to index them.
+
 ## Data
 
 Deployed, everything is stored in Postgres (`DATABASE_URL`). Locally, without

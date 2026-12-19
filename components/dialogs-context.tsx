@@ -2,10 +2,11 @@
 
 import { createDialogController } from "@ui-sdk/react/dialog"
 import { createContext, use, useState } from "react"
-import type { Item, Portfolio } from "@/lib/types"
+import type { PlaceRole } from "@/lib/directory"
+import type { Item, ItemKind, Portfolio } from "@/lib/types"
 
-export type ItemPayload = { item?: Item; portfolioId?: string }
-export type PortfolioPayload = { portfolio?: Portfolio; parentId?: string | null }
+export type ItemPayload = { item?: Item; portfolioId?: string; kind?: ItemKind }
+export type PortfolioPayload = { portfolio?: Portfolio; parentId?: string | null; place?: PlaceRole }
 export type ViewerPayload = { itemId: string }
 
 function createControllers() {

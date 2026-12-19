@@ -30,7 +30,7 @@ import { Canvas, useFrame } from "@react-three/fiber"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import * as THREE from "three"
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js"
-import type { Motion } from "./slab-motion"
+import { cameraDistance, type Motion } from "./slab-motion"
 import type { VisualItem } from "./slab-parts"
 import {
   cardBack,
@@ -605,10 +605,15 @@ function Slab({
   lite: boolean
 }) {
   const group = useRef<THREE.Group>(null)
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const m = motion.current
     if (!group.current || !m) return
     group.current.rotation.set(-m.x * DEG, m.y * DEG, 0, "XYZ")
+    const distance = cameraDistance(m.zoom)
+    if (Math.abs(camera.position.z - distance) > 0.001) {
+      camera.position.z = distance
+      camera.updateProjectionMatrix()
+    }
   })
   return (
     <group ref={group}>
