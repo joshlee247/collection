@@ -10,6 +10,8 @@ export async function proxy(request: NextRequest) {
   }
   // The read-only LLM exports also open with the read key.
   if (readKeyAllows(request.nextUrl)) return NextResponse.next()
+  // Shortcuts authenticate with IMPORT_WRITE_KEY, not the site session.
+  if (request.nextUrl.pathname === "/api/import/email") return NextResponse.next()
   const { pathname, search } = request.nextUrl
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in first." }, { status: 401 })

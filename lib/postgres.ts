@@ -1,7 +1,8 @@
 import { normalizeBinder } from "./binder"
 import { withPurchases } from "./lots"
 import { normalizeSettings } from "./msrp"
-import type { Collection, Item, Portfolio } from "./types"
+import { normalizeCollection } from "./collection"
+import type { Collection, EmailImport, Item, Portfolio } from "./types"
 
 export type Queryable = {
   query(text: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>
@@ -110,14 +111,16 @@ export async function loadCollection(db: Queryable): Promise<Collection> {
   const [portfolios, items, meta] = await Promise.all([
     db.query("SELECT * FROM portfolios ORDER BY created_at, id"),
     db.query("SELECT * FROM items ORDER BY created_at, id"),
-    db.query("SELECT key, value FROM app_meta WHERE key IN ('prices_refreshed_at', 'settings')"),
+    db.query("SELECT key, value FROM app_meta WHERE key IN ('prices_refreshed_at', 'settings', 'email_imports')"),
   ])
   const value = (key: string) => meta.rows.find((row) => row.key === key)?.value
+  const imports = value("email_imports")
   return {
     portfolios: portfolios.rows.map(toPortfolio),
     items: items.rows.map(toItem),
     pricesRefreshedAt: value("prices_refreshed_at") ? String(value("prices_refreshed_at")) : null,
     settings: normalizeSettings(value("settings") ? JSON.parse(String(value("settings"))) : null),
+    emailImports: normalizeCollection({ emailImports: imports ? (JSON.parse(String(imports)) as EmailImport[]) : [] }).emailImports,
   }
 }
 
@@ -181,6 +184,13 @@ export async function writeChanges(db: Queryable, before: Collection, after: Col
       `INSERT INTO app_meta (key, value) VALUES ('prices_refreshed_at', $1)
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
       [after.pricesRefreshedAt]
+    )
+  }
+  if (JSON.stringify(before.emailImports ?? []) !== JSON.stringify(after.emailImports ?? [])) {
+    await db.query(
+      `INSERT INTO app_meta (key, value) VALUES ('email_imports', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [JSON.stringify(after.emailImports ?? [])]
     )
   }
 }

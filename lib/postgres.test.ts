@@ -115,6 +115,27 @@ describe("postgres store", () => {
     expect(before.items[0].purchases).toEqual([{ id: "p1", date: "2026-11-25", quantity: 2, price: 85, note: "" }])
   })
 
+  test("email import receipts survive a round trip", async () => {
+    await store.mutate((c) => {
+      c.emailImports = [
+        {
+          id: "pokemon-center:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          retailer: "Pokémon Center",
+          orderHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          orderedOn: "2026-12-29",
+          createdAt: now,
+          itemIds: ["umbreon"],
+          productCount: 1,
+          cost: 65.62,
+          names: ["151 Elite Trainer Box"],
+        },
+      ]
+    })
+    const c = await store.read()
+    expect(c.emailImports).toHaveLength(1)
+    expect(c.emailImports[0].orderHash).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+  })
+
   test("tax and MSRP settings survive a round trip", async () => {
     await store.mutate((c) => {
       c.settings = { taxRate: 8.25, msrp: { ...c.settings.msrp, "Elite Trainer Box": 54.99 } }

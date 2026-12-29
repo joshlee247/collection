@@ -7,6 +7,7 @@ const now = "2026-01-01T00:00:00.000Z"
 const collection: Collection = {
   pricesRefreshedAt: null,
   settings: { taxRate: 0, msrp: {} },
+  emailImports: [],
   portfolios: [
     { id: "sealed", name: "Sealed", description: "", parentId: null, createdAt: now },
     { id: "shelf", name: "Top shelf", description: "", parentId: "sealed", createdAt: now },

@@ -167,6 +167,79 @@ redeploy to require `APP_PASSCODE` again. With the lock on, a deployment
 without a passcode stays locked, and locally the app runs without a login
 unless you set `APP_PASSCODE`.
 
+## Adding a purchase from an order email
+
+On `/import`, **Add from an order email** has the iPhone Shortcut recipe and a copy button for
+the model prompt. Share the order text, or copy it. The Shortcut uses **Use Model** with
+**On-Device**. That needs Apple Intelligence on iOS 26 or later, on an iPhone 15 Pro, iPhone
+15 Pro Max, iPhone 16 or later, iPhone Air, or iPhone Duo. Do not choose Cloud, Cloud Pro, or
+Extension Model (ChatGPT).
+
+The raw email, subject, sender, addresses, payment details, and order number stay on the phone.
+The Shortcut posts only `text` and `orderHash` to `POST /api/import/email`. A later confirm
+POST may also send `confirm`. `text` is the model output after the order-number line is
+removed: retailer, date, tax rate, and one item line per product with the pre-tax unit price.
+The server adds that tax rate to each unit price and leaves shipping out. `orderHash` is a
+SHA-256 hash of IMPORT_WRITE_KEY plus the order number, made on the phone. That route needs
+`IMPORT_WRITE_KEY` (at least 32 random characters). If the key is unset, the route refuses
+every request. The Shortcut sends `Authorization: Bearer …`. Do not put the key in the query
+string, the repo, or the `/import` page.
+
+Use Model Output stays on Text. On-Device Dictionary output is not reliable. A very long email
+can exceed the on-device model's input limit; one macOS test stopped near 40,000 characters.
+
+Sealed products only, including poster, binder, tech sticker, and super-premium collections
+and ex boxes, plus anything that matches the sealed catalog. A second run of the same hash
+adds nothing. New products go to top-level Sealed; products already in the collection stay
+where they are. Purchase notes keep the retailer name and do not store the order number.
+
+Shortcut recipe, one action per step:
+
+1. Create a shortcut and name it **Add order to vault**.
+2. Open Details and turn on **Show in Share Sheet**.
+3. Tap Receive and leave Text on.
+4. Tap the no-input control and choose **Get Clipboard**.
+5. **Use Model**. Model: On-Device. Output: Text. Follow Up: off. Paste the prompt, then insert Shortcut Input.
+6. **Split Text**. Input: the Use Model response. Split by: New Lines.
+7. **Get Item from List**. List: Split Text. Get: First Item. That item is the order number.
+8. **Replace Text**. Input: the Use Model response. Turn Regular Expression on. Find: `^[^\n]*\n?`. Replace With: leave empty.
+9. **Text**. First line: IMPORT_WRITE_KEY. Second line: the First Item from step 7.
+10. **Generate Hash**. Input: that Text. Type: SHA256.
+11. **Dictionary**. Key `text`: the Updated Text from step 8. Key `orderHash`: the Hash.
+12. **Get Contents of URL**. URL: `https://collection-omega-two.vercel.app/api/import/email`. Method: POST. Header Authorization: Bearer, a space, then IMPORT_WRITE_KEY. Request Body: JSON, set to the Dictionary.
+13. **Get Dictionary from Input**. Input: Contents of URL.
+14. **Get Dictionary Value**. Key: `message`.
+15. **Show Alert**. Text: that Dictionary Value.
+16. **Get Dictionary Value**. Key: `status`.
+17. **If**. Input: that status. Condition: is. Value: `needsReview`.
+18. **Choose from Menu**. Options: Add, and Don't add.
+19. Under Add, **Dictionary** with the same `text` and `orderHash`, plus `confirm` true.
+20. Under Add, **Get Contents of URL** with the same URL, method, header, and this Dictionary.
+21. Under Add, **Get Dictionary from Input**. Input: Contents of URL.
+22. Under Add, **Get Dictionary Value**. Key: `message`.
+23. Under Add, **Show Alert**. Text: that Dictionary Value.
+24. Under Don't add, add no actions.
+
+Prompt:
+
+```
+Read this order email. Reply with only these lines and nothing else. No blank lines.
+First line: the order number only.
+retailer: the store name
+date: YYYY-MM-DD, or none if the email has no date
+taxRate: sales tax as a percent, like 8.25. If the email shows tax dollars and a merchandise subtotal, taxRate is tax divided by subtotal times 100. If there is no tax, write 0. Do not write the dollar tax or the subtotal.
+item: product name | quantity | unit price | sealed or other
+Write one item line for every product. unit price is the price before tax, with no dollar sign. Do not add shipping. sealed means a sealed Pokemon TCG product, including elite trainer box, booster box, booster bundle, booster pack, tin, blister, poster collection, binder collection, tech sticker collection, super-premium collection, ex box, or collection box. other means a single, slab, plush, or anything else.
+Do not include addresses, payment details, email, shipping, or the order number after the first line.
+
+Order text:
+```
+
+```bash
+# Local only. Use a throwaway key; never commit it.
+IMPORT_WRITE_KEY="replace-with-32-or-more-random-characters" npm run dev
+```
+
 ## Importing what you paid
 
 On the deployed site, sign in, open `/import` and upload a CSV of your sealed

@@ -79,3 +79,14 @@ export async function mutate<T>(change: (collection: Collection) => T): Promise<
   await requireSession()
   return getStore().mutate(change)
 }
+
+// Email import checks IMPORT_WRITE_KEY itself; Shortcuts have no session cookie.
+export async function readStore(): Promise<Collection> {
+  await connection()
+  return getStore().read()
+}
+
+export async function mutateStore<T>(change: (collection: Collection) => T): Promise<T> {
+  if (!process.env.VITEST) await connection()
+  return getStore().mutate(change)
+}
