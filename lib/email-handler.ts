@@ -44,7 +44,7 @@ export async function handleEmailImport(request: Request) {
     return json({ status: "failed", message: "Send the extracted order fields only." }, 422)
   }
 
-  const parsed = parseOrderPayload(raw)
+  const parsed = parseOrderPayload(raw, new Date().toISOString().slice(0, 10))
   if (!parsed.ok) {
     return json({ status: "failed", message: parsed.message, lines: [], skipped: [] }, parsed.status)
   }

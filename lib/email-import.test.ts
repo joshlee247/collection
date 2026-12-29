@@ -26,7 +26,7 @@ const hash = "b".repeat(64)
 
 function order(overrides: Partial<OrderPayload> = {}): OrderPayload {
   return {
-    retailer: "pokemon-center",
+    retailer: "Pokémon Center",
     purchasedOn: "2026-12-29",
     orderHash: hash,
     confirm: false,
@@ -64,6 +64,9 @@ describe("applyEmailImport", () => {
     expect(collection.items[0].purchases.at(-1)).toMatchObject({ quantity: 1, price: 65.62, note: "Pokémon Center" })
     expect(collection.emailImports[0].orderHash).toBe(hash)
     expect(JSON.stringify(collection)).not.toMatch(/7010001001|orderId/)
+    expect(collection.emailImports[0]).not.toHaveProperty("shipping")
+    expect(collection.emailImports[0]).not.toHaveProperty("tax")
+    expect(collection.emailImports[0]).not.toHaveProperty("subject")
   })
 
   test("the same product in Sealed and Simi lands on the Sealed holding", () => {
@@ -106,7 +109,7 @@ describe("applyEmailImport", () => {
     const result = applyEmailImport(
       collection,
       order({
-        retailer: "target",
+        retailer: "Target",
         items: [
           { name: "Pokemon TCG 151 Elite Trainer Box", quantity: 1, costEach: 54.43 },
           { name: "Bounty Paper Towels", quantity: 1, costEach: 20.67 },
@@ -126,6 +129,23 @@ describe("applyEmailImport", () => {
     const again = applyEmailImport(collection, order(), options)
     expect(again.status).toBe("duplicate")
     expect(collection.items[0].quantity).toBe(1)
+  })
+
+  test("poster and binder collections are kept", () => {
+    const collection = emptyCollection()
+    const result = applyEmailImport(
+      collection,
+      order({
+        items: [
+          { name: "151 Poster Collection", quantity: 1, costEach: 40 },
+          { name: "151 Binder Collection", quantity: 1, costEach: 30 },
+        ],
+      }),
+      options
+    )
+    expect(result.status).toBe("added")
+    expect(result.skipped).toHaveLength(0)
+    expect(collection.items).toHaveLength(2)
   })
 
   test("a tied catalog match needs review until confirm", () => {

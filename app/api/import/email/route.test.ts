@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { handleEmailImport as POST } from "@/lib/email-handler"
 
 const key = "test-import-write-key-32chars!!x"
-const payload = {
-  retailer: "Pokémon Center",
-  purchasedOn: "2026-12-29",
-  orderHash: "c".repeat(64),
-  items: [{ name: "151 Elite Trainer Box", quantity: 1, costEach: 65.62 }],
-}
+const text = [
+  "retailer: Pokémon Center",
+  "date: 2026-12-29",
+  "taxRate: 0",
+  "item: 151 Elite Trainer Box | 1 | 65.62 | sealed",
+].join("\n")
+const payload = { text, orderHash: "c".repeat(64) }
 
 async function post(body: unknown, authorization?: string) {
   return POST(
@@ -61,6 +62,8 @@ describe("POST /api/import/email", () => {
     expect(saved.items[0].purchases[0].price).toBe(65.62)
     expect(saved.items[0].purchases[0].note).toBe("Pokémon Center")
     expect(JSON.stringify(saved)).not.toContain("orderId")
+    expect(saved.emailImports[0].shipping).toBeUndefined()
+    expect(saved.emailImports[0].subject).toBeUndefined()
   })
 
   test("a second POST of the same hash is a duplicate", async () => {
@@ -69,23 +72,25 @@ describe("POST /api/import/email", () => {
     expect(await again.json()).toMatchObject({ status: "duplicate" })
   })
 
-  test("raw email text and unknown fields are refused", async () => {
-    const response = await post({ ...payload, text: "Thank you for your order", subject: "Order" }, `Bearer ${key}`)
-    expect(response.status).toBe(422)
-    expect(typeof (await response.json()).message).toBe("string")
+  test("raw email text and an order number are refused", async () => {
+    const raw = await post({ ...payload, subject: "Order" }, `Bearer ${key}`)
+    const order = await post({ ...payload, text: `1020\n${text}` }, `Bearer ${key}`)
+    expect(raw.status).toBe(422)
+    expect(order.status).toBe(422)
+    expect(typeof (await raw.json()).message).toBe("string")
+    expect(typeof (await order.json()).message).toBe("string")
   })
 
   test("an oversized body is refused", async () => {
-    const response = await post({ ...payload, items: [{ ...payload.items[0], name: "x".repeat(20_000) }] }, `Bearer ${key}`)
+    const response = await post({ ...payload, text: "x".repeat(20_000) }, `Bearer ${key}`)
     expect(response.status).toBe(413)
     expect(typeof (await response.json()).message).toBe("string")
   })
 
   test("confirm accepts the string true", async () => {
     const tied = {
-      ...payload,
+      text: text.replace("151 Elite Trainer Box", "Booster Bundle"),
       orderHash: "d".repeat(64),
-      items: [{ name: "Booster Bundle", quantity: 1, costEach: 40 }],
     }
     const preview = await post(tied, `Bearer ${key}`)
     expect((await preview.json()).status).toBe("needsReview")

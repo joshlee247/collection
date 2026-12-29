@@ -1,12 +1,6 @@
 import { addItem, addPurchase } from "./collection"
 import { sealedPortfolio } from "./collectr"
-import {
-  classifyOrderName,
-  matchTitle,
-  RETAILER_LABELS,
-  type OrderItem,
-  type OrderPayload,
-} from "./order-import"
+import { classifyOrderName, matchTitle, retailerKey, type OrderItem, type OrderPayload } from "./order-import"
 import { productImage, sealedId, sealedTypeOf, setNameOf, searchCatalog, type CatalogGroup, type CatalogProduct } from "./sealed"
 import type { Collection, EmailImport, Item } from "./types"
 import type { ProductMatch } from "./purchases"
@@ -143,7 +137,7 @@ function keepItem(
 }
 
 function resultMessage(order: OrderPayload, added: ImportLineResult[]) {
-  const retailer = RETAILER_LABELS[order.retailer]
+  const retailer = order.retailer
   const date = new Date(`${order.purchasedOn}T00:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -196,8 +190,8 @@ export function applyEmailImport(
   }
 ): ImportResult {
   collection.emailImports ??= []
-  const retailer = RETAILER_LABELS[order.retailer]
-  const orderKey = `${order.retailer}:${order.orderHash}`
+  const retailer = order.retailer
+  const orderKey = `${retailerKey(order.retailer)}:${order.orderHash}`
   if (collection.emailImports.some((entry) => entry.id === orderKey)) {
     return {
       status: "duplicate",
@@ -309,9 +303,6 @@ export function applyEmailImport(
     orderedOn: order.purchasedOn,
     createdAt: now,
     itemIds: written.map((line) => line.itemId),
-    shipping: null,
-    tax: null,
-    subject: "",
     productCount: written.length,
     cost,
     names: written.map((line) => line.name),

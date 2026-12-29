@@ -176,36 +176,61 @@ the model prompt. Share the order text, or copy it. The Shortcut uses **Use Mode
 Extension Model (ChatGPT).
 
 The raw email, subject, sender, addresses, payment details, and order number stay on the phone.
-The Shortcut posts only `retailer`, `purchasedOn`, `orderHash`, and `items` (`name`,
-`quantity`, `costEach`) to `POST /api/import/email`. A later confirm POST may also send
-`confirm`. `costEach` includes tax and leaves shipping out. `orderHash` is a SHA-256 hash made
-on the phone. That route needs `IMPORT_WRITE_KEY` (at least 32 random characters). If the key
-is unset, the route refuses every request. The Shortcut sends `Authorization: Bearer …`. Do
-not put the key in the query string, the repo, or the `/import` page.
+The Shortcut posts only `text` and `orderHash` to `POST /api/import/email`. A later confirm
+POST may also send `confirm`. `text` is the model output after the order-number line is
+removed: retailer, date, tax rate, and one item line per product with the pre-tax unit price.
+The server adds that tax rate to each unit price and leaves shipping out. `orderHash` is a
+SHA-256 hash of IMPORT_WRITE_KEY plus the order number, made on the phone. That route needs
+`IMPORT_WRITE_KEY` (at least 32 random characters). If the key is unset, the route refuses
+every request. The Shortcut sends `Authorization: Bearer …`. Do not put the key in the query
+string, the repo, or the `/import` page.
 
-Sealed products only. A second run of the same hash adds nothing. New products go to top-level
-Sealed; products already in the collection stay where they are. Purchase notes keep the
-retailer name and do not store the order number.
+Use Model Output stays on Text. On-Device Dictionary output is not reliable. A very long email
+can exceed the on-device model's input limit; one macOS test stopped near 40,000 characters.
 
-Shortcut recipe:
+Sealed products only, including poster, binder, tech sticker, and super-premium collections
+and ex boxes, plus anything that matches the sealed catalog. A second run of the same hash
+adds nothing. New products go to top-level Sealed; products already in the collection stay
+where they are. Purchase notes keep the retailer name and do not store the order number.
 
-1. Make **Add order to vault**. In Details, turn on **Show in Share Sheet** and accept Text. If there is no input, choose **Get Clipboard**.
-2. Add **Use Model**, choose **On-Device**, paste the prompt, and put the shared or clipboard text after it. Leave Follow Up off.
-3. **Split Text** by New Lines, then **Repeat with Each**. Keep retailer, date, order, tax, subtotal, and item lines with **If**. Split an item line by `|` and keep it only when the fourth field is sealed.
-4. Hash retailer plus the order number with **Generate Hash**, Type SHA256. For each sealed item, **Calculate** cost each as unit price + (tax × unit price ÷ subtotal).
-5. POST a **Dictionary** of `retailer`, `purchasedOn`, `orderHash`, and `items` with **Get Contents of URL**. Show `message`. If status is `needsReview`, **Choose from Menu** and POST again with `confirm` true.
+Shortcut recipe, one action per step:
+
+1. Create a shortcut and name it **Add order to vault**.
+2. Open Details and turn on **Show in Share Sheet**.
+3. Tap Receive and leave Text on.
+4. Tap the no-input control and choose **Get Clipboard**.
+5. **Use Model**. Model: On-Device. Output: Text. Follow Up: off. Paste the prompt, then insert Shortcut Input.
+6. **Split Text**. Input: the Use Model response. Split by: New Lines.
+7. **Get Item from List**. List: Split Text. Get: First Item. That item is the order number.
+8. **Replace Text**. Input: the Use Model response. Turn Regular Expression on. Find: `^[^\n]*\n?`. Replace With: leave empty.
+9. **Text**. First line: IMPORT_WRITE_KEY. Second line: the First Item from step 7.
+10. **Generate Hash**. Input: that Text. Type: SHA256.
+11. **Dictionary**. Key `text`: the Updated Text from step 8. Key `orderHash`: the Hash.
+12. **Get Contents of URL**. URL: `https://collection-omega-two.vercel.app/api/import/email`. Method: POST. Header Authorization: Bearer, a space, then IMPORT_WRITE_KEY. Request Body: JSON, set to the Dictionary.
+13. **Get Dictionary from Input**. Input: Contents of URL.
+14. **Get Dictionary Value**. Key: `message`.
+15. **Show Alert**. Text: that Dictionary Value.
+16. **Get Dictionary Value**. Key: `status`.
+17. **If**. Input: that status. Condition: is. Value: `needsReview`.
+18. **Choose from Menu**. Options: Add, and Don't add.
+19. Under Add, **Dictionary** with the same `text` and `orderHash`, plus `confirm` true.
+20. Under Add, **Get Contents of URL** with the same URL, method, header, and this Dictionary.
+21. Under Add, **Get Dictionary from Input**. Input: Contents of URL.
+22. Under Add, **Get Dictionary Value**. Key: `message`.
+23. Under Add, **Show Alert**. Text: that Dictionary Value.
+24. Under Don't add, add no actions.
 
 Prompt:
 
 ```
-Extract a sealed Pokemon TCG order. Reply with only these lines and nothing else.
-retailer: Pokemon Center or Target or Amazon or TCGplayer
-date: YYYY-MM-DD
-order: the order number
-tax: sales tax as a number
-subtotal: merchandise subtotal as a number
+Read this order email. Reply with only these lines and nothing else. No blank lines.
+First line: the order number only.
+retailer: the store name
+date: YYYY-MM-DD, or none if the email has no date
+taxRate: sales tax as a percent, like 8.25. If the email shows tax dollars and a merchandise subtotal, taxRate is tax divided by subtotal times 100. If there is no tax, write 0. Do not write the dollar tax or the subtotal.
 item: product name | quantity | unit price | sealed or other
-Write one item line for every product. unit price is the merchandise price before tax. Do not add shipping. sealed means elite trainer box, booster box, booster bundle, booster pack, tin, blister, or collection box. other means a single, slab, plush, or anything else. Do not include addresses, payment details, email, or shipping.
+Write one item line for every product. unit price is the price before tax, with no dollar sign. Do not add shipping. sealed means a sealed Pokemon TCG product, including elite trainer box, booster box, booster bundle, booster pack, tin, blister, poster collection, binder collection, tech sticker collection, super-premium collection, ex box, or collection box. other means a single, slab, plush, or anything else.
+Do not include addresses, payment details, email, shipping, or the order number after the first line.
 
 Order text:
 ```

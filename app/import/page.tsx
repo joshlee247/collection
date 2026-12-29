@@ -63,8 +63,8 @@ async function EmailImportCard() {
         </h1>
         <p className="m-0 mt-1 text-sm text-muted-fg">
           Share the order email, or copy it, then run <strong className="font-medium text-fg">Add order to vault</strong>.
-          The phone reads the order with Apple’s on-device model. The vault receives only the product, quantity, tax-in
-          cost each, date, retailer, and an order hash.
+          The phone reads the order with Apple’s on-device model. The vault receives the extracted lines and an order
+          hash, then adds tax to each unit price.
         </p>
       </div>
       <details className="text-sm text-muted-fg">
@@ -72,51 +72,98 @@ async function EmailImportCard() {
         <div className="mt-3 flex flex-col gap-3">
           <p className="m-0">
             Needs Apple Intelligence on iOS 26 or later: iPhone 15 Pro, iPhone 15 Pro Max, iPhone 16 or later, iPhone
-            Air, or iPhone Duo, with Apple Intelligence turned on. In{" "}
-            <strong className="font-medium text-fg">Use Model</strong>, choose{" "}
+            Air, or iPhone Duo, with Apple Intelligence turned on. Use{" "}
             <strong className="font-medium text-fg">On-Device</strong> only. Do not choose Cloud, Cloud Pro, or
-            Extension Model.
+            Extension Model. Leave Output on Text. On-Device Dictionary output is not reliable: an October 2026 test
+            found it returned plain text instead of a dictionary. A very long email can exceed the on-device model’s
+            input limit. One macOS test stopped near 40,000 characters. If Use Model says the request is too long, copy
+            a shorter part of the email and run the shortcut again.
           </p>
           <ol className="m-0 flex list-decimal flex-col gap-2 pl-5">
             <li>
-              Make one shortcut named <strong className="font-medium text-fg">Add order to vault</strong>. Open Details,
-              turn on <strong className="font-medium text-fg">Show in Share Sheet</strong>, and accept Text. If there is
-              no input, choose <strong className="font-medium text-fg">Get Clipboard</strong>.
+              Create a shortcut and name it <strong className="font-medium text-fg">Add order to vault</strong>.
             </li>
             <li>
-              Add <strong className="font-medium text-fg">Use Model</strong>, choose{" "}
-              <strong className="font-medium text-fg">On-Device</strong>, paste the prompt below, and put the shared or
-              clipboard text after it. Leave Follow Up off.
+              Open Details and turn on <strong className="font-medium text-fg">Show in Share Sheet</strong>.
+            </li>
+            <li>Tap Receive and leave Text on.</li>
+            <li>
+              Tap the no-input control and choose <strong className="font-medium text-fg">Get Clipboard</strong>.
             </li>
             <li>
-              <strong className="font-medium text-fg">Split Text</strong> by New Lines, then{" "}
-              <strong className="font-medium text-fg">Repeat with Each</strong>. Use{" "}
-              <strong className="font-medium text-fg">If</strong> to keep lines that contain retailer, date, order, tax,
-              subtotal, or item. For an item line, <strong className="font-medium text-fg">Split Text</strong> by Custom{" "}
-              <span className="text-fg">|</span> and keep it only when the fourth{" "}
-              <strong className="font-medium text-fg">Get Item from List</strong> is sealed.
+              <strong className="font-medium text-fg">Use Model</strong>. Model: On-Device. Output: Text. Follow Up:
+              off. Paste the prompt below, then insert Shortcut Input.
             </li>
             <li>
-              Put retailer and the order number in a <strong className="font-medium text-fg">Text</strong> action, then{" "}
-              <strong className="font-medium text-fg">Generate Hash</strong> with Type SHA256. For each sealed item, use{" "}
-              <strong className="font-medium text-fg">Calculate</strong>: tax share is tax × unit price ÷ subtotal, and
-              cost each is unit price + that share. Shipping stays out.
+              <strong className="font-medium text-fg">Split Text</strong>. Input: the Use Model response. Split by: New
+              Lines.
             </li>
             <li>
-              Build a <strong className="font-medium text-fg">Dictionary</strong> with retailer, purchasedOn, orderHash,
-              and items (name, quantity, costEach). POST it with{" "}
-              <strong className="font-medium text-fg">Get Contents of URL</strong> to{" "}
-              <span className="break-all">https://collection-omega-two.vercel.app/api/import/email</span>. Method POST,
-              Request Body JSON, header Authorization set to Bearer and IMPORT_WRITE_KEY. Read the reply with{" "}
-              <strong className="font-medium text-fg">Get Dictionary from Input</strong> and{" "}
-              <strong className="font-medium text-fg">Get Dictionary Value</strong> for message, then{" "}
-              <strong className="font-medium text-fg">Show Alert</strong>. If status is needsReview, use{" "}
-              <strong className="font-medium text-fg">Choose from Menu</strong> and POST again with confirm true.
+              <strong className="font-medium text-fg">Get Item from List</strong>. List: Split Text. Get: First Item.
+              That item is the order number.
             </li>
             <li>
-              Paste IMPORT_WRITE_KEY into the shortcut once. This page never shows the key. Do not send the email,
-              subject, sender, addresses, payment details, shipping, or the order number.
+              <strong className="font-medium text-fg">Replace Text</strong>. Input: the Use Model response. Turn Regular
+              Expression on. Find: <span className="text-fg">^[^\n]*\n?</span>. Replace With: leave empty. This drops
+              the order-number line.
             </li>
+            <li>
+              <strong className="font-medium text-fg">Text</strong>. First line: IMPORT_WRITE_KEY. Second line: the
+              First Item from the Get Item from List step.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Generate Hash</strong>. Input: that Text. Type: SHA256.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Dictionary</strong>. Key text: the Updated Text from Replace Text. Key
+              orderHash: the Hash.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Get Contents of URL</strong>. URL:{" "}
+              <span className="break-all">https://collection-omega-two.vercel.app/api/import/email</span>. Method: POST.
+              Header Authorization: Bearer, a space, then IMPORT_WRITE_KEY. Request Body: JSON, set to the Dictionary.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Get Dictionary from Input</strong>. Input: Contents of URL.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Get Dictionary Value</strong>. Dictionary: the dictionary from Get
+              Dictionary from Input. Key: message.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Show Alert</strong>. Text: that Dictionary Value.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Get Dictionary Value</strong>. Same dictionary. Key: status.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">If</strong>. Input: that status. Condition: is. Value:
+              needsReview.
+            </li>
+            <li>
+              <strong className="font-medium text-fg">Choose from Menu</strong>. Prompt: Add these items? Options: Add,
+              and Don’t add.
+            </li>
+            <li>
+              Under Add, add <strong className="font-medium text-fg">Dictionary</strong>. Key text: the same Updated
+              Text. Key orderHash: the same Hash. Key confirm: true.
+            </li>
+            <li>
+              Under Add, add <strong className="font-medium text-fg">Get Contents of URL</strong> with the same URL,
+              method, header, and this new Dictionary.
+            </li>
+            <li>
+              Under Add, add <strong className="font-medium text-fg">Get Dictionary from Input</strong>. Input: Contents
+              of URL.
+            </li>
+            <li>
+              Under Add, add <strong className="font-medium text-fg">Get Dictionary Value</strong>. Key: message.
+            </li>
+            <li>
+              Under Add, add <strong className="font-medium text-fg">Show Alert</strong>. Text: that Dictionary Value.
+            </li>
+            <li>Under Don’t add, add no actions.</li>
+            <li>Paste IMPORT_WRITE_KEY into the Text action in the hash step, and into the Authorization header. This page never shows the key.</li>
           </ol>
           <pre className="m-0 overflow-x-auto whitespace-pre-wrap rounded-lg bg-black/30 p-3 text-xs text-fg">
             {ORDER_MODEL_PROMPT}

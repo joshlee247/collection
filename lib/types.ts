@@ -145,9 +145,6 @@ export type EmailImport = {
   orderedOn: string
   createdAt: string
   itemIds: string[]
-  shipping: number | null
-  tax: number | null
-  subject: string
   productCount: number
   cost: number
   names: string[]
