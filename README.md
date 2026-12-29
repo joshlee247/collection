@@ -167,6 +167,24 @@ redeploy to require `APP_PASSCODE` again. With the lock on, a deployment
 without a passcode stays locked, and locally the app runs without a login
 unless you set `APP_PASSCODE`.
 
+## Adding a purchase from an order email
+
+On `/import`, **Add from an order email** has the iPhone Shortcut recipe. The Shortcut posts the
+message to `POST /api/import/email`. That route needs `IMPORT_WRITE_KEY` (at least 32 random
+characters) in the environment. If the key is unset, the route refuses every request. The
+Shortcut sends `Authorization: Bearer …`. Do not put the key in the query string, the repo, or
+the `/import` page.
+
+The first ship reads Pokémon Center, Target, Amazon, and TCGplayer order mail, sealed products
+only. Paid each is tax-in; shipping stays off the purchase. A second run of the same order id
+adds nothing. New products go to top-level Sealed; products already in the collection stay where
+they are.
+
+```bash
+# Local only. Use a throwaway key; never commit it.
+IMPORT_WRITE_KEY="replace-with-32-or-more-random-characters" npm run dev
+```
+
 ## Importing what you paid
 
 On the deployed site, sign in, open `/import` and upload a CSV of your sealed

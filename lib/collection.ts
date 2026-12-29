@@ -21,7 +21,7 @@ import {
 export class CollectionError extends Error {}
 
 export function emptyCollection(): Collection {
-  return { portfolios: [], items: [], pricesRefreshedAt: null, settings: normalizeSettings(null) }
+  return { portfolios: [], items: [], pricesRefreshedAt: null, settings: normalizeSettings(null), emailImports: [] }
 }
 
 // Collections saved before live prices existed lack the pricing fields.
@@ -43,7 +43,29 @@ export function normalizeCollection(raw: Partial<Collection>): Collection {
     ),
     pricesRefreshedAt: raw.pricesRefreshedAt ?? null,
     settings: normalizeSettings(raw.settings),
+    emailImports: validEmailImports(raw.emailImports),
   })
+}
+
+function validEmailImports(value: unknown): Collection["emailImports"] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((row) => row && typeof row.id === "string" && row.id && typeof row.retailer === "string")
+    .map((row) => ({
+      id: String(row.id).slice(0, 120),
+      retailer: String(row.retailer).slice(0, 40),
+      orderId: String(row.orderId ?? "").slice(0, 80),
+      orderedOn: String(row.orderedOn ?? "").slice(0, 10),
+      createdAt: String(row.createdAt ?? ""),
+      itemIds: Array.isArray(row.itemIds) ? row.itemIds.map(String).slice(0, 40) : [],
+      shipping: typeof row.shipping === "number" ? row.shipping : null,
+      tax: typeof row.tax === "number" ? row.tax : null,
+      subject: String(row.subject ?? "").slice(0, 160),
+      productCount: Number(row.productCount) || 0,
+      cost: Number(row.cost) || 0,
+      names: Array.isArray(row.names) ? row.names.map(String).slice(0, 40) : [],
+    }))
+    .slice(-50)
 }
 
 // Binders hold raw cards only: a slab doesn't fit a pocket and sealed product sits on the shelf.

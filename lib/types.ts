@@ -137,11 +137,28 @@ export type ItemInput = Omit<Item, "id" | "createdAt" | "updatedAt" | "market" |
 // What you pay: your sales tax rate (a percent, like 8.25) and MSRP by product type.
 export type PurchaseSettings = { taxRate: number; msrp: Record<string, number> }
 
+// One successful email import. Duplicate protection keys off `id` (retailer + order id).
+export type EmailImport = {
+  id: string
+  retailer: string
+  orderId: string
+  orderedOn: string
+  createdAt: string
+  itemIds: string[]
+  shipping: number | null
+  tax: number | null
+  subject: string
+  productCount: number
+  cost: number
+  names: string[]
+}
+
 export type Collection = {
   portfolios: Portfolio[]
   items: Item[]
   pricesRefreshedAt: string | null
   settings: PurchaseSettings
+  emailImports: EmailImport[]
 }
 
 export type Totals = {
