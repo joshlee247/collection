@@ -54,7 +54,7 @@ function validEmailImports(value: unknown): Collection["emailImports"] {
     .map((row) => ({
       id: String(row.id).slice(0, 120),
       retailer: String(row.retailer).slice(0, 40),
-      orderId: String(row.orderId ?? "").slice(0, 80),
+      orderHash: String(row.orderHash ?? "").slice(0, 64),
       orderedOn: String(row.orderedOn ?? "").slice(0, 10),
       createdAt: String(row.createdAt ?? ""),
       itemIds: Array.isArray(row.itemIds) ? row.itemIds.map(String).slice(0, 40) : [],

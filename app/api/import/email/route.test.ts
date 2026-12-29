@@ -4,10 +4,15 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
-import { pokemonCenterEtb } from "@/lib/email-fixtures"
 import { handleEmailImport as POST } from "@/lib/email-handler"
 
 const key = "test-import-write-key-32chars!!x"
+const payload = {
+  retailer: "Pokémon Center",
+  purchasedOn: "2026-12-29",
+  orderHash: "c".repeat(64),
+  items: [{ name: "151 Elite Trainer Box", quantity: 1, costEach: 65.62 }],
+}
 
 async function post(body: unknown, authorization?: string) {
   return POST(
@@ -37,34 +42,61 @@ describe("POST /api/import/email", () => {
     process.env.COLLECTION_DATA_FILE = previous.file
   })
 
-  test("A1 and A2 return 401 and write nothing", async () => {
-    expect((await post(pokemonCenterEtb)).status).toBe(401)
-    expect((await post(pokemonCenterEtb, "Bearer nope")).status).toBe(401)
+  test("missing or wrong keys return 401 with a message", async () => {
+    const missing = await post(payload)
+    const wrong = await post(payload, "Bearer nope")
+    expect(missing.status).toBe(401)
+    expect(wrong.status).toBe(401)
+    expect(typeof (await missing.json()).message).toBe("string")
+    expect(typeof (await wrong.json()).message).toBe("string")
   })
 
-  test("A3/A5: a valid key adds the purchase and always returns status and message", async () => {
-    const response = await post(pokemonCenterEtb, `Bearer ${key}`)
+  test("a valid key adds the purchase and stores no order number", async () => {
+    const response = await post(payload, `Bearer ${key}`)
     const body = await response.json()
     expect(response.status).toBe(200)
     expect(body.status).toBe("added")
     expect(typeof body.message).toBe("string")
     const saved = JSON.parse(await readFile(process.env.COLLECTION_DATA_FILE!, "utf8"))
     expect(saved.items[0].purchases[0].price).toBe(65.62)
+    expect(saved.items[0].purchases[0].note).toBe("Pokémon Center")
+    expect(JSON.stringify(saved)).not.toContain("orderId")
   })
 
-  test("P14: a second POST is a duplicate", async () => {
-    await post(pokemonCenterEtb, `Bearer ${key}`)
-    const again = await post(pokemonCenterEtb, `Bearer ${key}`)
+  test("a second POST of the same hash is a duplicate", async () => {
+    await post(payload, `Bearer ${key}`)
+    const again = await post(payload, `Bearer ${key}`)
     expect(await again.json()).toMatchObject({ status: "duplicate" })
   })
 
-  test("P18: a body over 200 KB is refused", async () => {
-    const response = await post({ ...pokemonCenterEtb, text: "x".repeat(200_001) }, `Bearer ${key}`)
+  test("raw email text and unknown fields are refused", async () => {
+    const response = await post({ ...payload, text: "Thank you for your order", subject: "Order" }, `Bearer ${key}`)
+    expect(response.status).toBe(422)
+    expect(typeof (await response.json()).message).toBe("string")
+  })
+
+  test("an oversized body is refused", async () => {
+    const response = await post({ ...payload, items: [{ ...payload.items[0], name: "x".repeat(20_000) }] }, `Bearer ${key}`)
     expect(response.status).toBe(413)
+    expect(typeof (await response.json()).message).toBe("string")
+  })
+
+  test("confirm accepts the string true", async () => {
+    const tied = {
+      ...payload,
+      orderHash: "d".repeat(64),
+      items: [{ name: "Booster Bundle", quantity: 1, costEach: 40 }],
+    }
+    const preview = await post(tied, `Bearer ${key}`)
+    expect((await preview.json()).status).toBe("needsReview")
+    const confirmed = await post({ ...tied, confirm: "true" }, `Bearer ${key}`)
+    expect((await confirmed.json()).status).toBe("added")
   })
 
   test("an unset key refuses the request", async () => {
     delete process.env.IMPORT_WRITE_KEY
-    expect((await post(pokemonCenterEtb, `Bearer ${key}`)).status).toBe(401)
+    const refused = await post(payload, `Bearer ${key}`)
+    expect(refused.status).toBe(401)
+    expect(typeof (await refused.json()).message).toBe("string")
   })
 })

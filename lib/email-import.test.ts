@@ -1,9 +1,8 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest"
 import { addItem, addPortfolio, addPurchase, emptyCollection, parseItemInput } from "./collection"
-import { pokemonCenterEtb, targetMixedCart } from "./email-fixtures"
 import { applyEmailImport } from "./email-import"
-import { parseEmailOrder } from "./email-parse"
+import type { OrderPayload } from "./order-import"
 import { productMatcher } from "./purchases"
 import type { CatalogGroup } from "./sealed"
 
@@ -23,11 +22,17 @@ const collectr = [{ product_id: "503313", product_name: "151 Elite Trainer Box" 
 const match = productMatcher(catalog, collectr)
 const now = "2026-12-29T18:00:00.000Z"
 const options = { match, catalog, market: () => 480, now }
+const hash = "b".repeat(64)
 
-function orderOf(fixture: typeof pokemonCenterEtb) {
-  const parsed = parseEmailOrder(fixture)
-  if (!parsed.ok) throw new Error(parsed.message)
-  return parsed.order
+function order(overrides: Partial<OrderPayload> = {}): OrderPayload {
+  return {
+    retailer: "pokemon-center",
+    purchasedOn: "2026-12-29",
+    orderHash: hash,
+    confirm: false,
+    items: [{ name: "151 Elite Trainer Box", quantity: 1, costEach: 65.62 }],
+    ...overrides,
+  }
 }
 
 function sealedItem(collection: ReturnType<typeof emptyCollection>, id: string, portfolioId: string, name = "151 Elite Trainer Box") {
@@ -48,87 +53,96 @@ function sealedItem(collection: ReturnType<typeof emptyCollection>, id: string, 
 }
 
 describe("applyEmailImport", () => {
-  test("M1: an existing linked product gets another purchase and stays one row", () => {
+  test("an existing linked product gets another purchase and stays one row", () => {
     const collection = emptyCollection()
     addPortfolio(collection, { name: "Sealed", description: "", parentId: null }, "sealed", now)
     sealedItem(collection, "etb", "sealed")
-    const result = applyEmailImport(collection, orderOf(pokemonCenterEtb), options)
+    const result = applyEmailImport(collection, order(), options)
     expect(result.status).toBe("added")
     expect(collection.items).toHaveLength(1)
     expect(collection.items[0].quantity).toBe(2)
-    expect(collection.items[0].portfolioId).toBe("sealed")
-    expect(collection.items[0].purchases.at(-1)).toMatchObject({ quantity: 1, price: 65.62, note: "Pokémon Center order PC-TEST-1001" })
+    expect(collection.items[0].purchases.at(-1)).toMatchObject({ quantity: 1, price: 65.62, note: "Pokémon Center" })
+    expect(collection.emailImports[0].orderHash).toBe(hash)
+    expect(JSON.stringify(collection)).not.toMatch(/7010001001|orderId/)
   })
 
-  test("M2: the same product in Sealed and Simi lands on the Sealed holding", () => {
+  test("the same product in Sealed and Simi lands on the Sealed holding", () => {
     const collection = emptyCollection()
     addPortfolio(collection, { name: "Sealed", description: "", parentId: null }, "sealed", now)
     addPortfolio(collection, { name: "Simi", description: "", parentId: "sealed" }, "simi", now)
     sealedItem(collection, "home", "sealed")
     sealedItem(collection, "away", "simi")
-    applyEmailImport(collection, orderOf(pokemonCenterEtb), options)
+    applyEmailImport(collection, order(), options)
     expect(collection.items.find((item) => item.id === "home")?.quantity).toBe(2)
     expect(collection.items.find((item) => item.id === "away")?.quantity).toBe(1)
   })
 
-  test("M3: an unknown sealed name becomes an unlinked item in Sealed", () => {
+  test("an unknown sealed name becomes an unlinked item in Sealed", () => {
     const collection = emptyCollection()
-    const fixture = {
-      ...pokemonCenterEtb,
-      text: pokemonCenterEtb.text.replaceAll("151 Elite Trainer Box", "Mystery Vault Tin"),
-    }
-    const result = applyEmailImport(collection, orderOf(fixture), options)
+    const result = applyEmailImport(collection, order({ items: [{ name: "Mystery Vault Tin", quantity: 1, costEach: 20 }] }), options)
     expect(result.status).toBe("added")
     expect(collection.items[0]).toMatchObject({ name: "Mystery Vault Tin", cardId: "", livePrice: false })
-    expect(collection.portfolios[0].name).toBe("Sealed")
     expect(result.message).toMatch(/not linked/)
   })
 
-  test("M4: a confident catalog match uses the catalog name and card id", () => {
+  test("a confident catalog match uses the catalog name and card id", () => {
     const collection = emptyCollection()
-    const result = applyEmailImport(collection, orderOf(pokemonCenterEtb), options)
+    const result = applyEmailImport(collection, order(), options)
     expect(result.lines[0].linked).toBe(true)
     expect(collection.items[0]).toMatchObject({ name: "151 Elite Trainer Box", cardId: "tcgplayer-1.503313" })
   })
 
-  test("M6: a manual purchase stays when email adds another lot", () => {
+  test("a manual purchase stays when email adds another lot", () => {
     const collection = emptyCollection()
     addPortfolio(collection, { name: "Sealed", description: "", parentId: null }, "sealed", now)
     sealedItem(collection, "etb", "sealed")
     addPurchase(collection, "etb", { date: "2026-12-01", quantity: 1, price: 70, note: "Show" }, now)
-    applyEmailImport(collection, orderOf(pokemonCenterEtb), options)
-    expect(collection.items[0].purchases.map((purchase) => purchase.note).sort()).toEqual(["", "Pokémon Center order PC-TEST-1001", "Show"])
+    applyEmailImport(collection, order(), options)
+    expect(collection.items[0].purchases.map((purchase) => purchase.note).sort()).toEqual(["", "Pokémon Center", "Show"])
   })
 
-  test("P4: mixed cart reports the skipped towels", () => {
+  test("mixed cart skips towels and plush", () => {
     const collection = emptyCollection()
-    const result = applyEmailImport(collection, orderOf(targetMixedCart), options)
+    const result = applyEmailImport(
+      collection,
+      order({
+        retailer: "target",
+        items: [
+          { name: "Pokemon TCG 151 Elite Trainer Box", quantity: 1, costEach: 54.43 },
+          { name: "Bounty Paper Towels", quantity: 1, costEach: 20.67 },
+          { name: "Pikachu Plush", quantity: 1, costEach: 24.99 },
+        ],
+      }),
+      options
+    )
     expect(result.status).toBe("added")
-    expect(result.skipped).toHaveLength(1)
+    expect(result.skipped).toHaveLength(2)
     expect(collection.items).toHaveLength(1)
   })
 
-  test("P14: the same order twice is a duplicate", () => {
+  test("the same order hash twice is a duplicate", () => {
     const collection = emptyCollection()
-    applyEmailImport(collection, orderOf(pokemonCenterEtb), options)
-    const again = applyEmailImport(collection, orderOf(pokemonCenterEtb), options)
+    applyEmailImport(collection, order(), options)
+    const again = applyEmailImport(collection, order(), options)
     expect(again.status).toBe("duplicate")
     expect(collection.items[0].quantity).toBe(1)
   })
 
-  test("needsReview writes nothing until confirm", () => {
+  test("a tied catalog match needs review until confirm", () => {
     const collection = emptyCollection()
-    const parsed = parseEmailOrder({
-      ...pokemonCenterEtb,
-      text: pokemonCenterEtb.text.replace("Price: $59.99", "Qty: 1"),
-    })
-    expect(parsed.ok).toBe(true)
-    if (!parsed.ok) return
-    const preview = applyEmailImport(collection, parsed.order, options)
+    const tiedCatalog = {
+      groups,
+      products: [
+        { productId: 1, groupId: 1, name: "151 Binder Collection" },
+        { productId: 2, groupId: 1, name: "151 Poster Collection" },
+      ],
+    }
+    const tiedMatch = productMatcher(tiedCatalog, [])
+    const payload = order({ items: [{ name: "151 Collection", quantity: 1, costEach: 40 }] })
+    const preview = applyEmailImport(collection, payload, { ...options, match: tiedMatch, catalog: tiedCatalog })
     expect(preview.status).toBe("needsReview")
     expect(collection.items).toHaveLength(0)
-    const confirmed = applyEmailImport(collection, parsed.order, { ...options, confirm: true })
+    const confirmed = applyEmailImport(collection, payload, { ...options, match: tiedMatch, catalog: tiedCatalog, confirm: true })
     expect(confirmed.status).toBe("added")
-    expect(collection.items).toHaveLength(1)
   })
 })

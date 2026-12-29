@@ -169,16 +169,46 @@ unless you set `APP_PASSCODE`.
 
 ## Adding a purchase from an order email
 
-On `/import`, **Add from an order email** has the iPhone Shortcut recipe. The Shortcut posts the
-message to `POST /api/import/email`. That route needs `IMPORT_WRITE_KEY` (at least 32 random
-characters) in the environment. If the key is unset, the route refuses every request. The
-Shortcut sends `Authorization: Bearer …`. Do not put the key in the query string, the repo, or
-the `/import` page.
+On `/import`, **Add from an order email** has the iPhone Shortcut recipe and a copy button for
+the model prompt. Share the order text, or copy it. The Shortcut uses **Use Model** with
+**On-Device**. That needs Apple Intelligence on iOS 26 or later, on an iPhone 15 Pro, iPhone
+15 Pro Max, iPhone 16 or later, iPhone Air, or iPhone Duo. Do not choose Cloud, Cloud Pro, or
+Extension Model (ChatGPT).
 
-The first ship reads Pokémon Center, Target, Amazon, and TCGplayer order mail, sealed products
-only. Paid each is tax-in; shipping stays off the purchase. A second run of the same order id
-adds nothing. New products go to top-level Sealed; products already in the collection stay where
-they are.
+The raw email, subject, sender, addresses, payment details, and order number stay on the phone.
+The Shortcut posts only `retailer`, `purchasedOn`, `orderHash`, and `items` (`name`,
+`quantity`, `costEach`) to `POST /api/import/email`. A later confirm POST may also send
+`confirm`. `costEach` includes tax and leaves shipping out. `orderHash` is a SHA-256 hash made
+on the phone. That route needs `IMPORT_WRITE_KEY` (at least 32 random characters). If the key
+is unset, the route refuses every request. The Shortcut sends `Authorization: Bearer …`. Do
+not put the key in the query string, the repo, or the `/import` page.
+
+Sealed products only. A second run of the same hash adds nothing. New products go to top-level
+Sealed; products already in the collection stay where they are. Purchase notes keep the
+retailer name and do not store the order number.
+
+Shortcut recipe:
+
+1. Make **Add order to vault**. In Details, turn on **Show in Share Sheet** and accept Text. If there is no input, choose **Get Clipboard**.
+2. Add **Use Model**, choose **On-Device**, paste the prompt, and put the shared or clipboard text after it. Leave Follow Up off.
+3. **Split Text** by New Lines, then **Repeat with Each**. Keep retailer, date, order, tax, subtotal, and item lines with **If**. Split an item line by `|` and keep it only when the fourth field is sealed.
+4. Hash retailer plus the order number with **Generate Hash**, Type SHA256. For each sealed item, **Calculate** cost each as unit price + (tax × unit price ÷ subtotal).
+5. POST a **Dictionary** of `retailer`, `purchasedOn`, `orderHash`, and `items` with **Get Contents of URL**. Show `message`. If status is `needsReview`, **Choose from Menu** and POST again with `confirm` true.
+
+Prompt:
+
+```
+Extract a sealed Pokemon TCG order. Reply with only these lines and nothing else.
+retailer: Pokemon Center or Target or Amazon or TCGplayer
+date: YYYY-MM-DD
+order: the order number
+tax: sales tax as a number
+subtotal: merchandise subtotal as a number
+item: product name | quantity | unit price | sealed or other
+Write one item line for every product. unit price is the merchandise price before tax. Do not add shipping. sealed means elite trainer box, booster box, booster bundle, booster pack, tin, blister, or collection box. other means a single, slab, plush, or anything else. Do not include addresses, payment details, email, or shipping.
+
+Order text:
+```
 
 ```bash
 # Local only. Use a throwaway key; never commit it.

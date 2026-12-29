@@ -4,7 +4,9 @@ import products from "@/imports/collectr-sealed.json"
 import { duplicateCount } from "@/lib/collection"
 import { formatMoney } from "@/lib/format"
 import { readCollection } from "@/lib/store"
+import { ORDER_MODEL_PROMPT } from "@/lib/order-prompt"
 import { CombineButton } from "./combine-button"
+import { CopyPrompt } from "./copy-prompt"
 import { ImportButton } from "./import-button"
 import { PurchaseImport } from "./purchase-import"
 
@@ -60,57 +62,68 @@ async function EmailImportCard() {
           Add from an order email
         </h1>
         <p className="m-0 mt-1 text-sm text-muted-fg">
-          On your iPhone, run <strong className="font-medium text-fg">Add order to vault</strong>. It reads a recent
-          order confirmation and adds each Pokémon product as a purchase, with what you paid each. Running it again on
-          the same order does not add it twice.
+          Share the order email, or copy it, then run <strong className="font-medium text-fg">Add order to vault</strong>.
+          The phone reads the order with Apple’s on-device model. The vault receives only the product, quantity, tax-in
+          cost each, date, retailer, and an order hash.
         </p>
       </div>
-      <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm text-muted-fg">
-        <li>Add the order mailbox to Apple Mail. The Gmail app alone cannot feed Find Message.</li>
-        <li>
-          In Shortcuts, make <strong className="font-medium text-fg">Add order to vault</strong>:
-          <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5">
+      <details className="text-sm text-muted-fg">
+        <summary className="cursor-pointer font-medium text-fg">Shortcut setup</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <p className="m-0">
+            Needs Apple Intelligence on iOS 26 or later: iPhone 15 Pro, iPhone 15 Pro Max, iPhone 16 or later, iPhone
+            Air, or iPhone Duo, with Apple Intelligence turned on. In{" "}
+            <strong className="font-medium text-fg">Use Model</strong>, choose{" "}
+            <strong className="font-medium text-fg">On-Device</strong> only. Do not choose Cloud, Cloud Pro, or
+            Extension Model.
+          </p>
+          <ol className="m-0 flex list-decimal flex-col gap-2 pl-5">
             <li>
-              Turn on <strong className="font-medium text-fg">Show in Share Sheet</strong> and accept Text, so a shared
-              receipt can skip Mail.
+              Make one shortcut named <strong className="font-medium text-fg">Add order to vault</strong>. Open Details,
+              turn on <strong className="font-medium text-fg">Show in Share Sheet</strong>, and accept Text. If there is
+              no input, choose <strong className="font-medium text-fg">Get Clipboard</strong>.
             </li>
             <li>
-              If <strong className="font-medium text-fg">Shortcut Input</strong> has text, use that as the email body.
-              Otherwise add Mail’s <strong className="font-medium text-fg">Find Message</strong> (not Messages), Date
-              Received in the last 14 days, Limit 20, Sort by Latest. If search shows Find Emails instead, use that.
+              Add <strong className="font-medium text-fg">Use Model</strong>, choose{" "}
+              <strong className="font-medium text-fg">On-Device</strong>, paste the prompt below, and put the shared or
+              clipboard text after it. Leave Follow Up off.
             </li>
             <li>
-              If nothing is found, <strong className="font-medium text-fg">Show Alert</strong>: copy the email and run
-              Add order from clipboard. Then stop.
+              <strong className="font-medium text-fg">Split Text</strong> by New Lines, then{" "}
+              <strong className="font-medium text-fg">Repeat with Each</strong>. Use{" "}
+              <strong className="font-medium text-fg">If</strong> to keep lines that contain retailer, date, order, tax,
+              subtotal, or item. For an item line, <strong className="font-medium text-fg">Split Text</strong> by Custom{" "}
+              <span className="text-fg">|</span> and keep it only when the fourth{" "}
+              <strong className="font-medium text-fg">Get Item from List</strong> is sealed.
             </li>
             <li>
-              If more than one message remains, <strong className="font-medium text-fg">Choose from List</strong>.
+              Put retailer and the order number in a <strong className="font-medium text-fg">Text</strong> action, then{" "}
+              <strong className="font-medium text-fg">Generate Hash</strong> with Type SHA256. For each sealed item, use{" "}
+              <strong className="font-medium text-fg">Calculate</strong>: tax share is tax × unit price ÷ subtotal, and
+              cost each is unit price + that share. Shipping stays out.
             </li>
             <li>
-              <strong className="font-medium text-fg">Get Details of Mail Messages</strong> for Subject, Sender, Body,
-              and Date Received.
+              Build a <strong className="font-medium text-fg">Dictionary</strong> with retailer, purchasedOn, orderHash,
+              and items (name, quantity, costEach). POST it with{" "}
+              <strong className="font-medium text-fg">Get Contents of URL</strong> to{" "}
+              <span className="break-all">https://collection-omega-two.vercel.app/api/import/email</span>. Method POST,
+              Request Body JSON, header Authorization set to Bearer and IMPORT_WRITE_KEY. Read the reply with{" "}
+              <strong className="font-medium text-fg">Get Dictionary from Input</strong> and{" "}
+              <strong className="font-medium text-fg">Get Dictionary Value</strong> for message, then{" "}
+              <strong className="font-medium text-fg">Show Alert</strong>. If status is needsReview, use{" "}
+              <strong className="font-medium text-fg">Choose from Menu</strong> and POST again with confirm true.
             </li>
             <li>
-              <strong className="font-medium text-fg">Get Contents of URL</strong>: POST{" "}
-              <span className="break-all">https://collection-omega-two.vercel.app/api/import/email</span>, header
-              Authorization = Bearer plus the IMPORT_WRITE_KEY you paste once, Content-Type application/json, JSON body
-              with subject, sender, receivedAt, and text.
-            </li>
-            <li>
-              <strong className="font-medium text-fg">Get Dictionary Value</strong> for message and status. If status is
-              needsReview, <strong className="font-medium text-fg">Choose from Menu</strong> Add / Cancel. Add repeats
-              the POST with confirm true. Otherwise <strong className="font-medium text-fg">Show Result</strong>.
+              Paste IMPORT_WRITE_KEY into the shortcut once. This page never shows the key. Do not send the email,
+              subject, sender, addresses, payment details, shipping, or the order number.
             </li>
           </ol>
-        </li>
-        <li>
-          Make <strong className="font-medium text-fg">Add order from clipboard</strong>:{" "}
-          <strong className="font-medium text-fg">Get Clipboard</strong>, then the same POST with text from the
-          clipboard.
-        </li>
-        <li>Paste IMPORT_WRITE_KEY into the shortcut. This page never shows the key.</li>
-        <li>Run it once on a real order email and read the result.</li>
-      </ol>
+          <pre className="m-0 overflow-x-auto whitespace-pre-wrap rounded-lg bg-black/30 p-3 text-xs text-fg">
+            {ORDER_MODEL_PROMPT}
+          </pre>
+          <CopyPrompt prompt={ORDER_MODEL_PROMPT} />
+        </div>
+      </details>
       {recent.length > 0 && (
         <div>
           <h2 className="m-0 text-sm font-medium text-white">Recent email imports</h2>

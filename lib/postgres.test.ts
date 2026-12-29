@@ -119,9 +119,9 @@ describe("postgres store", () => {
     await store.mutate((c) => {
       c.emailImports = [
         {
-          id: "pokemon-center:PC-TEST-1001",
+          id: "pokemon-center:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           retailer: "Pokémon Center",
-          orderId: "PC-TEST-1001",
+          orderHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           orderedOn: "2026-12-29",
           createdAt: now,
           itemIds: ["umbreon"],
@@ -136,7 +136,7 @@ describe("postgres store", () => {
     })
     const c = await store.read()
     expect(c.emailImports).toHaveLength(1)
-    expect(c.emailImports[0].orderId).toBe("PC-TEST-1001")
+    expect(c.emailImports[0].orderHash).toBe("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
   })
 
   test("tax and MSRP settings survive a round trip", async () => {

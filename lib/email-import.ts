@@ -1,6 +1,12 @@
 import { addItem, addPurchase } from "./collection"
 import { sealedPortfolio } from "./collectr"
-import { cleanProductName, quantityMismatch, RETAILER_LABELS, type AllocatedLine, type ParsedOrder } from "./email-parse"
+import {
+  classifyOrderName,
+  matchTitle,
+  RETAILER_LABELS,
+  type OrderItem,
+  type OrderPayload,
+} from "./order-import"
 import { productImage, sealedId, sealedTypeOf, setNameOf, searchCatalog, type CatalogGroup, type CatalogProduct } from "./sealed"
 import type { Collection, EmailImport, Item } from "./types"
 import type { ProductMatch } from "./purchases"
@@ -34,7 +40,7 @@ export type ImportResult = {
   message: string
   lines: ImportLineResult[]
   skipped: { name: string; reason: string }[]
-  orderId: string
+  orderHash: string
   retailer: string
 }
 
@@ -50,10 +56,11 @@ export function matchEmailProduct(
   match: MatchFn,
   catalog: { products: CatalogProduct[]; groups: Map<number, CatalogGroup> }
 ): CatalogMatch {
-  const cleaned = cleanProductName(rawName)
-  const exact = match(cleaned, "") ?? match(rawName, "")
+  const original = rawName.replace(/\s+/g, " ").trim()
+  const shortened = matchTitle(original)
+  const exact = match(original, "") ?? (shortened !== original ? match(shortened, "") : null)
   if (exact) {
-    const name = catalogName(catalog, exact) || cleaned
+    const name = catalogName(catalog, exact) || original
     const group = exact.groupId ? catalog.groups.get(exact.groupId) : undefined
     return {
       kind: "confident",
@@ -65,15 +72,16 @@ export function matchEmailProduct(
       cardId: exact.groupId ? sealedId(exact.groupId, exact.productId) : "",
     }
   }
-  const hits = searchCatalog(cleaned, catalog.groups, catalog.products, 5)
-  if (hits.length === 0) return { kind: "none", name: cleaned }
-  const best = hits[0]
-  const runner = hits[1]
+  const hits = searchCatalog(original, catalog.groups, catalog.products, 5)
+  const fallback = hits.length === 0 && shortened !== original ? searchCatalog(shortened, catalog.groups, catalog.products, 5) : hits
+  if (fallback.length === 0) return { kind: "none", name: original }
+  const best = fallback[0]
+  const runner = fallback[1]
   const variant = (name: string) => /\b(case|display|half)\b/i.test(name) || /[[(]/.test(name)
   if (runner && !variant(runner.name) && !variant(best.name)) {
     const bestNorm = norm(best.name)
     const runNorm = norm(runner.name)
-    const query = norm(cleaned)
+    const query = norm(shortened)
     if (bestNorm !== query && runNorm !== query && bestNorm.includes(query) === runNorm.includes(query)) {
       return { kind: "tied" }
     }
@@ -106,57 +114,63 @@ function pickHolding(collection: Collection, holdings: Item[], sealedIdValue: st
   return [...holdings].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
-function mergeLots(lines: AllocatedLine[]) {
-  const lots: AllocatedLine[] = []
+function mergeLots(lines: OrderItem[]) {
+  const lots: OrderItem[] = []
   for (const line of lines) {
-    const same = lots.find(
-      (entry) => norm(entry.name) === norm(line.name) && entry.paidEach === line.paidEach
-    )
+    const same = lots.find((entry) => norm(entry.name) === norm(line.name) && entry.costEach === line.costEach)
     if (same) same.quantity += line.quantity
     else lots.push({ ...line })
   }
   return lots
 }
 
-function skipReason(line: AllocatedLine) {
-  if (line.skip === "slab") return "graded slab"
-  if (line.skip === "single") return "single"
-  return "not Pokémon"
+function skipReason(name: string) {
+  const kind = classifyOrderName(name)
+  if (kind === "slab") return "graded slab"
+  if (kind === "single") return "single"
+  return "not sealed Pokémon"
 }
 
-function resultMessage(order: ParsedOrder, added: ImportLineResult[], skipped: { name: string; reason: string }[], review: string[]) {
+function keepItem(
+  item: OrderItem,
+  match: MatchFn,
+  catalog: { products: CatalogProduct[]; groups: Map<number, CatalogGroup> }
+) {
+  const kind = classifyOrderName(item.name)
+  if (kind === "slab" || kind === "single") return false
+  if (kind === "sealed") return true
+  return matchEmailProduct(item.name, match, catalog).kind !== "none"
+}
+
+function resultMessage(order: OrderPayload, added: ImportLineResult[]) {
   const retailer = RETAILER_LABELS[order.retailer]
-  const date = order.orderedOn
-    ? new Date(`${order.orderedOn}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-    : ""
-  if (review.length) return review.join(" ")
+  const date = new Date(`${order.purchasedOn}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  })
   if (added.length === 1) {
     const line = added[0]
     const price = line.paidEach === null ? "no price yet" : `$${line.paidEach.toFixed(2)} each`
-    return `Added ${line.quantity}× ${line.name} at ${price} to Sealed.\n${retailer} order${date ? ` · ${date}` : ""}`
+    return `Added ${line.quantity}× ${line.name} at ${price} to Sealed.\n${retailer} · ${date}`
   }
   const rows = added.map((line) => {
     const price = line.paidEach === null ? "no price" : line.quantity > 1 ? `$${line.paidEach.toFixed(2)} each` : `$${line.paidEach.toFixed(2)}`
     return `· ${line.quantity}× ${line.name} · ${price}`
   })
-  const skip = skipped.length ? `\nSkipped ${skipped.length} non-Pokémon item${skipped.length === 1 ? "" : "s"}.` : ""
-  const unpriced = added.filter((line) => line.paidEach === null).length
-  const partial = unpriced ? `\nCouldn't price ${unpriced} line${unpriced === 1 ? "" : "s"} (no unit price in the email). Open the item in the vault to set Paid (each).` : ""
-  return `Added ${added.length} products from ${retailer}:\n${rows.join("\n")}${skip}${partial}`
+  return `Added ${added.length} products from ${retailer}:\n${rows.join("\n")}`
 }
 
 export function previewEmailImport(
-  collection: Collection,
-  order: ParsedOrder,
+  order: OrderPayload,
   match: MatchFn,
   catalog: { products: CatalogProduct[]; groups: Map<number, CatalogGroup> }
 ) {
-  const kept = mergeLots(order.lines.filter((line) => line.pokemon))
-  const skipped = order.lines.filter((line) => !line.pokemon).map((line) => ({ name: line.name, reason: skipReason(line) }))
+  const kept = mergeLots(order.items.filter((item) => keepItem(item, match, catalog)))
+  const skipped = order.items.filter((item) => !keepItem(item, match, catalog)).map((item) => ({ name: item.name, reason: skipReason(item.name) }))
   const review: string[] = []
   for (const line of kept) {
-    if (line.paidEach === null) review.push(`Couldn't price ${line.name} (no unit price in the email).`)
-    if (quantityMismatch(line)) review.push(`Quantity and line total don't match for ${line.name}.`)
     if (matchEmailProduct(line.name, match, catalog).kind === "tied") {
       review.push(`${line.name} matched two catalog items equally well.`)
     }
@@ -166,7 +180,7 @@ export function previewEmailImport(
 
 export function applyEmailImport(
   collection: Collection,
-  order: ParsedOrder,
+  order: OrderPayload,
   {
     match,
     catalog,
@@ -183,27 +197,28 @@ export function applyEmailImport(
 ): ImportResult {
   collection.emailImports ??= []
   const retailer = RETAILER_LABELS[order.retailer]
-  if (collection.emailImports.some((entry) => entry.id === order.orderKey)) {
+  const orderKey = `${order.retailer}:${order.orderHash}`
+  if (collection.emailImports.some((entry) => entry.id === orderKey)) {
     return {
       status: "duplicate",
       message: "This order is already in the vault. Nothing was added.",
       lines: [],
       skipped: [],
-      orderId: order.orderId,
+      orderHash: order.orderHash,
       retailer,
     }
   }
 
-  const { kept, skipped, review } = previewEmailImport(collection, order, match, catalog)
+  const { kept, skipped, review } = previewEmailImport(order, match, catalog)
   if (kept.length === 0) {
     return {
       status: "skipped",
       message: skipped.some((line) => line.reason === "graded slab")
         ? "Graded slabs are skipped. Add the slab by hand."
-        : "No Pokémon products found in this email.",
+        : "No sealed Pokémon products found in this order.",
       lines: [],
       skipped,
-      orderId: order.orderId,
+      orderHash: order.orderHash,
       retailer,
     }
   }
@@ -214,14 +229,14 @@ export function applyEmailImport(
       lines: kept.map((line) => ({
         name: line.name,
         quantity: line.quantity,
-        paidEach: line.paidEach,
+        paidEach: line.costEach,
         itemId: "",
         portfolioId: "",
         linked: false,
         created: false,
       })),
       skipped,
-      orderId: order.orderId,
+      orderHash: order.orderHash,
       retailer,
     }
   }
@@ -233,20 +248,15 @@ export function applyEmailImport(
   for (const line of kept) {
     const found = matchEmailProduct(line.name, match, catalog)
     const linked = found.kind === "confident"
-    const name = linked ? found.name : cleanProductName(line.name)
+    const name = linked ? found.name : line.name
     const cardId = linked ? found.cardId : ""
     const holdings = holdingsOf(collection, cardId, name)
-    const note = `${retailer} order ${order.orderId}`.slice(0, 500)
+    const note = retailer
     let item: Item
     let created = false
     if (holdings.length) {
       item = pickHolding(collection, holdings, sealed.id)
-      addPurchase(
-        collection,
-        item.id,
-        { date: order.orderedOn, quantity: line.quantity, price: line.paidEach, note },
-        now
-      )
+      addPurchase(collection, item.id, { date: order.purchasedOn, quantity: line.quantity, price: line.costEach, note }, now)
       if (holdings.length > 1) notes.push(`Added to ${item.portfolioId === sealed.id ? "Sealed" : "the most recently updated holding"}.`)
     } else {
       item = addItem(
@@ -264,14 +274,14 @@ export function applyEmailImport(
           grade: "",
           certNumber: "",
           sealedType: linked ? found.sealedType : sealedTypeOf(name),
-          purchasePrice: line.paidEach,
+          purchasePrice: line.costEach,
           marketValue: linked ? market(found.match.productId) : null,
           imageUrl: linked ? found.imageUrl : "",
           notes: "",
           cardId,
           priceVariant: cardId ? "normal" : "",
           livePrice: Boolean(cardId),
-          bought: order.orderedOn,
+          bought: order.purchasedOn,
         },
         crypto.randomUUID(),
         now
@@ -283,7 +293,7 @@ export function applyEmailImport(
     written.push({
       name: item.name,
       quantity: line.quantity,
-      paidEach: line.paidEach,
+      paidEach: line.costEach,
       itemId: item.id,
       portfolioId: item.portfolioId,
       linked,
@@ -293,14 +303,14 @@ export function applyEmailImport(
 
   const cost = round(written.reduce((sum, line) => sum + (line.paidEach ?? 0) * line.quantity, 0))
   const receipt: EmailImport = {
-    id: order.orderKey,
+    id: orderKey,
     retailer,
-    orderId: order.orderId,
-    orderedOn: order.orderedOn,
+    orderHash: order.orderHash,
+    orderedOn: order.purchasedOn,
     createdAt: now,
     itemIds: written.map((line) => line.itemId),
-    shipping: order.shipping,
-    tax: order.tax,
+    shipping: null,
+    tax: null,
     subject: "",
     productCount: written.length,
     cost,
@@ -308,11 +318,8 @@ export function applyEmailImport(
   }
   collection.emailImports = [...collection.emailImports, receipt].slice(-50)
 
-  let message = resultMessage(order, written, skipped, [])
-  if (order.orderIdFallback) message += "\nThis email had no order number, so a fingerprint of the receipt was used."
+  let message = resultMessage(order, written)
   if (notes.length) message += `\n${notes.join(" ")}`
-  if (skipped.length && written.length === 1) {
-    message += `\nSkipped ${skipped.length} non-Pokémon item${skipped.length === 1 ? "" : "s"}.`
-  }
-  return { status: "added", message, lines: written, skipped, orderId: order.orderId, retailer }
+  if (skipped.length) message += `\nSkipped ${skipped.length} item${skipped.length === 1 ? "" : "s"} that ${skipped.length === 1 ? "is" : "are"} not sealed Pokémon.`
+  return { status: "added", message, lines: written, skipped, orderHash: order.orderHash, retailer }
 }
